@@ -101,7 +101,11 @@ class AceCrawlSheets {
         } elseif ( '' !== $raw ) {
             $key = json_decode( $raw, true );
             if ( is_array( $key ) && ! empty( $key['client_email'] ) && ! empty( $key['private_key'] ) ) {
-                $o['key'] = wp_json_encode( array_intersect_key( $key, array_flip( array( 'client_email', 'private_key', 'token_uri' ) ) ) );
+                $o['key'] = wp_json_encode( array(
+                    'client_email' => sanitize_email( (string) $key['client_email'] ),
+                    'private_key'  => (string) $key['private_key'],
+                    'token_uri'    => self::token_uri( $key['token_uri'] ?? '' ),
+                ) );
             } else {
                 $msg = 'That key is not a service account JSON key; the old one (if any) is kept.';
             }
@@ -174,6 +178,22 @@ class AceCrawlSheets {
 
     /* ---- API ------------------------------------------------------------------------------------ */
 
+    /**
+     * Where the service account exchanges its signed request for a token. A key file names the
+     * address itself, so only Google's own HTTPS token endpoints are accepted; anything else
+     * falls back to the standard one.
+     *
+     * @param mixed $uri Address from the key file.
+     * @return string
+     */
+    private static function token_uri( $uri ) {
+        $default = 'https://oauth2.googleapis.com/token';
+        $uri     = is_string( $uri ) ? esc_url_raw( trim( $uri ), array( 'https' ) ) : '';
+        $host    = strtolower( (string) wp_parse_url( $uri, PHP_URL_HOST ) );
+
+        return in_array( $host, array( 'oauth2.googleapis.com', 'www.googleapis.com', 'accounts.google.com' ), true ) ? $uri : $default;
+    }
+
     /** @return string|WP_Error */
     private static function token() {
         $cached = get_transient( self::TOKEN_KEY );
@@ -187,7 +207,7 @@ class AceCrawlSheets {
         if ( ! function_exists( 'openssl_sign' ) ) {
             return new WP_Error( 'ace_sheets_openssl', 'Google Sheets needs the PHP OpenSSL extension. Ask your host to enable it.' );
         }
-        $aud  = $key['token_uri'] ?? 'https://oauth2.googleapis.com/token';
+        $aud  = self::token_uri( $key['token_uri'] ?? '' );
         $now  = time();
         $b64  = static function ( $s ) {
             return rtrim( strtr( base64_encode( $s ), '+/', '-_' ), '=' );

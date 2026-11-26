@@ -30,7 +30,8 @@ if ( ! defined( 'ABSPATH' ) ) {
  * @return string
  */
 function acecrawl_shadowing_robots_file() {
-    $root = untrailingslashit( ABSPATH );
+    // Normalised, so the forward-slash URL suffix below compares cleanly on Windows too.
+    $root = untrailingslashit( wp_normalize_path( ABSPATH ) );
 
     // Whatever the site URL has that the home URL doesn't is the subdirectory
     // core was installed into; strip it off ABSPATH to reach the served root.

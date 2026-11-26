@@ -2736,12 +2736,13 @@ class AceCrawlEnhancer {
         }
 
         foreach ($_GET as $key => $value) { // phpcs:ignore WordPress.Security.NonceVerification -- read only, to name the page being shown
-            if (!is_string($key) || !preg_match('/^query-(\d+)-page$/', $key)) {
+            // \z, not $: a trailing newline is not part of a query loop's argument name.
+            if (!is_string($key) || !preg_match('/\Aquery-(\d+)-page\z/', $key, $loop)) {
                 continue;
             }
             $page = absint(is_array($value) ? 0 : $value);
             if ($page > 1) {
-                $canonical = add_query_arg($key, $page, $canonical);
+                $canonical = add_query_arg(rawurlencode('query-' . $loop[1] . '-page'), $page, $canonical);
             }
         }
 

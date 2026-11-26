@@ -2,6 +2,8 @@
 /** Offline filesystem fault injection. No WordPress data, HTTP or scheduled jobs. */
 namespace AceCrawl_Metadata_Test;
 \define('ABSPATH', __DIR__ . '/');
+// The store name is keyed with wp_hash(), which the plugin looks for in the global namespace.
+eval('function wp_hash($data, $scheme = "auth") { return hash("sha256", "fixture|" . $data); }');
 $root = \sys_get_temp_dir() . '/ace-sitemap-meta-' . \bin2hex(\random_bytes(6));
 \mkdir($root, 0700); $mode = 'normal'; $checks = 0; $messages = []; $temporary = [];
 function add_action(...$args) {}
@@ -47,11 +49,11 @@ try {
     require_once \dirname(__DIR__) . '/includes/ace-json.php';
     $code = \str_replace("require_once __DIR__ . '/ace-json.php';", '', $code);
     eval('namespace AceCrawl_Metadata_Test;' . $code);
-    \mkdir($root . '/uploads/ace-sitemaps', 0755, true);
-    \file_put_contents($root . '/uploads/ace-sitemaps/index.php', '<?php // Existing protective file.');
+    \mkdir($root . '/uploads/ace-crawl-enhancer', 0755, true);
+    \file_put_contents($root . '/uploads/ace-crawl-enhancer/index.php', '<?php // Existing protective file.');
     $dir = acecrawl_sitemap_gen_dir();
-    check(\file_get_contents($root . '/uploads/ace-sitemaps/.htaccess') === "Require all denied\nDeny from all\n", 'missing access protection is installed even when index.php already exists');
-    check(\file_get_contents($root . '/uploads/ace-sitemaps/index.php') === '<?php // Existing protective file.', 'existing protective file is preserved');
+    check(\file_get_contents($root . '/uploads/ace-crawl-enhancer/.htaccess') === "Require all denied\nDeny from all\n", 'missing access protection is installed even when index.php already exists');
+    check(\file_get_contents($root . '/uploads/ace-crawl-enhancer/index.php') === '<?php // Existing protective file.', 'existing protective file is preserved');
     $temporary = [];
     $file = $dir . '/state.meta'; $old = ['seq'=>4,'last_success'=>123]; $oldBytes = \json_encode($old);
     foreach (['short','close','write','rename','chmod','temp','outside','lock-open','lock','encode'] as $mode) {

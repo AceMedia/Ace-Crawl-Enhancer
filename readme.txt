@@ -4,7 +4,7 @@ Tags: seo, sitemap, schema, yoast, meta
 Requires at least: 6.0
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 1.0.106
+Stable tag: 1.0.107
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -35,7 +35,7 @@ The compiled block editor files in `build/` are built from the readable source i
 
 = Local data =
 
-Settings and SEO metadata are stored in WordPress. Optional aggregate view tracking and reporting create local data; review the controls and retention policy before enabling them. Sitemap generations are cached locally. Uninstall retains metadata, settings and analytics so that removal does not silently erase SEO work. Export and remove retained data separately if required.
+Settings and SEO metadata are stored in WordPress. Optional aggregate view tracking and reporting create local data; review the controls and retention policy before enabling them. Sitemap generations are cached as files in a private, access-denied folder inside the uploads directory (uploads/ace-crawl-enhancer) and are removed on uninstall. Uninstall retains metadata, settings and analytics so that removal does not silently erase SEO work. Export and remove retained data separately if required.
 
 == Installation ==
 
@@ -51,6 +51,12 @@ Settings and SEO metadata are stored in WordPress. Optional aggregate view track
 Open an issue at https://github.com/AceMedia/Ace-Crawl-Enhancer/issues using a fictional reproduction. Code contributions are by invitation. GPL rights to use, modify and redistribute still apply.
 
 == Changelog ==
+
+= 1.0.107 =
+* Keep cached sitemap generations in an unguessable, access-denied folder under uploads/ace-crawl-enhancer, move an existing cache across, and remove it on uninstall.
+* Use the address WordPress core gives for its sitemap index, so robots.txt and cache purges are right without pretty permalinks.
+* Tighten input handling: the default share image is saved as a URL, service account token addresses must be Google's, and query loop page arguments are matched exactly.
+* Find a hand-made robots.txt correctly on Windows installs with WordPress in a subdirectory.
 
 = 1.0.106 =
 * Use PHP 8.6 operation-local stream error codes to explain failed sitemap writes, without logging paths or native messages. Older PHP keeps the generic fallback.

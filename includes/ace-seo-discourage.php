@@ -16,6 +16,24 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 /**
+ * Address of the WordPress core sitemap index.
+ *
+ * Core decides it: /wp-sitemap.xml with pretty permalinks, /?sitemap=index without them.
+ *
+ * @return string
+ */
+function acecrawl_core_sitemap_index_url() {
+    if ( function_exists( 'wp_sitemaps_get_server' ) && did_action( 'init' ) ) {
+        $server = wp_sitemaps_get_server();
+        if ( isset( $server->index ) && method_exists( $server->index, 'get_index_url' ) ) {
+            return (string) $server->index->get_index_url();
+        }
+    }
+
+    return get_option( 'permalink_structure' ) ? home_url( '/wp-sitemap.xml' ) : home_url( '/?sitemap=index' );
+}
+
+/**
  * Is the site asking search engines to stay away?
  *
  * @return bool
@@ -153,7 +171,7 @@ function acecrawl_filter_robots_txt( $output, $public ) {
         return "User-agent: *\n"
             . 'Disallow: ' . trailingslashit( $admin_path ) . "\n"
             . 'Allow: ' . $ajax_path . "\n\n"
-            . 'Sitemap: ' . home_url( '/wp-sitemap.xml' ) . "\n";
+            . 'Sitemap: ' . acecrawl_core_sitemap_index_url() . "\n";
     }
 
     return "User-agent: *\nDisallow: /\n";

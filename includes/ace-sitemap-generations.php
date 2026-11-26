@@ -91,7 +91,7 @@ function acecrawl_sitemap_gen_save_bytes( $file, $bytes ) {
         if ( false === $mode || strlen( $bytes ) !== acecrawl_sitemap_gen_write_bytes( $tmp, $bytes ) ) {
             return false;
         }
-        if ( ! @chmod( $tmp, $mode & 0777 ) || ! @rename( $tmp, $file ) ) {
+        if ( ! @chmod( $tmp, $mode & 0777 ) || ! @rename( $tmp, $file ) ) { // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_chmod, WordPress.WP.AlternativeFunctions.rename_rename -- locked, atomic write inside a private plugin directory; WP_Filesystem cannot flock or rename atomically.
             return false;
         }
         return true;
@@ -131,9 +131,13 @@ function acecrawl_sitemap_gen_storage_error( $reason, array $diagnostic = array(
 /**
  * Directory holding this site's artifacts, or '' when no usable store exists.
  *
- * Defaults to uploads, which normally survives deploys. On multi-webhead hosting local disk
- * is not shared: point `acecrawl_sitemap_generation_dir` at shared storage or return '' to fall
- * back to the previous object-cache behaviour.
+ * Defaults to a folder named after the plugin inside uploads, which normally survives deploys.
+ * The artifacts and coordination records can name URLs that have since been withheld from the
+ * sitemap, so the store sits in a directory named with a keyed hash of the site's secret salts:
+ * unguessable from outside, yet the same for web requests and a WP-CLI worker. Direct access is
+ * denied as well. On multi-webhead hosting local disk is not shared: point
+ * `acecrawl_sitemap_generation_dir` at shared storage or return '' to fall back to the previous
+ * object-cache behaviour.
  */
 function acecrawl_sitemap_gen_dir() {
     static $directories = array();
@@ -146,39 +150,68 @@ function acecrawl_sitemap_gen_dir() {
         return $dir;
     }
 
-    $dir = '';
     if ( ! acecrawl_sitemap_is_enabled( 'enable_sitemap_cache' ) ) {
+        $dir = '';
         return $dir;
     }
 
+    // wp_hash() is pluggable and arrives after plugins load; ask again later rather than settle early.
+    if ( ! function_exists( 'wp_hash' ) ) {
+        return '';
+    }
+
+    $dir     = '';
     $uploads = wp_upload_dir( null, false );
-    $default = empty( $uploads['error'] ) && ! empty( $uploads['basedir'] )
-        ? trailingslashit( $uploads['basedir'] ) . 'ace-sitemaps/' . get_current_blog_id()
+    $base    = empty( $uploads['error'] ) && ! empty( $uploads['basedir'] )
+        ? trailingslashit( $uploads['basedir'] ) . 'ace-crawl-enhancer'
         : '';
-    $path    = (string) apply_filters( 'acecrawl_sitemap_generation_dir', $default );
+    $default = '' === $base
+        ? ''
+        : $base . '/sitemaps-' . substr( wp_hash( 'acecrawl-sitemap-store|' . $blog_id, 'auth' ), 0, 32 );
+    $path    = untrailingslashit( (string) apply_filters( 'acecrawl_sitemap_generation_dir', $default ) );
 
     if ( '' === $path ) {
         return $dir;
     }
 
-    if ( ! is_dir( $path ) && ! wp_mkdir_p( $path ) ) {
-        return $dir;
+    if ( ! is_dir( $path ) ) {
+        if ( '' !== $base && ! wp_mkdir_p( $base ) ) {
+            return $dir;
+        }
+
+        // Stores made before 1.0.107 had a predictable name. Move the artifacts across once
+        // rather than rebuild every sitemap, then clear the old folder away.
+        $legacy = '' === $base ? '' : trailingslashit( $uploads['basedir'] ) . 'ace-sitemaps';
+        if ( $path === $default && is_dir( $legacy . '/' . $blog_id ) ) {
+            @rename( $legacy . '/' . $blog_id, $path ); // phpcs:ignore WordPress.WP.AlternativeFunctions.rename_rename -- one-off move of the plugin's own cache directory inside uploads.
+            if ( ! glob( $legacy . '/*', GLOB_ONLYDIR ) ) {
+                wp_delete_file( $legacy . '/index.php' );
+                wp_delete_file( $legacy . '/.htaccess' );
+                @rmdir( $legacy ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_rmdir -- empty legacy cache directory inside uploads.
+            }
+        }
+
+        if ( ! is_dir( $path ) && ! wp_mkdir_p( $path ) ) {
+            return $dir;
+        }
     }
 
     if ( ! is_writable( $path ) ) { // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_is_writable -- locked, atomic write inside a private plugin directory; WP_Filesystem cannot flock or rename atomically.
         return $dir;
     }
 
-    // The lists are public sitemap data, but there is no reason to serve the raw files.
-    $parent = dirname( $path );
-    foreach ( array( 'index.php' => "<?php\n// Silence is golden.\n", '.htaccess' => "Require all denied\nDeny from all\n" ) as $name => $bytes ) {
-        if ( ! file_exists( $parent . '/' . $name ) && ! acecrawl_sitemap_gen_save_bytes( $parent . '/' . $name, $bytes ) ) {
-            acecrawl_sitemap_gen_storage_error( 'protective-file-save' );
-            return $dir;
+    // Deny direct access to the plugin's uploads folder and to the store itself. Servers that
+    // ignore .htaccess are covered by the unguessable directory name.
+    foreach ( array_unique( array_filter( array( $path === $default ? $base : '', $path ) ) ) as $protect ) {
+        foreach ( array( 'index.php' => "<?php\n// Silence is golden.\n", '.htaccess' => "Require all denied\nDeny from all\n" ) as $name => $bytes ) {
+            if ( ! file_exists( $protect . '/' . $name ) && ! acecrawl_sitemap_gen_save_bytes( $protect . '/' . $name, $bytes ) ) {
+                acecrawl_sitemap_gen_storage_error( 'protective-file-save' );
+                return $dir;
+            }
         }
     }
 
-    $dir = untrailingslashit( $path );
+    $dir = $path;
     return $dir;
 }
 
@@ -256,7 +289,7 @@ function acecrawl_sitemap_gen_write( array $artifact ) {
         return false;
     }
 
-    $tmp = dirname( $file ) . '/.' . basename( $file ) . '.' . wp_generate_password( 8, false ) . '.tmp';
+    $tmp = dirname( $file ) . '/.' . basename( $file ) . '.' . wp_generate_password( 32, false ) . '.tmp';
     if ( strlen( $json ) !== acecrawl_sitemap_gen_write_bytes( $tmp, $json, LOCK_EX ) ) {
         wp_delete_file( $tmp );
         return false;
@@ -331,9 +364,9 @@ function acecrawl_sitemap_gen_meta_update( $name, callable $mutate, &$committed 
         return array();
     }
     $before = acecrawl_sitemap_gen_meta_get( $name );
-    $fh = @fopen( $dir . '/.lock-meta', 'c' );
+    $fh = @fopen( $dir . '/.lock-meta', 'c' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fopen -- locked, atomic write inside a private plugin directory; WP_Filesystem cannot flock or rename atomically.
     if ( ! $fh ) {
-        $fh = @fopen( $dir . '/.lock-meta', 'r' );
+        $fh = @fopen( $dir . '/.lock-meta', 'r' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fopen -- locked, atomic write inside a private plugin directory; WP_Filesystem cannot flock or rename atomically.
     }
     if ( ! $fh ) {
         acecrawl_sitemap_gen_storage_error( 'metadata-lock-open' );
@@ -371,7 +404,7 @@ function acecrawl_sitemap_gen_meta_update( $name, callable $mutate, &$committed 
         if ( $locked ) {
             flock( $fh, LOCK_UN );
         }
-        fclose( $fh );
+        fclose( $fh ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose -- locked, atomic write inside a private plugin directory; WP_Filesystem cannot flock or rename atomically.
     }
 }
 
@@ -934,7 +967,7 @@ function acecrawl_sitemap_gen_public_urls( $key, array $meta ) {
     $urls = array();
 
     if ( 'index' === $meta['provider'] ) {
-        $urls[] = home_url( '/wp-sitemap.xml' );
+        $urls[] = acecrawl_core_sitemap_index_url();
         $urls[] = home_url( '/sitemap.xml' );
     } elseif ( function_exists( 'wp_sitemaps_get_server' ) ) {
         $provider = wp_sitemaps_get_server()->registry->get_provider( $meta['provider'] );
@@ -1272,7 +1305,7 @@ function acecrawl_sitemap_gen_status() {
 
     return array(
         'enabled'      => acecrawl_sitemap_gen_enabled(),
-        'store'        => acecrawl_sitemap_gen_enabled() ? 'uploads/' . basename( dirname( acecrawl_sitemap_gen_dir() ) ) . '/' . basename( acecrawl_sitemap_gen_dir() ) : 'unavailable (object cache fallback)',
+        'store'        => acecrawl_sitemap_gen_enabled() ? 'uploads/' . basename( dirname( acecrawl_sitemap_gen_dir() ) ) . '/' . preg_replace( '/^(sitemaps-).+$/', '$1(private)', basename( acecrawl_sitemap_gen_dir() ) ) : 'unavailable (object cache fallback)',
         'paused'       => ! empty( $state['paused'] ),
         'sequence'     => $seqs['seq'],
         'artifacts'    => $scan['total'],

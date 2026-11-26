@@ -3,6 +3,7 @@
 namespace AceCrawl_Multisite_Test;
 if (PHP_SAPI !== 'cli' || \defined('ABSPATH')) { exit(1); }
 \define('ABSPATH',__DIR__.'/'); \define('MINUTE_IN_SECONDS',60);
+eval('function wp_hash($data,$scheme="auth"){return hash("sha256","fixture|".$data);}');
 $root=\sys_get_temp_dir().'/ace-sitemap-multisite-'.\bin2hex(\random_bytes(6));\mkdir($root,0700);
 $GLOBALS['blog_id']=1;$GLOBALS['_wp_switched_stack']=[];$GLOBALS['switched']=false;
 $blog =& $GLOBALS['blog_id'];$stack =& $GLOBALS['_wp_switched_stack'];$shutdown=[];$scheduled=[];$checks=0;
@@ -49,14 +50,14 @@ try{
     $source=\getenv('ACECRAWL_MULTISITE_SOURCE')?:\dirname(__DIR__).'/includes/ace-sitemap-generations.php';
     $code=\preg_replace('/^<\?php\s*/','',\file_get_contents($source),1);$code=\str_replace("require_once __DIR__ . '/ace-json.php';",'',$code);
     eval('namespace AceCrawl_Multisite_Test;'.$code);
-    $one=acecrawl_sitemap_gen_dir();check(\substr($one,-2)==='/1','first blog gets its sitemap store');
+    $one=acecrawl_sitemap_gen_dir();check($one!=='','first blog gets its sitemap store');
     acecrawl_sitemap_gen_meta_update('state',static function(){return ['brand'=>1];},$saved);check($saved,'first brand metadata saved');
-    switch_to_blog(2);$two=acecrawl_sitemap_gen_dir();check($two!==$one&&\substr($two,-2)==='/2','second blog has a separate sitemap store');
+    switch_to_blog(2);$two=acecrawl_sitemap_gen_dir();check($two!==''&&$two!==$one,'second blog has a separate sitemap store');
     check(acecrawl_sitemap_gen_meta_get('state')===[],'second blog cannot read first brand metadata');
     acecrawl_sitemap_gen_meta_update('state',static function(){return ['brand'=>2];},$saved);check($saved&&acecrawl_sitemap_gen_meta_get('state')===['brand'=>2],'second brand metadata independent');
     restore_current_blog();check(acecrawl_sitemap_gen_dir()===$one&&acecrawl_sitemap_gen_meta_get('state')===['brand'=>1],'restoring context restores first brand store and state');
     switch_to_blog(3);check(acecrawl_sitemap_gen_dir()==='','disabled sitemap cache remains disabled for its blog');restore_current_blog();
-    switch_to_blog(4);check(\substr(acecrawl_sitemap_gen_dir(),-2)==='/4','disabled neighbour cannot disable another blog');restore_current_blog();
+    switch_to_blog(4);check(acecrawl_sitemap_gen_dir()!==''&&acecrawl_sitemap_gen_dir()!==$one,'disabled neighbour cannot disable another blog');restore_current_blog();
     acecrawl_sitemap_gen_mark_dirty('posts:product',false,'brand-one-key');
     switch_to_blog(2);acecrawl_sitemap_gen_mark_dirty('taxonomies:category',false,'brand-two-key');acecrawl_sitemap_gen_mark_dirty(null,true);
     $seq=acecrawl_sitemap_gen_seqs();check(isset($seq['scopes']['taxonomies:category'],$seq['keys']['brand-two-key'])&&!isset($seq['scopes']['posts:product'])&&!isset($seq['keys']['brand-one-key']),'immediate flush contains only the current blog marks');

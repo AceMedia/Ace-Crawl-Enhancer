@@ -290,8 +290,7 @@ class AceCrawlSearchConsole {
         }
 
         // 2) Conventional indexes, added only when they actually respond.
-        foreach ( array( '/wp-sitemap.xml', '/sitemap.xml' ) as $path ) {
-            $candidate = home_url( $path );
+        foreach ( array( acecrawl_core_sitemap_index_url(), home_url( '/sitemap.xml' ) ) as $candidate ) {
             if ( in_array( $candidate, $feeds, true ) ) {
                 continue;
             }

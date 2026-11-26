@@ -93,12 +93,26 @@ class AceCrawlSettings {
     }
 
     /**
+     * Sanitise the social settings: as any settings array, with the default share image kept as a URL.
+     *
+     * @param mixed $value Submitted value.
+     * @return array
+     */
+    public function sanitize_social_settings( $value ) {
+        $clean = $this->sanitize_settings_array( $value );
+        if ( isset( $value['default_image'] ) ) {
+            $clean['default_image'] = is_scalar( $value['default_image'] ) ? esc_url_raw( trim( (string) $value['default_image'] ) ) : '';
+        }
+        return $clean;
+    }
+
+    /**
      * Register plugin settings
      */
     public function register_settings() {
         // General settings
         register_setting( 'acecrawl_general', 'acecrawl_settings', array( 'type' => 'array', 'sanitize_callback' => array( $this, 'sanitize_settings_array' ) ) );
-        register_setting( 'acecrawl_social', 'acecrawl_social_settings', array( 'type' => 'array', 'sanitize_callback' => array( $this, 'sanitize_settings_array' ) ) );
+        register_setting( 'acecrawl_social', 'acecrawl_social_settings', array( 'type' => 'array', 'sanitize_callback' => array( $this, 'sanitize_social_settings' ) ) );
         register_setting( 'acecrawl_advanced', 'acecrawl_advanced_settings', array( 'type' => 'array', 'sanitize_callback' => array( $this, 'sanitize_settings_array' ) ) );
         register_setting( 'acecrawl_compatibility', 'acecrawl_compatibility_settings', array( 'type' => 'array', 'sanitize_callback' => array( $this, 'sanitize_settings_array' ) ) );
         
@@ -494,8 +508,9 @@ class AceCrawlSettings {
             $options['person']['twitter_username'] = '@' . ltrim($options['person']['twitter_username'], '@');
         }
 
+        // A flat list of profile URLs: nested arrays and submitted keys are dropped.
         $person_same_as_input = isset($_POST['person_same_as']) ? AceCrawlInput::clean(wp_unslash($_POST['person_same_as']), 'url') : [];
-        $person_same_as_input = is_array($person_same_as_input) ? $person_same_as_input : [];
+        $person_same_as_input = is_array($person_same_as_input) ? array_filter($person_same_as_input, 'is_string') : [];
         $options['person']['same_as'] = array_values(array_filter(array_unique($person_same_as_input)));
 
         // Update webmaster verification codes

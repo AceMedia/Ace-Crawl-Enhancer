@@ -52,8 +52,34 @@ class AceCrawlUninstaller {
                 }
             }
         }
+        self::remove_sitemap_store();
         // SEO post metadata and shared AI service settings are deliberately retained.
         delete_option( 'rewrite_rules' );
+    }
+
+    /**
+     * Remove the cached sitemap generations from uploads. They are rebuilt from the database
+     * on demand, so nothing is lost. A store moved elsewhere with the
+     * acecrawl_sitemap_generation_dir filter belongs to the host and is left alone.
+     */
+    private static function remove_sitemap_store() {
+        $uploads = wp_upload_dir( null, false );
+        if ( ! empty( $uploads['error'] ) || empty( $uploads['basedir'] ) ) {
+            return;
+        }
+
+        require_once ABSPATH . 'wp-admin/includes/file.php';
+        if ( ! WP_Filesystem() ) {
+            return;
+        }
+
+        global $wp_filesystem;
+        foreach ( array( 'ace-crawl-enhancer', 'ace-sitemaps' ) as $folder ) {
+            $path = trailingslashit( $uploads['basedir'] ) . $folder;
+            if ( $wp_filesystem->is_dir( $path ) ) {
+                $wp_filesystem->delete( $path, true );
+            }
+        }
     }
 
     /**

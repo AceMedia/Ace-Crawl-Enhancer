@@ -49,6 +49,9 @@ function wp_remote_post( $url, $args ) {
     return array( 'code' => 200, 'body' => '{"access_token":"dummy-token","expires_in":3600}' );
 }
 function esc_url( $value ) { return htmlspecialchars( $value, ENT_QUOTES, 'UTF-8' ); }
+function esc_url_raw( $value, $protocols = null ) { return preg_match( '#^https://#i', (string) $value ) ? (string) $value : ''; }
+function wp_parse_url( $url, $component = -1 ) { return parse_url( $url, $component ); }
+function sanitize_email( $value ) { return (string) $value; }
 function esc_attr( $value ) { return htmlspecialchars( $value, ENT_QUOTES, 'UTF-8' ); }
 function esc_html( $value ) { return htmlspecialchars( $value, ENT_QUOTES, 'UTF-8' ); }
 function wp_nonce_field( $action ) {}

@@ -261,7 +261,7 @@ try {
 
     // 12. A rebuild that changes what is served purges downstream page caches; one that does not, does not.
     $index_urls = acecrawl_sitemap_gen_public_urls( 'index', array( 'provider' => 'index', 'subtype' => '', 'page' => 0 ) );
-    $check( 'index purge covers both index URLs', in_array( home_url( '/wp-sitemap.xml' ), $index_urls, true ) && in_array( home_url( '/sitemap.xml' ), $index_urls, true ) );
+    $check( 'index purge covers both index URLs', in_array( acecrawl_core_sitemap_index_url(), $index_urls, true ) && in_array( home_url( '/sitemap.xml' ), $index_urls, true ) );
 
     foreach ( acecrawl_sitemap_custom_routes() as $slug => $route ) {
         $route_urls = acecrawl_sitemap_gen_public_urls( 'route', array( 'provider' => $route['provider'], 'subtype' => $route['subtype'], 'page' => 1 ) );
