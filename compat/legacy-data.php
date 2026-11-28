@@ -53,6 +53,9 @@ final class AceCrawlLegacyData {
 
 	private static $busy = false;
 
+	/** True while convert() runs: its own statements name both sets on purpose. */
+	private static $converting = false;
+
 	/** Answer metadata calls made under the prefix that is not in use from the one that is. */
 	public static function bridge() {
 		foreach ( array( 'post', 'term', 'user', 'comment' ) as $type ) {
@@ -61,6 +64,9 @@ final class AceCrawlLegacyData {
 			add_filter( "add_{$type}_metadata", array( __CLASS__, 'add' ), 10, 5 );
 			add_filter( "delete_{$type}_metadata", array( __CLASS__, 'delete' ), 10, 5 );
 		}
+		// Queries that name the other prefix or the other table names outright (a meta_query, or SQL of a
+		// theme's own) are outside the metadata API, so the read itself is pointed at the names in use.
+		add_filter( 'query', array( __CLASS__, 'sql' ) );
 		add_action( 'init', array( __CLASS__, 'old_admin_page' ) );
 	}
 
@@ -109,6 +115,64 @@ final class AceCrawlLegacyData {
 		return $single ? array( $found[0] ) : $found;
 	}
 
+	/**
+	 * Point a read that names the other prefix, table names or plan post type at the ones in use.
+	 *
+	 * Only SELECT statements are touched, and a metadata key only where it opens a single-quoted SQL
+	 * string, so a value being written (serialised settings that mention a key, say) is never altered.
+	 */
+	public static function sql( $query ) {
+		if ( self::$converting || ! is_string( $query ) || false === strpos( $query, 'ace' ) || 0 !== stripos( ltrim( $query ), 'SELECT' ) ) {
+			return $query;
+		}
+		static $rules = null;
+		if ( null === $rules ) {
+			$converted = self::NEW_META === ACECRAWL_META_PREFIX;
+			$pick      = static function ( $old, $new ) use ( $converted ) {
+				return $converted ? array( $old, $new ) : array( $new, $old );
+			};
+			list( $meta_from, $meta_to ) = $pick( self::OLD_META, self::NEW_META );
+			list( $type_from, $type_to ) = $pick( self::OLD_TYPE, self::NEW_TYPE );
+			$tables = array();
+			foreach ( self::TABLES as $old => $new ) {
+				list( $from, $to ) = $pick( $old, $new );
+				$tables[ $from ]   = $to;
+			}
+			$like_from = addcslashes( $meta_from, '_' );
+			$like_to   = addcslashes( $meta_to, '_' );
+			$rules     = array(
+				// Kept loose: an escaped LIKE pattern spells the prefix \\_ace\\_seo\\_.
+				'needle' => $converted ? 'ace' : 'acecrawl',
+				'find'   => array(
+					// '_ace_seo_title', then its LIKE-escaped form as esc_like() writes it and as prepare() leaves it.
+					"/(?<=')" . preg_quote( $meta_from, '/' ) . '/',
+					"/(?<=')" . preg_quote( $like_from, '/' ) . '/',
+					"/(?<=')" . preg_quote( str_replace( '\\', '\\\\', $like_from ), '/' ) . '/',
+					"/(?<=')" . preg_quote( $type_from, '/' ) . "(?=')/",
+				),
+				'put'    => array( $meta_to, addcslashes( $like_to, '\\' ), addcslashes( str_replace( '\\', '\\\\', $like_to ), '\\' ), $type_to ),
+				// A table is only renamed where a table is read: after FROM or JOIN, behind the site's table prefix.
+				'tables' => '/((?:FROM|JOIN)\s+`?\w*?_)(' . implode( '|', array_map( 'preg_quote', array_keys( $tables ) ) ) . ')\b/i',
+				'map'    => $tables,
+			);
+		}
+		if ( false === strpos( $query, $rules['needle'] ) ) {
+			return $query;
+		}
+		$changed = preg_replace( $rules['find'], $rules['put'], $query );
+		if ( is_string( $changed ) ) {
+			$map     = $rules['map'];
+			$changed = preg_replace_callback(
+				$rules['tables'],
+				static function ( $m ) use ( $map ) {
+					return $m[1] . $map[ $m[2] ];
+				},
+				$changed
+			);
+		}
+		return is_string( $changed ) ? $changed : $query;
+	}
+
 	public static function update( $check, $id, $key, $value, $previous, $type = null ) {
 		$mapped = self::mapped( $key );
 		return '' === $mapped ? $check : update_metadata( self::type( current_filter() ), $id, $mapped, $value, $previous );
@@ -149,6 +213,7 @@ final class AceCrawlLegacyData {
 		$like  = $wpdb->esc_like( $from_meta ) . '%';
 		$cut   = strlen( $from_meta ) + 1;
 		$batch = max( 100, (int) $batch );
+		self::$converting = true;
 
 		if ( ! $dry ) {
 			update_option( self::RUNNING, time(), true );
@@ -278,6 +343,7 @@ final class AceCrawlLegacyData {
 			}
 			delete_option( self::RUNNING );
 		}
+		self::$converting = false;
 		return $rows;
 	}
 }
