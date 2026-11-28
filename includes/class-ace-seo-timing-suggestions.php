@@ -392,7 +392,7 @@ class AceCrawl_Timing_Suggestions {
         }
         $n = count( self::recompute() );
         set_transient( 'acecrawl_retention_msg_' . get_current_user_id(), sprintf( 'Suggestions recalculated from the current assessment: %d categories or tags have a clear enough shape to suggest a rule.', $n ), 60 );
-        wp_safe_redirect( admin_url( 'admin.php?page=ace-seo-settings#retention/retention-report' ) );
+        wp_safe_redirect( admin_url( 'admin.php?page=acecrawl-settings#retention/retention-report' ) );
         exit;
     }
 
@@ -424,7 +424,7 @@ class AceCrawl_Timing_Suggestions {
         $o           = self::overview( $suggestions, $options );
         $computed    = self::computed_at();
         wp_enqueue_script( 'acecrawl-timing-rules', ACECRAWL_URL . 'assets/js/timing-rules.js', array(), ACECRAWL_VERSION, true );
-        wp_localize_script( 'acecrawl-timing-rules', 'aceSeoTimingRules', array( 'ajaxUrl' => admin_url( 'admin-ajax.php' ), 'nonce' => wp_create_nonce( 'acecrawl_timing_rules' ) ) );
+        wp_localize_script( 'acecrawl-timing-rules', 'acecrawlTimingRules', array( 'ajaxUrl' => admin_url( 'admin-ajax.php' ), 'nonce' => wp_create_nonce( 'acecrawl_timing_rules' ) ) );
         ?>
         <div id="ace-timing-overview" class="ace-timing-overview">
             <div class="ace-timing-kinds">

@@ -21,12 +21,12 @@ jQuery(document).ready(function($) {
             }
             
             // Title counter (optimal: 50-60, max: 70)
-            $('#ace_seo_title').on('input', function() {
+            $('#acecrawl_title').on('input', function() {
                 updateCounter(this, '.ace-title-counter', 50, 70);
             }).trigger('input');
             
             // Description counter (optimal: 140-160, max: 170)
-            $('#ace_seo_desc').on('input', function() {
+            $('#acecrawl_desc').on('input', function() {
                 updateCounter(this, '.ace-desc-counter', 140, 170);
             }).trigger('input');
         });

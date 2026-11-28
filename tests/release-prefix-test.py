@@ -35,12 +35,16 @@ with ZipFile(archive) as release:
         for legacy in ('ace_sitemap', 'ace_sitemap_meta', 'ace_sitemap_locks', 'ace_sitemap_stats'):
             if re.search(r'''['"]''' + legacy + r'''['"]''', text):
                 errors.append(f'{name}: old cache group {legacy}')
-    # These are persisted data contracts, intentionally distinct from disposable registry/cache names.
+    # Stored data takes the acecrawl prefix too; the old names live only in source-only code.
     runtime = entries['includes/plugin-runtime.php'].decode()
-    if not re.search(r'''define\(\s*['"]ACECRAWL_META_PREFIX['"]\s*,\s*['"]_ace_seo_['"]''', runtime):
-        errors.append('Stored SEO metadata prefix changed')
-    if "'ace_retention_plan'" not in entries['includes/class-ace-seo-retention-prototype.php'].decode():
-        errors.append('Stored retention plan post type changed')
+    names = entries['includes/acecrawl-names.php'].decode()
+    if "'meta'      => '_acecrawl_'" not in names or "'plan'      => 'acecrawl_plan'" not in names:
+        errors.append('Stored data names are not the acecrawl ones')
+    old_data = re.compile(r'''_ace_seo_|(?<![A-Za-z0-9_$-])ace_seo_|(?<![A-Za-z0-9_$-])ace_retention_|ace-seo/|page=ace-seo|(?<![A-Za-z0-9_$-])ace_ai_bundles|aceSeo[A-Z]|aceSEO''')
+    for name, content in entries.items():
+        if name.endswith(('.php', '.js', '.json')) and not name.endswith('.asset.php'):
+            for match in old_data.finditer(content.decode()):
+                errors.append(f'{name}: old stored-data or interface name {match[0]}')
     if 'ACE_SEO_Performance' in runtime:
         errors.append('Frontend cached metadata still calls the old class')
 if errors:

@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/names.php';
 require_once __DIR__ . '/wp-stubs.php';
 if ( PHP_SAPI !== 'cli' ) {
     http_response_code( 404 );

@@ -4,7 +4,7 @@ Tags: seo, sitemap, schema, yoast, meta
 Requires at least: 6.0
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 1.0.107
+Stable tag: 1.0.108
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -51,6 +51,11 @@ Settings and SEO metadata are stored in WordPress. Optional aggregate view track
 Open an issue at https://github.com/AceMedia/Ace-Crawl-Enhancer/issues using a fictional reproduction. Code contributions are by invitation. GPL rights to use, modify and redistribute still apply.
 
 == Changelog ==
+
+= 1.0.108 =
+* Store everything under the plugin's own acecrawl prefix: metadata keys, database tables and indexes, the retention plan post type, the REST namespace (acecrawl/v1), admin page addresses and the breadcrumbs block (acecrawl/breadcrumbs).
+* Save both default share image settings as URLs.
+* Clear scheduled events and cached Site Kit tokens under their current names on uninstall and disconnect.
 
 = 1.0.107 =
 * Keep cached sitemap generations in an unguessable, access-denied folder under uploads/ace-crawl-enhancer, move an existing cache across, and remove it on uninstall.

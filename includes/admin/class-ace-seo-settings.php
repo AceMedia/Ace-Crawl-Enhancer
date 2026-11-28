@@ -41,7 +41,7 @@ class AceCrawlSettings {
             'Ace SEO',
             'Ace SEO',
             'manage_options',
-            'ace-seo',
+            'acecrawl',
             array( $this, 'render_dashboard_page' ),
             'dashicons-search',
             30
@@ -49,21 +49,21 @@ class AceCrawlSettings {
         
         // Dashboard submenu
         add_submenu_page(
-            'ace-seo',
+            'acecrawl',
             'Dashboard',
             'Dashboard',
             'manage_options',
-            'ace-seo',
+            'acecrawl',
             array( $this, 'render_dashboard_page' )
         );
         
         // Settings submenu
         add_submenu_page(
-            'ace-seo',
+            'acecrawl',
             'Settings',
             'Settings',
             'manage_options',
-            'ace-seo-settings',
+            'acecrawl-settings',
             array( $this, 'render_settings_page' )
         );
     }
@@ -100,8 +100,10 @@ class AceCrawlSettings {
      */
     public function sanitize_social_settings( $value ) {
         $clean = $this->sanitize_settings_array( $value );
-        if ( isset( $value['default_image'] ) ) {
-            $clean['default_image'] = is_scalar( $value['default_image'] ) ? esc_url_raw( trim( (string) $value['default_image'] ) ) : '';
+        foreach ( array( 'default_image', 'default_og_image' ) as $url_key ) {
+            if ( isset( $value[ $url_key ] ) ) {
+                $clean[ $url_key ] = is_scalar( $value[ $url_key ] ) ? esc_url_raw( trim( (string) $value[ $url_key ] ) ) : '';
+            }
         }
         return $clean;
     }
@@ -167,7 +169,7 @@ class AceCrawlSettings {
      * Render tools page
      */
     public function render_tools_page() {
-        wp_safe_redirect( admin_url( 'admin.php?page=ace-seo-settings#tools' ) );
+        wp_safe_redirect( admin_url( 'admin.php?page=acecrawl-settings#tools' ) );
         exit;
     }
 
@@ -303,7 +305,7 @@ class AceCrawlSettings {
      */
     public function enqueue_admin_scripts( $hook ) {
         // Only load on our admin pages
-        if ( strpos( $hook, 'ace-seo' ) === false ) {
+        if ( strpos( $hook, 'acecrawl' ) === false ) {
             return;
         }
         
@@ -314,7 +316,7 @@ class AceCrawlSettings {
             ACECRAWL_VERSION
         );
 
-        if ( 'ace-seo_page_ace-seo-settings' === $hook ) {
+        if ( 'ace-seo_page_acecrawl-settings' === $hook ) {
             wp_enqueue_style(
                 'acecrawl-admin-redis',
                 ACECRAWL_URL . 'assets/css/admin-redis.css',
@@ -731,7 +733,7 @@ class AceCrawlSettings {
             SELECT DISTINCT p.ID, p.post_title, p.post_type 
             FROM {$wpdb->posts} p
             INNER JOIN {$wpdb->postmeta} pm ON p.ID = pm.post_id
-            LEFT JOIN {$wpdb->postmeta} ace_check ON (p.ID = ace_check.post_id AND ace_check.meta_key = '_ace_seo_migration_check')
+            LEFT JOIN {$wpdb->postmeta} ace_check ON (p.ID = ace_check.post_id AND ace_check.meta_key = ACECRAWL_META_PREFIX . 'migration_check')
             WHERE pm.meta_key LIKE %s
             AND (ace_check.meta_value IS NULL OR ace_check.meta_value < %d)
             AND p.post_status IN ('publish', 'draft', 'private', 'future')
@@ -759,7 +761,7 @@ class AceCrawlSettings {
                 $processed++;
                 
                 // Mark as checked
-                update_post_meta($post->ID, '_ace_seo_migration_check', time());
+                update_post_meta($post->ID, ACECRAWL_META_PREFIX . 'migration_check', time());
                 
                 // Add small delay to prevent server overload
                 usleep(50000); // 50ms delay
@@ -783,7 +785,7 @@ class AceCrawlSettings {
 
                     try {
                         // Check if already migrated recently
-                        $migration_check = get_term_meta($term_id, '_ace_seo_taxonomy_migration_check', true);
+                        $migration_check = get_term_meta($term_id, ACECRAWL_META_PREFIX . 'taxonomy_migration_check', true);
                         if (!empty($migration_check) && (time() - $migration_check) <= (7 * DAY_IN_SECONDS)) {
                             continue;
                         }
@@ -803,7 +805,7 @@ class AceCrawlSettings {
                             $taxonomy_processed++;
                             
                             // Mark as checked
-                            update_term_meta($term_id, '_ace_seo_taxonomy_migration_check', time());
+                            update_term_meta($term_id, ACECRAWL_META_PREFIX . 'taxonomy_migration_check', time());
                             
                             // Add small delay
                             usleep(50000); // 50ms delay
@@ -821,7 +823,7 @@ class AceCrawlSettings {
             SELECT COUNT(DISTINCT p.ID)
             FROM {$wpdb->posts} p
             INNER JOIN {$wpdb->postmeta} pm ON p.ID = pm.post_id
-            LEFT JOIN {$wpdb->postmeta} ace_check ON (p.ID = ace_check.post_id AND ace_check.meta_key = '_ace_seo_migration_check')
+            LEFT JOIN {$wpdb->postmeta} ace_check ON (p.ID = ace_check.post_id AND ace_check.meta_key = ACECRAWL_META_PREFIX . 'migration_check')
             WHERE pm.meta_key LIKE %s
             AND (ace_check.meta_value IS NULL OR ace_check.meta_value < %d)
             AND p.post_status IN ('publish', 'draft', 'private', 'future')
@@ -833,7 +835,7 @@ class AceCrawlSettings {
         
         foreach ($yoast_tax_meta as $taxonomy => $terms) {
             foreach ($terms as $term_id => $meta_data) {
-                $migration_check = get_term_meta($term_id, '_ace_seo_taxonomy_migration_check', true);
+                $migration_check = get_term_meta($term_id, ACECRAWL_META_PREFIX . 'taxonomy_migration_check', true);
                 if (empty($migration_check) || (time() - $migration_check) > (7 * DAY_IN_SECONDS)) {
                     $remaining_taxonomies++;
                 }

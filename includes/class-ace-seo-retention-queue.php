@@ -14,7 +14,7 @@ class AceCrawlRetentionQueue {
         add_action( self::HOOK, array( __CLASS__, 'tick' ) );
     }
 
-    public static function table( $kind ) { global $wpdb; return $wpdb->prefix . 'ace_retention_' . $kind; }
+    public static function table( $kind ) { global $wpdb; return $wpdb->prefix . ACECRAWL_RETENTION_TABLE_PREFIX . $kind; }
 
     public static function install() {
         if ( ! AceCrawlRetentionPrototype::enabled() || ! current_user_can( 'manage_options' ) ) { return; }
@@ -302,6 +302,6 @@ class AceCrawlRetentionQueue {
             elseif ( 'tick' === $op ) { self::tick(); $r = true; }
             else { $r = new WP_Error( 'operation', 'Unknown operation.' ); }
         } catch ( Throwable $e ) { $r = new WP_Error( 'storage', 'Operation stopped. Review the queue and server log.' ); }
-        wp_safe_redirect( add_query_arg( 'queue_notice', is_wp_error( $r ) ? $r->get_error_code() : 'saved', admin_url( 'admin.php?page=ace-seo-redirects&tab=auto' ) ) ); exit;
+        wp_safe_redirect( add_query_arg( 'queue_notice', is_wp_error( $r ) ? $r->get_error_code() : 'saved', admin_url( 'admin.php?page=acecrawl-redirects&tab=auto' ) ) ); exit;
     }
 }

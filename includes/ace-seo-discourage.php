@@ -268,7 +268,7 @@ function acecrawl_discouraged_admin_notice() {
     }
 
     $screen = function_exists( 'get_current_screen' ) ? get_current_screen() : null;
-    if ( ! $screen || false === strpos( (string) $screen->id, 'ace-seo' ) ) {
+    if ( ! $screen || false === strpos( (string) $screen->id, 'acecrawl' ) ) {
         return;
     }
 

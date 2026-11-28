@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/names.php';
 /**
  * Retention build worker: lease, heartbeat, failure handling and recovery, with isolated WordPress stubs.
  * No database, cron daemon or network. Run: php tests/retention-worker-recovery-test.php
@@ -205,7 +206,7 @@ $check( 'a fatal outside a tick is ignored', 1 === $progress()['failures'] );
 $reset();
 WorkerStub::start(); unset( $GLOBALS['cron'][ WorkerStub::CRON_HOOK ] );
 $p = $progress(); $p['started'] = time() - 3600; update_option( WorkerStub::PROGRESS_OPTION, $p );
-try { WorkerStub::handle_resume(); $check( 'resume handler redirects', false ); } catch ( WorkerRedirect $r ) { $check( 'resume handler queues the tick and redirects to the dashboard', false !== wp_next_scheduled( WorkerStub::CRON_HOOK ) && false !== strpos( $r->url, 'ace-seo-retention' ) ); }
+try { WorkerStub::handle_resume(); $check( 'resume handler redirects', false ); } catch ( WorkerRedirect $r ) { $check( 'resume handler queues the tick and redirects to the dashboard', false !== wp_next_scheduled( WorkerStub::CRON_HOOK ) && false !== strpos( $r->url, 'acecrawl-retention' ) ); }
 $check( 'resume handler leaves a message', false !== strpos( (string) get_transient( 'acecrawl_retention_msg_1' ), 'continue from where it stopped' ) );
 $GLOBALS['nonce_ok'] = false;
 try { WorkerStub::handle_resume(); $check( 'resume refuses a bad nonce', false ); } catch ( RuntimeException $e ) { $check( 'resume refuses a bad nonce', 'Not allowed.' === $e->getMessage() ); }

@@ -47,7 +47,7 @@ class AceCrawlUninstaller {
         self::remove_custom_tables();
         foreach ( (array) _get_cron_array() as $events ) {
             foreach ( $events as $hook => $instances ) {
-                if ( preg_match( '/^ace_(?:seo|sitemap|retention)_/', $hook ) ) {
+                if ( 0 === strpos( (string) $hook, 'acecrawl_' ) ) {
                     wp_unschedule_hook( $hook );
                 }
             }
@@ -111,7 +111,6 @@ class AceCrawlUninstaller {
         
         global $wpdb;
         // This includes disposable acecrawl_sitemap_lease_ options on each site.
-        // Only this plugin's own prefix: other Ace plugins keep options that start with ace_seo_.
         foreach ( array( 'acecrawl_' ) as $prefix ) {
             $names = $wpdb->get_col( $wpdb->prepare( "SELECT option_name FROM {$wpdb->options} WHERE option_name LIKE %s", $wpdb->esc_like( $prefix ) . '%' ) );
             $options_to_remove = array_merge( $options_to_remove, $names );
@@ -127,7 +126,6 @@ class AceCrawlUninstaller {
     private static function clean_transients() {
         global $wpdb;
         
-        // Only this plugin's own prefix: other Ace plugins cache under names that start with ace_seo_.
         foreach ( array( 'acecrawl_' ) as $prefix ) {
             $names = $wpdb->get_col( $wpdb->prepare( "SELECT option_name FROM {$wpdb->options} WHERE option_name LIKE %s", $wpdb->esc_like( '_transient_' . $prefix ) . '%' ) );
             foreach ( $names as $name ) {
@@ -144,15 +142,21 @@ class AceCrawlUninstaller {
         
         // If we had custom tables for analytics, sitemaps, etc.
         $tables_to_remove = array(
-            $wpdb->prefix . 'ace_seo_analytics',
-            $wpdb->prefix . 'ace_seo_redirects',
-            $wpdb->prefix . 'ace_seo_crawl_errors',
-            $wpdb->prefix . 'ace_seo_post_hits',
-            $wpdb->prefix . 'ace_seo_post_referrers',
-            $wpdb->prefix . 'ace_seo_daily_views',
-            $wpdb->prefix . 'ace_retention_jobs',
-            $wpdb->prefix . 'ace_retention_events'
+            $wpdb->prefix . 'acecrawl_analytics',
+            $wpdb->prefix . 'acecrawl_redirects',
+            $wpdb->prefix . 'acecrawl_crawl_errors',
+            $wpdb->prefix . 'acecrawl_post_hits',
+            $wpdb->prefix . 'acecrawl_post_referrers',
+            $wpdb->prefix . 'acecrawl_daily_views',
+            $wpdb->prefix . 'acecrawl_retention_jobs',
+            $wpdb->prefix . 'acecrawl_retention_events'
         );
+        // acecrawl-source-only:start
+        // A source install that never ran `wp acecrawl convert-names` still has its tables under the old names.
+        foreach ( array( 'ace_seo_analytics', 'ace_seo_redirects', 'ace_seo_crawl_errors', 'ace_seo_post_hits', 'ace_seo_post_referrers', 'ace_seo_daily_views', 'ace_retention_jobs', 'ace_retention_events' ) as $old_table ) {
+            $tables_to_remove[] = $wpdb->prefix . $old_table;
+        }
+        // acecrawl-source-only:end
         
         foreach ( $tables_to_remove as $table ) {
             $wpdb->query( "DROP TABLE IF EXISTS {$table}" );

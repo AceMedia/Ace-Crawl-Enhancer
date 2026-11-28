@@ -44,14 +44,14 @@
             
             if (!$container.length) return;
             
-            this.showLoading($container, aceSEODashboard.strings.loadingStats);
+            this.showLoading($container, acecrawlDashboard.strings.loadingStats);
             
             $.ajax({
-                url: aceSEODashboard.ajaxurl,
+                url: acecrawlDashboard.ajaxurl,
                 method: 'POST',
                 data: {
                     action: 'acecrawl_load_dashboard_stats',
-                    nonce: aceSEODashboard.nonce
+                    nonce: acecrawlDashboard.nonce
                 },
                 success: (response) => {
                     if (response.status === 'success') {
@@ -62,11 +62,11 @@
                             this.showFullAnalysisOption(response.data.total_posts);
                         }
                     } else {
-                        this.showError($container, response.message || aceSEODashboard.strings.error);
+                        this.showError($container, response.message || acecrawlDashboard.strings.error);
                     }
                 },
                 error: () => {
-                    this.showError($container, aceSEODashboard.strings.error);
+                    this.showError($container, acecrawlDashboard.strings.error);
                 }
             });
         },
@@ -76,25 +76,25 @@
             
             if (!$container.length) return;
             
-            this.showLoading($container, aceSEODashboard.strings.loadingActivity);
+            this.showLoading($container, acecrawlDashboard.strings.loadingActivity);
             
             $.ajax({
-                url: aceSEODashboard.ajaxurl,
+                url: acecrawlDashboard.ajaxurl,
                 method: 'POST',
                 data: {
                     action: 'acecrawl_load_recent_activity',
-                    nonce: aceSEODashboard.nonce,
+                    nonce: acecrawlDashboard.nonce,
                     limit: 5
                 },
                 success: (response) => {
                     if (response.status === 'success') {
                         this.renderRecentActivity(response.data);
                     } else {
-                        this.showError($container, response.message || aceSEODashboard.strings.error);
+                        this.showError($container, response.message || acecrawlDashboard.strings.error);
                     }
                 },
                 error: () => {
-                    this.showError($container, aceSEODashboard.strings.error);
+                    this.showError($container, acecrawlDashboard.strings.error);
                 }
             });
         },
@@ -109,22 +109,22 @@
                 : 'Checking reachability...');
 
             $.ajax({
-                url: aceSEODashboard.ajaxurl,
+                url: acecrawlDashboard.ajaxurl,
                 method: 'POST',
                 data: {
                     action: 'acecrawl_load_orphan_report',
-                    nonce: aceSEODashboard.nonce,
+                    nonce: acecrawlDashboard.nonce,
                     scan: scan ? 1 : 0
                 },
                 success: (response) => {
                     if (response.status === 'success') {
                         $container.html(response.data.html);
                     } else {
-                        this.showError($container, response.message || aceSEODashboard.strings.error);
+                        this.showError($container, response.message || acecrawlDashboard.strings.error);
                     }
                 },
                 error: () => {
-                    this.showError($container, aceSEODashboard.strings.error);
+                    this.showError($container, acecrawlDashboard.strings.error);
                 }
             });
         },
@@ -141,24 +141,24 @@
             
             if (!$container.length) return;
             
-            this.showLoading($container, aceSEODashboard.strings.loadingAnalysis);
+            this.showLoading($container, acecrawlDashboard.strings.loadingAnalysis);
             
             $.ajax({
-                url: aceSEODashboard.ajaxurl,
+                url: acecrawlDashboard.ajaxurl,
                 method: 'POST',
                 data: {
                     action: 'acecrawl_load_content_analysis',
-                    nonce: aceSEODashboard.nonce
+                    nonce: acecrawlDashboard.nonce
                 },
                 success: (response) => {
                     if (response.status === 'success') {
                         this.renderContentAnalysis(response.data);
                     } else {
-                        this.showError($container, response.message || aceSEODashboard.strings.error);
+                        this.showError($container, response.message || acecrawlDashboard.strings.error);
                     }
                 },
                 error: () => {
-                    this.showError($container, aceSEODashboard.strings.error);
+                    this.showError($container, acecrawlDashboard.strings.error);
                 }
             });
         },
@@ -167,7 +167,7 @@
             const $button = $('.ace-run-full-analysis');
             const $progress = $('#ace-analysis-progress');
             
-            $button.prop('disabled', true).text(aceSEODashboard.strings.loading);
+            $button.prop('disabled', true).text(acecrawlDashboard.strings.loading);
             $progress.show();
             
             this.processBatch(1, {
@@ -185,11 +185,11 @@
             const $progressText = $progress.find('.ace-progress-text');
             
             $.ajax({
-                url: aceSEODashboard.ajaxurl,
+                url: acecrawlDashboard.ajaxurl,
                 method: 'POST',
                 data: {
                     action: 'acecrawl_load_post_batch',
-                    nonce: aceSEODashboard.nonce,
+                    nonce: acecrawlDashboard.nonce,
                     batch: batchNumber
                 },
                 success: (response) => {
@@ -206,7 +206,7 @@
                         // Update progress
                         $progressBar.css('width', data.progress_percentage + '%');
                         $progressText.text(
-                            aceSEODashboard.strings.processingBatch
+                            acecrawlDashboard.strings.processingBatch
                                 .replace('%1$d', data.batch_number)
                                 .replace('%2$d', data.total_batches)
                         );
@@ -224,7 +224,7 @@
                     }
                 },
                 error: () => {
-                    this.showAnalysisError(aceSEODashboard.strings.error);
+                    this.showAnalysisError(acecrawlDashboard.strings.error);
                 }
             });
         },
@@ -246,7 +246,7 @@
             // Display results
             $results.html(`
                 <div class="ace-analysis-results">
-                    <h4>✅ ${aceSEODashboard.strings.complete}</h4>
+                    <h4>✅ ${acecrawlDashboard.strings.complete}</h4>
                     <div class="ace-analysis-grid">
                         <div class="ace-analysis-item">
                             <div class="ace-analysis-number">${data.total_focus_kw}</div>
@@ -380,7 +380,7 @@
             const notice = `
                 <div class="notice notice-info ace-seo-tip ace-large-site-notice">
                     <p><strong>Large Site Detected:</strong> You have ${totalPosts} posts. 
-                    The quick analysis shows estimates based on the first ${aceSEODashboard.batchSize} posts.</p>
+                    The quick analysis shows estimates based on the first ${acecrawlDashboard.batchSize} posts.</p>
                     <p>
                         <button type="button" class="button button-primary ace-run-full-analysis">
                             Run Full Analysis
@@ -456,21 +456,21 @@
             this.showLoading($container, 'Loading Google signals...');
 
             $.ajax({
-                url: aceSEODashboard.ajaxurl,
+                url: acecrawlDashboard.ajaxurl,
                 method: 'POST',
                 data: {
                     action: 'acecrawl_load_google_signals',
-                    nonce: aceSEODashboard.nonce
+                    nonce: acecrawlDashboard.nonce
                 },
                 success: (response) => {
                     if (response.status === 'success') {
                         $container.html(response.data.html);
                     } else {
-                        this.showError($container, response.message || aceSEODashboard.strings.error);
+                        this.showError($container, response.message || acecrawlDashboard.strings.error);
                     }
                 },
                 error: () => {
-                    this.showError($container, aceSEODashboard.strings.error);
+                    this.showError($container, acecrawlDashboard.strings.error);
                 }
             });
         },
@@ -488,11 +488,11 @@
             this.showLoading($container, 'Loading database performance...');
             
             $.ajax({
-                url: aceSEODashboard.ajaxurl,
+                url: acecrawlDashboard.ajaxurl,
                 method: 'POST',
                 data: {
                     action: 'acecrawl_load_database_performance',
-                    nonce: aceSEODashboard.nonce
+                    nonce: acecrawlDashboard.nonce
                 },
                 success: (response) => {
                     if (response.status === 'success') {
@@ -582,11 +582,11 @@
             });
             
             $.ajax({
-                url: aceSEODashboard.ajaxurl,
+                url: acecrawlDashboard.ajaxurl,
                 method: 'POST',
                 data: {
                     action: 'acecrawl_optimize_database',
-                    nonce: aceSEODashboard.nonce
+                    nonce: acecrawlDashboard.nonce
                 },
                 success: (response) => {
                     if (response.success || response.status === 'success') {

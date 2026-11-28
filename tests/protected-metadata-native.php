@@ -13,8 +13,8 @@ try {
     foreach (['publish', 'password', 'private', 'draft'] as $case) {
         $id = wp_insert_post(['post_type'=>'post', 'post_status'=>$case === 'password' ? 'publish' : $case, 'post_password'=>$case === 'password' ? 'test-password' : '', 'post_title'=>'Metadata regression', 'post_content'=>'PRIVATE_BODY_SENTINEL', 'post_excerpt'=>'PRIVATE_EXCERPT_SENTINEL']);
         $created[] = $id;
-        update_post_meta($id, '_ace_seo_metadesc', 'PRIVATE_MANUAL_SENTINEL');
-        update_post_meta($id, '_ace_seo_title', 'PRIVATE_TITLE_SENTINEL');
+        update_post_meta($id, '_acecrawl_metadesc', 'PRIVATE_MANUAL_SENTINEL');
+        update_post_meta($id, '_acecrawl_title', 'PRIVATE_TITLE_SENTINEL');
         $GLOBALS['post'] = get_post($id);
         $GLOBALS['wp_query'] = new WP_Query();
         $GLOBALS['wp_query']->is_singular = true;

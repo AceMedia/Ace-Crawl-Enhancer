@@ -19,11 +19,11 @@ class AceCrawlSchema {
         add_filter('acecrawl_schema_article', [$this, 'enhance_article_schema'], 10, 2);
 
         // Built-in graph providers (single-emitter: everything goes through the graph).
-        AceCrawlSchemaGraph::register_provider('ace-seo/local-business', [$this, 'provide_local_business']);
-        AceCrawlSchemaGraph::register_provider('ace-seo/product', [$this, 'provide_product']);
-        AceCrawlSchemaGraph::register_provider('ace-seo/faq', [$this, 'provide_faq']);
-        AceCrawlSchemaGraph::register_provider('ace-seo/video', [$this, 'provide_video']);
-        AceCrawlSchemaGraph::register_provider('ace-seo/archive-items', [$this, 'provide_archive_items']);
+        AceCrawlSchemaGraph::register_provider('acecrawl/local-business', [$this, 'provide_local_business']);
+        AceCrawlSchemaGraph::register_provider('acecrawl/product', [$this, 'provide_product']);
+        AceCrawlSchemaGraph::register_provider('acecrawl/faq', [$this, 'provide_faq']);
+        AceCrawlSchemaGraph::register_provider('acecrawl/video', [$this, 'provide_video']);
+        AceCrawlSchemaGraph::register_provider('acecrawl/archive-items', [$this, 'provide_archive_items']);
     }
 
     /**
@@ -186,7 +186,7 @@ class AceCrawlSchema {
 
     /**
      * FAQPage node — opt-in per post (the heading-heuristic detection is too
-     * loose to enable everywhere). Enable with the `_ace_seo_faq-schema` post
+     * loose to enable everywhere). Enable with the `_acecrawl_faq-schema` post
      * meta or the `acecrawl_faq_schema_enabled` filter.
      */
     public function provide_faq($context) {
@@ -199,7 +199,7 @@ class AceCrawlSchema {
             return null;
         }
 
-        $enabled = (bool) get_post_meta($post->ID, '_ace_seo_faq-schema', true);
+        $enabled = (bool) get_post_meta($post->ID, ACECRAWL_META_PREFIX . 'faq-schema', true);
         $enabled = apply_filters('acecrawl_faq_schema_enabled', $enabled, $post);
         if (!$enabled) {
             return null;

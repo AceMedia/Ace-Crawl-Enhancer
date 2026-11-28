@@ -93,7 +93,7 @@ $body = json_decode( $last['args']['body'], true );
 $check( 'complete batches succeed with text kept RAW and null cells normalised', true === $result && false !== strpos( $last['url'], 'valueInputOption=RAW&insertDataOption=INSERT_ROWS' ) && false !== strpos( rawurldecode( $last['url'] ), "'Editor''s snapshot'!A1" ) && '=1+1' === $body['values'][0][0] && '' === $body['values'][0][1] && 0 === $body['values'][0][2] );
 $response( array( 'updates' => array( 'updatedRows' => 1 ) ) );
 $result = AceCrawlSheets::append( 'Test', array( array( 1 ), array( 2 ) ) );
-$check( 'partial batch confirmation cannot report success', is_wp_error( $result ) && 'ace_sheets_incomplete' === $result->get_error_code() );
+$check( 'partial batch confirmation cannot report success', is_wp_error( $result ) && 'acecrawl_sheets_incomplete' === $result->get_error_code() );
 $response( array() );
 $check( 'missing batch confirmation cannot report success', is_wp_error( AceCrawlSheets::append( 'Test', array( array( 1 ) ) ) ) );
 $requests = count( $GLOBALS['sheets_requests'] );
@@ -121,7 +121,7 @@ $GLOBALS['sheets_options']['acecrawl_sheets'] = array( 'sheet_id' => 'dummy-spre
 $_POST = array( 'sheet' => 'dummy-spreadsheet-for-test-only', 'key' => '' );
 $response( array( 'properties' => array( 'title' => 'Test spreadsheet' ) ) );
 try { AceCrawlSheets::handle_settings(); } catch ( SheetsTestRedirect $redirect ) {
-    $check( 'save returns to the new settings section', false !== strpos( $redirect->url, 'page=ace-seo-settings#retention/retention-sheets' ) );
+    $check( 'save returns to the new settings section', false !== strpos( $redirect->url, 'page=acecrawl-settings#retention/retention-sheets' ) );
 }
 $saved = $GLOBALS['sheets_options']['acecrawl_sheets'];
 $check( 'blank key preserves the existing key and unrelated options', $saved_key === $saved['key'] && 'preserve-me' === $saved['extension_setting'] );

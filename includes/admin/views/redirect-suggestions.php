@@ -17,7 +17,7 @@ $next = wp_next_scheduled( AceCrawlRetentionReport::WEEKLY_HOOK );
     <strong>Next check:</strong> <?php echo esc_html( ! empty( $options['auto_build'] ) && $next ? wp_date( 'j M Y, H:i T', $next ) : 'not scheduled' ); ?>.
     <a href="<?php echo esc_url( $settings_url ); ?>">Manage settings</a> · <a href="<?php echo esc_url( $report_url ); ?>">Open report / run a new check</a></p>
     <?php if ( AceCrawlRetentionReport::is_building() ) : ?><p class="notice notice-info inline">A report is being rebuilt. Rows update in batches and may come from different checks; use each row’s assessment date until the build finishes.</p><?php endif; ?>
-    <form method="get"><input type="hidden" name="page" value="ace-seo-redirects"><input type="hidden" name="tab" value="suggestions">
+    <form method="get"><input type="hidden" name="page" value="acecrawl-redirects"><input type="hidden" name="tab" value="suggestions">
         <p><label for="ace-redirect-recommendation">Saved recommendation</label> <select id="ace-redirect-recommendation" name="recommendation">
         <?php foreach ( array_merge( array( 'all' => 'All recommendations' ), $labels ) as $key => $label ) : ?><option value="<?php echo esc_attr( $key ); ?>" <?php selected( $key, $bucket ); ?>><?php echo esc_html( $label ); ?></option><?php endforeach; ?>
         </select> <button class="button">Filter</button></p>
@@ -32,7 +32,7 @@ $next = wp_next_scheduled( AceCrawlRetentionReport::WEEKLY_HOOK );
         <td><?php echo esc_html( ! empty( $row['built'] ) ? wp_date( 'j M Y, H:i T', $row['built'] ) : 'Date unknown' ); ?><br><?php echo esc_html( ! empty( $row['window'] ) ? $row['window'] . '-day traffic window' : 'Window unknown' ); ?><br><?php echo esc_html( AceCrawlRetentionReport::trend_labels()[ $row['trend'] ?? '' ] ?? 'Trend unknown' ); ?></td>
         <td><?php if ( current_user_can( 'edit_post', $row['id'] ) ) : ?>
             <a class="button" href="<?php echo esc_url( get_edit_post_link( $row['id'] ) ); ?>">Review article</a><br>
-            <?php if ( 'consolidate' === ( $row['bucket'] ?? '' ) || $redirect ) : ?><a class="button" href="<?php echo esc_url( add_query_arg( array( 'page' => 'ace-seo-redirects', 'post' => $row['id'] ), admin_url( 'admin.php' ) ) ); ?>"><?php echo $redirect ? 'Manage redirect' : 'Choose a destination'; ?></a><?php endif; ?>
+            <?php if ( 'consolidate' === ( $row['bucket'] ?? '' ) || $redirect ) : ?><a class="button" href="<?php echo esc_url( add_query_arg( array( 'page' => 'acecrawl-redirects', 'post' => $row['id'] ), admin_url( 'admin.php' ) ) ); ?>"><?php echo $redirect ? 'Manage redirect' : 'Choose a destination'; ?></a><?php endif; ?>
         <?php endif; ?></td></tr>
     <?php endforeach; ?>
     <?php if ( ! $rows ) : ?><tr><td colspan="4">No saved recommendations match this view. Run or review the retention report to check its coverage and timing; an empty list does not prove no redirects could be useful.</td></tr><?php endif; ?>

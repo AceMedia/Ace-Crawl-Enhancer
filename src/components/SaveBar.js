@@ -6,7 +6,7 @@
  *
  *   1. `containerSelector` / `forms` options when the page's own script builds the bar, or
  *   2. markup alone: any `<form data-ace-savebar="admin-post">` on the page is picked up by
- *      `SaveBar.autoRegister()`. Such a form is posted to its own `action` with `ace_json=1`, and its
+ *      `SaveBar.autoRegister()`. Such a form is posted to its own `action` with `acecrawl_json=1`, and its
  *      handler replies with WordPress JSON (`wp_send_json_success( { message, reload } )`).
  *      `data-ace-savebar-autosave="0"` keeps it out of auto-save; `data-ace-savebar-reload="1"`
  *      reloads the page once it has saved (for server-rendered state).
@@ -49,7 +49,7 @@ class SaveBar {
         this.originalFormData = null;
 
         try {
-            const stored = localStorage.getItem('ace_seo_auto_save_enabled');
+            const stored = localStorage.getItem('acecrawl_auto_save_enabled');
             this.isAutoSaveEnabled = stored === null ? true : stored === '1';
         } catch (e) {
             this.isAutoSaveEnabled = true;
@@ -312,7 +312,7 @@ class SaveBar {
     /** A form marked data-ace-savebar="admin-post": post it to its own action and read WordPress JSON back. */
     static async adminPostSave(formEl) {
         const formData = new FormData(formEl);
-        formData.append('ace_json', '1');
+        formData.append('acecrawl_json', '1');
         try {
             const response = await fetch(formEl.getAttribute('action') || window.location.href, {
                 method: 'POST',
@@ -463,7 +463,7 @@ class SaveBar {
         this.isAutoSaveEnabled = $('#auto-save-toggle').is(':checked');
 
         try {
-            localStorage.setItem('ace_seo_auto_save_enabled', this.isAutoSaveEnabled ? '1' : '0');
+            localStorage.setItem('acecrawl_auto_save_enabled', this.isAutoSaveEnabled ? '1' : '0');
         } catch (e) {
             // ignore
         }

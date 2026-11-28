@@ -48,26 +48,26 @@ class AceCrawl_Database_Optimizer {
         
         return array(
             $wpdb->postmeta => array(
-                'ace_seo_meta_key_value' => array(
+                ACECRAWL_TABLE_PREFIX . 'meta_key_value' => array(
                     'columns' => array('meta_key', 'meta_value'),
                     'type' => 'INDEX',
                     'prefix_length' => array('meta_key' => null, 'meta_value' => 50)
                 ),
-                'ace_seo_post_meta_key' => array(
+                ACECRAWL_TABLE_PREFIX . 'post_meta_key' => array(
                     'columns' => array('post_id', 'meta_key'),
                     'type' => 'INDEX'
                 ),
-                'ace_seo_yoast_meta' => array(
+                'acecrawl_yoast_meta' => array(
                     'columns' => array('meta_key', 'post_id'),
                     'type' => 'INDEX'
                 )
             ),
             $wpdb->posts => array(
-                'ace_seo_post_status_type_modified' => array(
+                ACECRAWL_TABLE_PREFIX . 'post_status_type_modified' => array(
                     'columns' => array('post_status', 'post_type', 'post_modified'),
                     'type' => 'INDEX'
                 ),
-                'ace_seo_post_type_status' => array(
+                ACECRAWL_TABLE_PREFIX . 'post_type_status' => array(
                     'columns' => array('post_type', 'post_status'),
                     'type' => 'INDEX'
                 )
@@ -249,11 +249,11 @@ class AceCrawl_Database_Optimizer {
         // Performance recommendations
         $analysis['recommendations'] = array();
         
-        if ($postmeta_count > 10000 && !in_array('ace_seo_meta_key_value', $analysis['existing_indexes'])) {
+        if ($postmeta_count > 10000 && !in_array(ACECRAWL_TABLE_PREFIX . 'meta_key_value', $analysis['existing_indexes'])) {
             $analysis['recommendations'][] = 'Add meta_key + meta_value index for better SEO queries';
         }
         
-        if ($seo_meta_count > 1000 && !in_array('ace_seo_yoast_meta', $analysis['existing_indexes'])) {
+        if ($seo_meta_count > 1000 && !in_array('acecrawl_yoast_meta', $analysis['existing_indexes'])) {
             $analysis['recommendations'][] = 'Add specialized Yoast SEO meta index';
         }
         

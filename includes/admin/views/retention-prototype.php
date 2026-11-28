@@ -20,7 +20,7 @@ $plans = new WP_Query( array( 'post_type' => AceCrawlRetentionPrototype::TYPE, '
     <?php endif; ?>
     <p><strong>Automatic processing is off by default and requires approval for each pair.</strong> Review a replacement, then save an assessment. Missing data is shown as unknown; verified zero traffic is assessed using the site's retention rules. Each assessment preserves its evidence.</p>
     <p>Choose a replacement post or page on this site. Use Existing redirects for manual archive or external destinations. Saving an assessment does not change a redirect.</p>
-    <p>Traffic comes from this site's connected Analytics, Search Console or own tracking for the selected dates. <a href="<?php echo esc_url( admin_url( 'admin.php?page=ace-seo-retention' ) ); ?>">Review data coverage and rebuild the retention report</a>.</p>
+    <p>Traffic comes from this site's connected Analytics, Search Console or own tracking for the selected dates. <a href="<?php echo esc_url( admin_url( 'admin.php?page=acecrawl-retention' ) ); ?>">Review data coverage and rebuild the retention report</a>.</p>
     <form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
         <?php wp_nonce_field( 'acecrawl_retention_preview' ); ?>
         <input type="hidden" name="action" value="acecrawl_retention_preview">
@@ -77,7 +77,7 @@ $plans = new WP_Query( array( 'post_type' => AceCrawlRetentionPrototype::TYPE, '
     <?php if ( ! $plans->posts ) : ?><p>No dry-run assessments saved yet.</p><?php endif; ?>
     <p><?php foreach ( array( -1 => 'Previous previews', 1 => 'Next previews' ) as $step => $label ) :
         if ( ( -1 === $step && 1 === $page ) || ( 1 === $step && count( $plans->posts ) <= 20 ) ) { continue; } ?>
-        <a class="button" href="<?php echo esc_url( add_query_arg( array( 'page' => 'ace-seo-redirects', 'tab' => 'auto', 'preview_page' => $page + $step ), admin_url( 'admin.php' ) ) ); ?>"><?php echo esc_html( $label ); ?></a>
+        <a class="button" href="<?php echo esc_url( add_query_arg( array( 'page' => 'acecrawl-redirects', 'tab' => 'auto', 'preview_page' => $page + $step ), admin_url( 'admin.php' ) ) ); ?>"><?php echo esc_html( $label ); ?></a>
     <?php endforeach; ?></p>
 </section>
 <?php include __DIR__ . '/retention-queue.php'; ?>

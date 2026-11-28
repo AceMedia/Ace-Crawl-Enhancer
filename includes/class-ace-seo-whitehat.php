@@ -24,8 +24,8 @@
  * hourly sweep that re-renders posts marked not white hat or unknown once a day. A re-render whose
  * hash has not changed costs no tokens.
  *
- * Stored per post: `_ace_seo_whitehat` (yes, no, unknown) for the post list, and
- * `_ace_seo_whitehat_data` with the reasons, links, method and when it was checked.
+ * Stored per post: `_acecrawl_whitehat` (yes, no, unknown) for the post list, and
+ * `_acecrawl_whitehat_data` with the reasons, links, method and when it was checked.
  */
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -43,10 +43,10 @@ class AceCrawlWhiteHat {
     /** The instruction used before it became a setting; kept for sites whose settings predate that. */
     const LEGACY_INSTRUCTION = 'You check sports news articles for a betting company. An article is white hat when it contains no betting call to action: it does not tell or encourage the reader to place, back, add or claim a bet, and does not offer odds as a bet to take. Reporting odds or prices as information, and mentioning the brand, are fine. You get the headline and only the sentences that mention betting. Reply with JSON only: {"white_hat": true or false, "reasons": ["short reason", ...]}.';
     // acecrawl-source-only:end
-    const META          = '_ace_seo_whitehat';
-    const META_DATA     = '_ace_seo_whitehat_data';
-    const META_RECHECK  = '_ace_seo_whitehat_recheck';
-    const META_CHECKED  = '_ace_seo_whitehat_checked';
+    const META          = ACECRAWL_META_PREFIX . 'whitehat';
+    const META_DATA     = ACECRAWL_META_PREFIX . 'whitehat_data';
+    const META_RECHECK  = ACECRAWL_META_PREFIX . 'whitehat_recheck';
+    const META_CHECKED  = ACECRAWL_META_PREFIX . 'whitehat_checked';
     const CHECK_HOOK    = 'acecrawl_whitehat_check';
     const SWEEP_HOOK    = 'acecrawl_whitehat_sweep';
     const STATUSES      = array( 'yes', 'no', 'unknown' );
@@ -311,14 +311,14 @@ class AceCrawlWhiteHat {
         if ( 'wordpress' === $o['provider'] ) {
             $service = function_exists( 'acemedia_ai_connection_service' ) ? acemedia_ai_connection_service() : null;
             if ( ! $service || ! method_exists( $service, 'wordpress_text' ) ) {
-                return new WP_Error( 'ace_seo_whitehat_core', 'Configure the WordPress AI connection first.' );
+                return new WP_Error( 'acecrawl_whitehat_core', 'Configure the WordPress AI connection first.' );
             }
             $answer = $service->wordpress_text( array( array( 'role' => 'system', 'content' => self::instruction() ), array( 'role' => 'user', 'content' => $input ) ) );
             if ( is_wp_error( $answer ) ) { return $answer; }
             return self::parse_ai_reply( $answer['message'] );
         }
         if ( '' === $o['model'] ) {
-            return new WP_Error( 'ace_seo_whitehat_model', 'No AI model is set (Ace SEO, White hat).' );
+            return new WP_Error( 'acecrawl_whitehat_model', 'No AI model is set (Ace SEO, White hat).' );
         }
 
         if ( 'anthropic' === $o['provider'] ) {
@@ -354,7 +354,7 @@ class AceCrawlWhiteHat {
                 ) ),
             ) );
         } else {
-            return new WP_Error( 'ace_seo_whitehat_provider', 'Unknown AI provider.' );
+            return new WP_Error( 'acecrawl_whitehat_provider', 'Unknown AI provider.' );
         }
 
         if ( is_wp_error( $response ) ) {
@@ -363,13 +363,13 @@ class AceCrawlWhiteHat {
         $code = (int) wp_remote_retrieve_response_code( $response );
         $body = json_decode( (string) wp_remote_retrieve_body( $response ), true );
         if ( $code < 200 || $code >= 300 ) {
-            return new WP_Error( 'ace_seo_whitehat_http', sprintf( 'AI request failed (HTTP %d): %s', $code, $body['error']['message'] ?? '' ) );
+            return new WP_Error( 'acecrawl_whitehat_http', sprintf( 'AI request failed (HTTP %d): %s', $code, $body['error']['message'] ?? '' ) );
         }
 
         $text = '';
         if ( 'anthropic' === $o['provider'] ) {
             if ( 'refusal' === ( $body['stop_reason'] ?? '' ) ) {
-                return new WP_Error( 'ace_seo_whitehat_refusal', 'The AI declined to classify this post.' );
+                return new WP_Error( 'acecrawl_whitehat_refusal', 'The AI declined to classify this post.' );
             }
             foreach ( (array) ( $body['content'] ?? array() ) as $block ) {
                 if ( 'text' === ( $block['type'] ?? '' ) ) {
@@ -385,11 +385,11 @@ class AceCrawlWhiteHat {
 
     private static function parse_ai_reply( $text ) {
         if ( ! preg_match( '/\{.*\}/s', $text, $json ) ) {
-            return new WP_Error( 'ace_seo_whitehat_parse', 'The AI reply was not JSON.' );
+            return new WP_Error( 'acecrawl_whitehat_parse', 'The AI reply was not JSON.' );
         }
         $parsed = json_decode( $json[0], true );
         if ( ! is_array( $parsed ) || ! array_key_exists( 'white_hat', $parsed ) ) {
-            return new WP_Error( 'ace_seo_whitehat_parse', 'The AI reply had no white_hat field.' );
+            return new WP_Error( 'acecrawl_whitehat_parse', 'The AI reply had no white_hat field.' );
         }
         return array( 'white_hat' => (bool) $parsed['white_hat'], 'reasons' => (array) ( $parsed['reasons'] ?? array() ) );
     }
@@ -433,7 +433,7 @@ class AceCrawlWhiteHat {
     /* ---- Admin ---------------------------------------------------------------------------------- */
 
     public static function add_menu() {
-        add_submenu_page( 'ace-seo', 'White hat', 'White hat', 'manage_options', 'ace-seo-whitehat', array( __CLASS__, 'render' ) );
+        add_submenu_page( 'acecrawl', 'White hat', 'White hat', 'manage_options', 'acecrawl-whitehat', array( __CLASS__, 'render' ) );
     }
 
     public static function handle_save() {
@@ -479,7 +479,7 @@ class AceCrawlWhiteHat {
             $msg .= sprintf( ' Checked %d post(s).', count( $ids ) );
         }
         set_transient( 'acecrawl_whitehat_msg_' . get_current_user_id(), $msg, 60 );
-        wp_safe_redirect( admin_url( 'admin.php?page=ace-seo-whitehat' ) );
+        wp_safe_redirect( admin_url( 'admin.php?page=acecrawl-whitehat' ) );
         exit;
     }
 
@@ -507,7 +507,7 @@ class AceCrawlWhiteHat {
             <p>Which posts have no promotional links and no promotional calls to action. Rules decide first (promotional links, then whether the post contains a trigger word at all); only posts with trigger words and no promotional link go to the AI, with just the headline and those sentences, and only when they have changed since the last check. Posts are checked after they are published or updated, again after the events in their promotion blocks have passed, and daily while they are not white hat.</p>
             <?php if ( self::enabled() ) : $c = self::counts(); ?>
                 <p><?php foreach ( self::labels() as $k => $l ) { echo esc_html( $l ) . ': <strong>' . esc_html( number_format_i18n( $c[ $k ] ) ) . '</strong> &nbsp; '; } ?>
-                <a href="<?php echo esc_url( admin_url( 'edit.php?post_type=post&ace_wh=no' ) ); ?>">List posts that are not white hat</a></p>
+                <a href="<?php echo esc_url( admin_url( 'edit.php?post_type=post&acecrawl_wh=no' ) ); ?>">List posts that are not white hat</a></p>
             <?php endif; ?>
             <form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
                 <?php wp_nonce_field( 'acecrawl_whitehat_save' ); ?>

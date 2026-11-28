@@ -33,18 +33,18 @@ class AceCrawlPostColumns {
     /** Columns this class owns: key => label. */
     private static function columns() {
         return array(
-            'ace_seo_index'     => __( 'Indexable', 'ace-crawl-enhancer' ),
-            'ace_seo_title_set' => __( 'SEO title', 'ace-crawl-enhancer' ),
-            'ace_seo_desc'      => __( 'Meta description', 'ace-crawl-enhancer' ),
+            'acecrawl_index'     => __( 'Indexable', 'ace-crawl-enhancer' ),
+            'acecrawl_title_set' => __( 'SEO title', 'ace-crawl-enhancer' ),
+            'acecrawl_desc'      => __( 'Meta description', 'ace-crawl-enhancer' ),
             'acecrawl_canonical' => __( 'Canonical', 'ace-crawl-enhancer' ),
             'acecrawl_social'    => __( 'Social image', 'ace-crawl-enhancer' ),
             'acecrawl_retention' => __( 'Retention', 'ace-crawl-enhancer' ),
-            'ace_seo_ret_views'   => __( 'Views', 'ace-crawl-enhancer' ),
-            'ace_seo_last_viewed' => __( 'Last viewed', 'ace-crawl-enhancer' ),
-            'ace_seo_ret_links'   => __( 'Links in', 'ace-crawl-enhancer' ),
-            'ace_seo_people'      => __( 'People (30 days)', 'ace-crawl-enhancer' ),
-            'ace_seo_bot_pct'     => __( 'Bots', 'ace-crawl-enhancer' ),
-        ) + ( self::whitehat_on() ? array( 'ace_seo_whitehat' => __( 'White hat', 'ace-crawl-enhancer' ) ) : array() );
+            'acecrawl_ret_views'   => __( 'Views', 'ace-crawl-enhancer' ),
+            'acecrawl_last_viewed' => __( 'Last viewed', 'ace-crawl-enhancer' ),
+            'acecrawl_ret_links'   => __( 'Links in', 'ace-crawl-enhancer' ),
+            'acecrawl_people'      => __( 'People (30 days)', 'ace-crawl-enhancer' ),
+            'acecrawl_bot_pct'     => __( 'Bots', 'ace-crawl-enhancer' ),
+        ) + ( self::whitehat_on() ? array( 'acecrawl_whitehat' => __( 'White hat', 'ace-crawl-enhancer' ) ) : array() );
     }
 
     private static function whitehat_on() {
@@ -53,7 +53,7 @@ class AceCrawlPostColumns {
 
     /** Retention columns, shown without Screen Options on a list filtered or sorted by retention. */
     private static function retention_columns() {
-        return array( 'acecrawl_retention', 'ace_seo_ret_views', 'ace_seo_last_viewed', 'ace_seo_ret_links', 'ace_seo_people', 'ace_seo_bot_pct' );
+        return array( 'acecrawl_retention', 'acecrawl_ret_views', 'acecrawl_last_viewed', 'acecrawl_ret_links', 'acecrawl_people', 'acecrawl_bot_pct' );
     }
 
     /**
@@ -63,20 +63,20 @@ class AceCrawlPostColumns {
      */
     private static function retention_sorts() {
         return array(
-            'ace_seo_ret_views'   => array( '_ace_seo_ret_views', 'NUMERIC' ),
-            'ace_seo_last_viewed' => array( '_ace_seo_last_viewed', 'CHAR' ),
-            'ace_seo_ret_links'   => array( '_ace_seo_ret_links', 'NUMERIC' ),
-            'acecrawl_retention'   => array( '_ace_seo_ret_tier', 'CHAR' ),
-            'ace_seo_people'      => array( '_ace_seo_humans', 'NUMERIC' ),
-            'ace_seo_bot_pct'     => array( '_ace_seo_bot_pct', 'NUMERIC' ),
-            'ace_seo_whitehat'    => array( '_ace_seo_whitehat', 'CHAR' ),
-            'ace_seo_momentum'    => array( '_ace_seo_ret_momentum', 'DECIMAL(10,2)' ),
+            'acecrawl_ret_views'   => array( ACECRAWL_META_PREFIX . 'ret_views', 'NUMERIC' ),
+            'acecrawl_last_viewed' => array( ACECRAWL_META_PREFIX . 'last_viewed', 'CHAR' ),
+            'acecrawl_ret_links'   => array( ACECRAWL_META_PREFIX . 'ret_links', 'NUMERIC' ),
+            'acecrawl_retention'   => array( ACECRAWL_META_PREFIX . 'ret_tier', 'CHAR' ),
+            'acecrawl_people'      => array( ACECRAWL_META_PREFIX . 'humans', 'NUMERIC' ),
+            'acecrawl_bot_pct'     => array( ACECRAWL_META_PREFIX . 'bot_pct', 'NUMERIC' ),
+            'acecrawl_whitehat'    => array( ACECRAWL_META_PREFIX . 'whitehat', 'CHAR' ),
+            'acecrawl_momentum'    => array( ACECRAWL_META_PREFIX . 'ret_momentum', 'DECIMAL(10,2)' ),
         );
     }
 
     /** Query arguments that belong to the retention filters. */
     private static function retention_params() {
-        return array( 'ace_ret', 'ace_trend', 'ace_before', 'ace_views_min', 'ace_views_max', 'ace_wh' );
+        return array( 'acecrawl_ret', 'acecrawl_trend', 'acecrawl_before', 'acecrawl_views_min', 'acecrawl_views_max', 'acecrawl_wh' );
     }
 
     public static function init() {
@@ -124,7 +124,7 @@ class AceCrawlPostColumns {
             'order'               => 'asc' === strtolower( (string) ( $params['order'] ?? '' ) ) ? 'ASC' : 'DESC',
             'ignore_sticky_posts' => true,
             'suppress_filters'    => false,
-            'ace_seo_export'      => true,
+            'acecrawl_export'      => true,
         );
         // The list screen's own filters, passed straight through: WP_Query reads them the same way.
         foreach ( array( 'm', 'cat', 'category_name', 'tag', 's', 'author' ) as $var ) {
@@ -137,7 +137,7 @@ class AceCrawlPostColumns {
         }
 
         $apply = function ( $query ) use ( $params, $post_type ) {
-            if ( ! $query->get( 'ace_seo_export' ) ) {
+            if ( ! $query->get( 'acecrawl_export' ) ) {
                 return;
             }
             self::apply_filter( $query, $params );
@@ -380,7 +380,7 @@ class AceCrawlPostColumns {
             $out[ $key ] = $label;
 
             // Sit with the existing SEO score rather than at the far right.
-            if ( 'ace_seo_focus' === $key ) {
+            if ( 'acecrawl_focus' === $key ) {
                 $out = array_merge( $out, self::columns() );
             }
         }
@@ -423,8 +423,8 @@ class AceCrawlPostColumns {
             return $columns;
         }
 
-        $columns['ace_seo_index'] = 'ace_seo_index';
-        $columns['ace_seo_desc']  = 'ace_seo_desc';
+        $columns['acecrawl_index'] = 'acecrawl_index';
+        $columns['acecrawl_desc']  = 'acecrawl_desc';
 
         return $columns;
     }
@@ -437,7 +437,7 @@ class AceCrawlPostColumns {
      */
     public static function retention_sortable_columns( $columns ) {
         foreach ( array_keys( self::retention_sorts() ) as $key ) {
-            $columns[ $key ] = array( $key, in_array( $key, array( 'ace_seo_ret_views', 'ace_seo_people', 'ace_seo_bot_pct' ), true ) );
+            $columns[ $key ] = array( $key, in_array( $key, array( 'acecrawl_ret_views', 'acecrawl_people', 'acecrawl_bot_pct' ), true ) );
         }
 
         return $columns;
@@ -493,11 +493,11 @@ class AceCrawlPostColumns {
      */
     public static function render_column( $column, $post_id ) {
         switch ( $column ) {
-            case 'ace_seo_index':
+            case 'acecrawl_index':
                 self::render_index_cell( $post_id );
                 break;
 
-            case 'ace_seo_title_set':
+            case 'acecrawl_title_set':
                 self::render_presence( AceCrawlEnhancer::get_meta_value( $post_id, 'title' ) );
                 break;
 
@@ -505,28 +505,28 @@ class AceCrawlPostColumns {
                 self::render_retention_cell( $post_id );
                 break;
 
-            case 'ace_seo_ret_views':
-                $views = get_post_meta( $post_id, '_ace_seo_ret_views', true );
+            case 'acecrawl_ret_views':
+                $views = get_post_meta( $post_id, ACECRAWL_META_PREFIX . 'ret_views', true );
                 echo wp_kses_post( '' === $views ? self::dash() : esc_html( number_format_i18n( (int) $views ) ) );
                 break;
 
-            case 'ace_seo_people':
-                $people = get_post_meta( $post_id, '_ace_seo_humans', true );
+            case 'acecrawl_people':
+                $people = get_post_meta( $post_id, ACECRAWL_META_PREFIX . 'humans', true );
                 echo '' === $people ? wp_kses_post( self::dash() ) : esc_html( number_format_i18n( (int) $people ) );
                 break;
 
-            case 'ace_seo_bot_pct':
-                $pct = get_post_meta( $post_id, '_ace_seo_bot_pct', true );
+            case 'acecrawl_bot_pct':
+                $pct = get_post_meta( $post_id, ACECRAWL_META_PREFIX . 'bot_pct', true );
                 echo '' === $pct ? wp_kses_post( self::dash() ) : esc_html( (int) $pct . '%' );
                 break;
 
-            case 'ace_seo_whitehat':
-                $status = (string) get_post_meta( $post_id, '_ace_seo_whitehat', true );
+            case 'acecrawl_whitehat':
+                $status = (string) get_post_meta( $post_id, ACECRAWL_META_PREFIX . 'whitehat', true );
                 if ( '' === $status || ! class_exists( 'AceCrawlWhiteHat' ) ) {
                     echo wp_kses_post( self::dash() );
                     break;
                 }
-                $data   = get_post_meta( $post_id, '_ace_seo_whitehat_data', true );
+                $data   = get_post_meta( $post_id, ACECRAWL_META_PREFIX . 'whitehat_data', true );
                 $colour = array( 'yes' => '#1a7f37', 'no' => '#b32d2e', 'unknown' => '#8a6d00' );
                 printf(
                     '<span style="color:%s;font-weight:600" title="%s">%s</span>',
@@ -536,13 +536,13 @@ class AceCrawlPostColumns {
                 );
                 break;
 
-            case 'ace_seo_last_viewed':
-                $last = (string) get_post_meta( $post_id, '_ace_seo_last_viewed', true );
+            case 'acecrawl_last_viewed':
+                $last = (string) get_post_meta( $post_id, ACECRAWL_META_PREFIX . 'last_viewed', true );
                 echo wp_kses_post( '' === $last ? self::dash() : esc_html( mysql2date( get_option( 'date_format' ), $last ) ) );
                 break;
 
-            case 'ace_seo_ret_links':
-                $links = get_post_meta( $post_id, '_ace_seo_ret_links', true );
+            case 'acecrawl_ret_links':
+                $links = get_post_meta( $post_id, ACECRAWL_META_PREFIX . 'ret_links', true );
                 if ( '' === $links ) {
                     echo wp_kses_post( self::dash() );
                 } elseif ( 0 === (int) $links ) {
@@ -556,7 +556,7 @@ class AceCrawlPostColumns {
                 }
                 break;
 
-            case 'ace_seo_desc':
+            case 'acecrawl_desc':
                 $desc = (string) AceCrawlEnhancer::get_meta_value( $post_id, 'metadesc' );
 
                 if ( '' === $desc ) {
@@ -780,11 +780,11 @@ class AceCrawlPostColumns {
             return;
         }
 
-        $current = isset( $_GET['ace_seo_filter'] ) ? sanitize_key( wp_unslash( $_GET['ace_seo_filter'] ) ) : '';
+        $current = isset( $_GET['acecrawl_filter'] ) ? sanitize_key( wp_unslash( $_GET['acecrawl_filter'] ) ) : '';
 
         $options = self::filter_options( $post_type );
 
-        echo '<select name="ace_seo_filter" aria-label="' . esc_attr__( 'SEO status or recommendation', 'ace-crawl-enhancer' ) . '"><option value="">'
+        echo '<select name="acecrawl_filter" aria-label="' . esc_attr__( 'SEO status or recommendation', 'ace-crawl-enhancer' ) . '"><option value="">'
             . esc_html__( 'Any SEO status or recommendation', 'ace-crawl-enhancer' ) . '</option>';
 
         foreach ( array( false => __( 'Current SEO status', 'ace-crawl-enhancer' ), true => __( 'Retention recommendations', 'ace-crawl-enhancer' ) ) as $recommendations => $group_label ) {
@@ -809,8 +809,8 @@ class AceCrawlPostColumns {
         self::render_retention_filters( $post_type );
 
         if ( self::whitehat_on() && in_array( $post_type, (array) AceCrawlWhiteHat::options()['post_types'], true ) ) {
-            $wh = isset( $_GET['ace_wh'] ) ? sanitize_key( wp_unslash( $_GET['ace_wh'] ) ) : '';
-            echo '<select name="ace_wh" aria-label="' . esc_attr__( 'White hat status', 'ace-crawl-enhancer' ) . '"><option value="">' . esc_html__( 'Any white hat status', 'ace-crawl-enhancer' ) . '</option>';
+            $wh = isset( $_GET['acecrawl_wh'] ) ? sanitize_key( wp_unslash( $_GET['acecrawl_wh'] ) ) : '';
+            echo '<select name="acecrawl_wh" aria-label="' . esc_attr__( 'White hat status', 'ace-crawl-enhancer' ) . '"><option value="">' . esc_html__( 'Any white hat status', 'ace-crawl-enhancer' ) . '</option>';
             foreach ( AceCrawlWhiteHat::labels() as $value => $label ) {
                 printf( '<option value="%s"%s>%s</option>', esc_attr( $value ), selected( $wh, $value, false ), esc_html( $label ) );
             }
@@ -840,9 +840,9 @@ class AceCrawlPostColumns {
         $get = function ( $key ) {
             return isset( $_GET[ $key ] ) ? sanitize_text_field( wp_unslash( $_GET[ $key ] ) ) : '';
         };
-        $current = sanitize_key( $get( 'ace_ret' ) );
+        $current = sanitize_key( $get( 'acecrawl_ret' ) );
 
-        echo '<select name="ace_ret" aria-label="' . esc_attr__( 'Retention group', 'ace-crawl-enhancer' ) . '"><option value="">'
+        echo '<select name="acecrawl_ret" aria-label="' . esc_attr__( 'Retention group', 'ace-crawl-enhancer' ) . '"><option value="">'
             . esc_html__( 'Any retention group', 'ace-crawl-enhancer' ) . '</option>';
         foreach ( AceCrawlRetentionReport::tier_labels() + array( 'scored' => __( 'Any reviewed older post', 'ace-crawl-enhancer' ) ) as $value => $label ) {
             printf( '<option value="%s"%s>%s</option>', esc_attr( $value ), selected( $current, $value, false ), esc_html( $label ) );
@@ -854,8 +854,8 @@ class AceCrawlPostColumns {
         }
         echo '</select>';
 
-        $trend = sanitize_key( $get( 'ace_trend' ) );
-        echo '<select name="ace_trend" aria-label="' . esc_attr__( 'Trend', 'ace-crawl-enhancer' ) . '"><option value="">'
+        $trend = sanitize_key( $get( 'acecrawl_trend' ) );
+        echo '<select name="acecrawl_trend" aria-label="' . esc_attr__( 'Trend', 'ace-crawl-enhancer' ) . '"><option value="">'
             . esc_html__( 'Any trend', 'ace-crawl-enhancer' ) . '</option>';
         foreach ( AceCrawlRetentionReport::trend_labels() as $value => $label ) {
             printf( '<option value="%s"%s>%s</option>', esc_attr( $value ), selected( $trend, $value, false ), esc_html( $label ) );
@@ -863,19 +863,19 @@ class AceCrawlPostColumns {
         echo '</select>';
 
         printf(
-            '<label class="screen-reader-text" for="ace-before">%1$s</label><input type="date" id="ace-before" name="ace_before" value="%2$s" title="%1$s" style="float:left;margin-right:6px">',
+            '<label class="screen-reader-text" for="ace-before">%1$s</label><input type="date" id="ace-before" name="acecrawl_before" value="%2$s" title="%1$s" style="float:left;margin-right:6px">',
             esc_attr__( 'Published before', 'ace-crawl-enhancer' ),
-            esc_attr( $get( 'ace_before' ) )
+            esc_attr( $get( 'acecrawl_before' ) )
         );
         printf(
-            '<input type="number" min="0" name="ace_views_min" value="%s" placeholder="%s" title="%s" style="float:left;width:7em;margin-right:6px">',
-            esc_attr( $get( 'ace_views_min' ) ),
+            '<input type="number" min="0" name="acecrawl_views_min" value="%s" placeholder="%s" title="%s" style="float:left;width:7em;margin-right:6px">',
+            esc_attr( $get( 'acecrawl_views_min' ) ),
             esc_attr__( 'Views from', 'ace-crawl-enhancer' ),
             esc_attr__( 'At least this many views in the report window', 'ace-crawl-enhancer' )
         );
         printf(
-            '<input type="number" min="0" name="ace_views_max" value="%s" placeholder="%s" title="%s" style="float:left;width:7em;margin-right:6px">',
-            esc_attr( $get( 'ace_views_max' ) ),
+            '<input type="number" min="0" name="acecrawl_views_max" value="%s" placeholder="%s" title="%s" style="float:left;width:7em;margin-right:6px">',
+            esc_attr( $get( 'acecrawl_views_max' ) ),
             esc_attr__( 'Views to', 'ace-crawl-enhancer' ),
             esc_attr__( 'At most this many views in the report window', 'ace-crawl-enhancer' )
         );
@@ -884,7 +884,7 @@ class AceCrawlPostColumns {
         echo '<p>' . esc_html__( 'Combine a recommendation, a retention group, a publication date and a view range, then press Filter. Views belong to the latest report window. A dash in a data column means no data is available, rather than zero visits. Exports use the same filters and sorting as this list.', 'ace-crawl-enhancer' ) . '</p>';
         AceCrawlRetentionReport::render_help();
         if ( current_user_can( 'manage_options' ) ) {
-            echo '<p><a href="' . esc_url( admin_url( 'admin.php?page=ace-seo-settings#retention' ) ) . '">' . esc_html__( 'Retention settings', 'ace-crawl-enhancer' ) . '</a> · <a href="' . esc_url( admin_url( 'admin.php?page=ace-seo-retention#retention-help' ) ) . '">' . esc_html__( 'Retention dashboard and status explanations', 'ace-crawl-enhancer' ) . '</a></p>';
+            echo '<p><a href="' . esc_url( admin_url( 'admin.php?page=acecrawl-settings#retention' ) ) . '">' . esc_html__( 'Retention settings', 'ace-crawl-enhancer' ) . '</a> · <a href="' . esc_url( admin_url( 'admin.php?page=acecrawl-retention#retention-help' ) ) . '">' . esc_html__( 'Retention dashboard and status explanations', 'ace-crawl-enhancer' ) . '</a></p>';
         }
         echo '</details>';
     }
@@ -950,7 +950,7 @@ class AceCrawlPostColumns {
             return;
         }
         $clauses = array();
-        $tier    = isset( $params['ace_ret'] ) ? sanitize_key( wp_unslash( $params['ace_ret'] ) ) : '';
+        $tier    = isset( $params['acecrawl_ret'] ) ? sanitize_key( wp_unslash( $params['acecrawl_ret'] ) ) : '';
         if ( 'scored' === $tier ) {
             $clauses[] = array( 'key' => AceCrawlRetentionReport::META_TIER, 'compare' => 'EXISTS' );
         } elseif ( in_array( $tier, AceCrawlRetentionReport::TIERS, true ) ) {
@@ -959,17 +959,17 @@ class AceCrawlPostColumns {
             $clauses[] = array( 'key' => AceCrawlRetentionReport::META_RANK, 'value' => $tier );
         }
 
-        $trend = isset( $params['ace_trend'] ) ? sanitize_key( wp_unslash( $params['ace_trend'] ) ) : '';
+        $trend = isset( $params['acecrawl_trend'] ) ? sanitize_key( wp_unslash( $params['acecrawl_trend'] ) ) : '';
         if ( in_array( $trend, AceCrawlRetentionReport::TRENDS, true ) ) {
             $clauses[] = array( 'key' => AceCrawlRetentionReport::META_TREND, 'value' => $trend );
         }
 
-        $wh = isset( $params['ace_wh'] ) ? sanitize_key( wp_unslash( $params['ace_wh'] ) ) : '';
+        $wh = isset( $params['acecrawl_wh'] ) ? sanitize_key( wp_unslash( $params['acecrawl_wh'] ) ) : '';
         if ( in_array( $wh, array( 'yes', 'no', 'unknown' ), true ) ) {
-            $clauses[] = array( 'key' => '_ace_seo_whitehat', 'value' => $wh );
+            $clauses[] = array( 'key' => ACECRAWL_META_PREFIX . 'whitehat', 'value' => $wh );
         }
 
-        foreach ( array( 'ace_views_min' => '>=', 'ace_views_max' => '<=' ) as $param => $compare ) {
+        foreach ( array( 'acecrawl_views_min' => '>=', 'acecrawl_views_max' => '<=' ) as $param => $compare ) {
             if ( isset( $params[ $param ] ) && '' !== $params[ $param ] && is_numeric( $params[ $param ] ) ) {
                 $clauses[] = array(
                     'key'     => AceCrawlRetentionReport::META_VIEWS,
@@ -981,7 +981,7 @@ class AceCrawlPostColumns {
         }
         self::add_meta_clauses( $query, $clauses );
 
-        $before = isset( $params['ace_before'] ) ? sanitize_text_field( wp_unslash( $params['ace_before'] ) ) : '';
+        $before = isset( $params['acecrawl_before'] ) ? sanitize_text_field( wp_unslash( $params['acecrawl_before'] ) ) : '';
         if ( preg_match( '/^\d{4}-\d{2}-\d{2}$/', $before ) ) {
             $date_query   = (array) $query->get( 'date_query' );
             $date_query[] = array( 'before' => $before, 'inclusive' => false, 'column' => 'post_date' );
@@ -1000,9 +1000,9 @@ class AceCrawlPostColumns {
             return;
         }
         list( $key, $type ) = $sorts[ $orderby ];
-        self::add_meta_clauses( $query, array( 'ace_sort' => array( 'key' => $key, 'compare' => 'EXISTS', 'type' => $type ) ) );
+        self::add_meta_clauses( $query, array( 'acecrawl_sort' => array( 'key' => $key, 'compare' => 'EXISTS', 'type' => $type ) ) );
         $order = 'ASC' === strtoupper( (string) $query->get( 'order' ) ) ? 'ASC' : 'DESC';
-        $query->set( 'orderby', array( 'ace_sort' => $order, 'date' => 'DESC' ) );
+        $query->set( 'orderby', array( 'acecrawl_sort' => $order, 'date' => 'DESC' ) );
     }
 
     /**
@@ -1011,7 +1011,7 @@ class AceCrawlPostColumns {
      */
     private static function apply_filter( $query, $params = null ) {
         $params = null === $params ? $_GET : $params;
-        $filter = isset( $params['ace_seo_filter'] ) ? sanitize_key( wp_unslash( $params['ace_seo_filter'] ) ) : '';
+        $filter = isset( $params['acecrawl_filter'] ) ? sanitize_key( wp_unslash( $params['acecrawl_filter'] ) ) : '';
 
         if ( '' === $filter ) {
             return;
@@ -1062,8 +1062,8 @@ class AceCrawlPostColumns {
                 'meta_query',
                 array(
                     'relation' => 'OR',
-                    array( 'key' => '_ace_seo_' . $map[ $filter ], 'compare' => 'NOT EXISTS' ),
-                    array( 'key' => '_ace_seo_' . $map[ $filter ], 'value' => '', 'compare' => '=' ),
+                    array( 'key' => ACECRAWL_META_PREFIX . $map[ $filter ], 'compare' => 'NOT EXISTS' ),
+                    array( 'key' => ACECRAWL_META_PREFIX . $map[ $filter ], 'value' => '', 'compare' => '=' ),
                 )
             );
 
@@ -1075,7 +1075,7 @@ class AceCrawlPostColumns {
                 'meta_query',
                 array(
                     'relation' => 'OR',
-                    array( 'key' => '_ace_seo_meta-robots-noindex', 'value' => '1', 'compare' => '=' ),
+                    array( 'key' => ACECRAWL_META_PREFIX . 'meta-robots-noindex', 'value' => '1', 'compare' => '=' ),
                     array( 'key' => '_yoast_wpseo_meta-robots-noindex', 'value' => '1', 'compare' => '=' ),
                 )
             );
@@ -1090,8 +1090,8 @@ class AceCrawlPostColumns {
                     'relation' => 'AND',
                     array(
                         'relation' => 'OR',
-                        array( 'key' => '_ace_seo_meta-robots-noindex', 'compare' => 'NOT EXISTS' ),
-                        array( 'key' => '_ace_seo_meta-robots-noindex', 'value' => '1', 'compare' => '!=' ),
+                        array( 'key' => ACECRAWL_META_PREFIX . 'meta-robots-noindex', 'compare' => 'NOT EXISTS' ),
+                        array( 'key' => ACECRAWL_META_PREFIX . 'meta-robots-noindex', 'value' => '1', 'compare' => '!=' ),
                     ),
                     array(
                         'relation' => 'OR',
@@ -1111,7 +1111,7 @@ class AceCrawlPostColumns {
     private static function apply_sort( $query, $post_type ) {
         $orderby = $query->get( 'orderby' );
 
-        if ( ! in_array( $orderby, array( 'ace_seo_index', 'ace_seo_desc' ), true ) ) {
+        if ( ! in_array( $orderby, array( 'acecrawl_index', 'acecrawl_desc' ), true ) ) {
             return;
         }
 
@@ -1119,7 +1119,7 @@ class AceCrawlPostColumns {
             return;
         }
 
-        $key = 'ace_seo_index' === $orderby ? '_ace_seo_meta-robots-noindex' : '_ace_seo_metadesc';
+        $key = 'acecrawl_index' === $orderby ? ACECRAWL_META_PREFIX . 'meta-robots-noindex' : ACECRAWL_META_PREFIX . 'metadesc';
 
         // EXISTS ordering rather than meta_key ordering: a plain meta_key sort drops
         // every post that has no row for the key, which here is most of them.

@@ -143,6 +143,48 @@ final class AceCrawlConvertNamesCommand {
 	}
 
 	/**
+	 * Move this site's stored data to the acecrawl names: metadata keys, tables, indexes, the retention
+	 * plan post type and the breadcrumbs block in saved content.
+	 *
+	 * ## OPTIONS
+	 *
+	 * [--dry-run]
+	 * : Report what would change without writing anything.
+	 *
+	 * [--reverse]
+	 * : Move the data back to the old names (to roll back to a release from before the rename).
+	 *
+	 * [--batch=<rows>]
+	 * : Metadata row IDs covered by each statement. Default 5000.
+	 *
+	 * ## EXAMPLES
+	 *
+	 * Run it once the new code is live (php-fpm reloaded). Themes and plugins that read the old
+	 * metadata keys keep working afterwards; convert them with bin/convert-legacy-names.py in their own time.
+	 *
+	 *     wp acecrawl convert-data --dry-run
+	 *     wp acecrawl convert-data
+	 *
+	 * @subcommand convert-data
+	 *
+	 * @param array $args       Positional arguments.
+	 * @param array $assoc_args Flags.
+	 */
+	public function convert_data( $args, $assoc_args ) {
+		$dry     = ! empty( $assoc_args['dry-run'] );
+		$reverse = ! empty( $assoc_args['reverse'] );
+		$rows    = AceCrawlLegacyData::convert( $dry, $reverse, (int) ( $assoc_args['batch'] ?? 5000 ) );
+		if ( $rows ) {
+			WP_CLI\Utils\format_items( 'table', $rows, array( 'type', 'from', 'to', 'action' ) );
+		}
+		if ( $dry ) {
+			WP_CLI::success( sprintf( 'Dry run: %d change(s) found, nothing written.', count( $rows ) ) );
+			return;
+		}
+		WP_CLI::success( sprintf( '%d change(s) made. The site now uses the %s names.', count( $rows ), $reverse ? 'old' : 'acecrawl' ) );
+	}
+
+	/**
 	 * Load the compatibility layer again on this site, for example after rolling back a theme.
 	 *
 	 * @param array $args       Positional arguments.

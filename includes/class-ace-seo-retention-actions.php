@@ -2,7 +2,7 @@
 /**
  * Retention actions: what the retention report leads to, applied in bulk, all reversible, all logged.
  *
- *   noindex / index           the plugin's own Search Engine Visibility meta (_ace_seo_meta-robots-noindex)
+ *   noindex / index           the plugin's own Search Engine Visibility meta (_acecrawl_meta-robots-noindex)
  *   unavailable-after / clear a robots `unavailable_after` date: the page drops out of results on that
  *                             day without anyone touching it again
  *   redirect / clear          a 301 from this post to a stronger page (the consolidate bucket)
@@ -22,12 +22,12 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 class AceCrawlRetentionActions {
 
-    const META_NOINDEX     = '_ace_seo_meta-robots-noindex';
-    const META_UNAVAILABLE = '_ace_seo_unavailable_after';
-    const META_REDIRECT    = '_ace_seo_redirect_to';
-    const META_NEWS_EXCL   = '_ace_seo_news_exclude';
-    const META_NOTICE      = '_ace_seo_archive_notice';
-    const META_LOG         = '_ace_seo_retention_log';
+    const META_NOINDEX     = ACECRAWL_META_PREFIX . 'meta-robots-noindex';
+    const META_UNAVAILABLE = ACECRAWL_META_PREFIX . 'unavailable_after';
+    const META_REDIRECT    = ACECRAWL_META_PREFIX . 'redirect_to';
+    const META_NEWS_EXCL   = ACECRAWL_META_PREFIX . 'news_exclude';
+    const META_NOTICE      = ACECRAWL_META_PREFIX . 'archive_notice';
+    const META_LOG         = ACECRAWL_META_PREFIX . 'retention_log';
     const OPTION           = 'acecrawl_retention_options';
     const LOG_OPTION       = 'acecrawl_retention_actions_log';
 
@@ -342,7 +342,7 @@ class AceCrawlRetentionActions {
 
     /** Is this post in the retained tier of the last report? */
     public static function is_retained( $post_id ) {
-        $retained = 'retained' === (string) get_post_meta( (int) $post_id, '_ace_seo_ret_tier', true );
+        $retained = 'retained' === (string) get_post_meta( (int) $post_id, ACECRAWL_META_PREFIX . 'ret_tier', true );
         return (bool) apply_filters( 'acecrawl_retention_is_retained', $retained, (int) $post_id );
     }
 

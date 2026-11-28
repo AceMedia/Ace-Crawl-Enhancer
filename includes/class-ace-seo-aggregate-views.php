@@ -5,7 +5,7 @@ defined( 'ABSPATH' ) || exit;
 class AceCrawlAggregateViews {
     const OPTION = 'acecrawl_aggregate_views';
     const SCHEMA = 'acecrawl_aggregate_views_schema';
-    const TABLE = 'ace_seo_daily_views';
+    const TABLE = ACECRAWL_TABLE_PREFIX . 'daily_views';
 
     public static function init() {
         add_action( 'rest_api_init', array( __CLASS__, 'routes' ) );
@@ -36,7 +36,7 @@ class AceCrawlAggregateViews {
         return true;
     }
     public static function routes() {
-        register_rest_route( 'ace-seo/v1', '/aggregate-view', array(
+        register_rest_route( ACECRAWL_REST_NAMESPACE, '/aggregate-view', array(
             'methods' => 'POST', 'permission_callback' => array( __CLASS__, 'permission' ),
             'callback' => array( __CLASS__, 'hit' ),
         ) );
@@ -45,7 +45,7 @@ class AceCrawlAggregateViews {
     public static function public_counter_auth( $result ) {
         $route = $GLOBALS['wp']->query_vars['rest_route'] ?? '';
         if ( self::enabled() && 'post' === sanitize_key( wp_unslash( $_SERVER['REQUEST_METHOD'] ?? '' ) )
-            && '/ace-seo/v1/aggregate-view' === rtrim( $route, '/' )
+            && '/' . ACECRAWL_REST_NAMESPACE . '/aggregate-view' === rtrim( $route, '/' )
             && is_wp_error( $result ) && 'rest_not_logged_in' === $result->get_error_code() ) {
             return null; // Route permission_callback still verifies origin, fetch metadata and size.
         }
@@ -128,7 +128,7 @@ class AceCrawlAggregateViews {
     public static function enqueue() {
         if ( ! self::frontend() ) { return; }
         wp_enqueue_script( 'acecrawl-aggregate-views', ACECRAWL_URL . 'assets/js/aggregate-views.js', array(), ACECRAWL_VERSION, true );
-        wp_add_inline_script( 'acecrawl-aggregate-views', 'window.aceAggregateViewsConfig=' . wp_json_encode( array( 'endpoint' => rest_url( 'ace-seo/v1/aggregate-view' ), 'showPrivacy' => self::show_privacy() ), JSON_HEX_TAG | JSON_HEX_AMP ) . ';', 'before' );
+        wp_add_inline_script( 'acecrawl-aggregate-views', 'window.acecrawlAggregateViewsConfig=' . wp_json_encode( array( 'endpoint' => rest_url( ACECRAWL_REST_NAMESPACE . '/aggregate-view' ), 'showPrivacy' => self::show_privacy() ), JSON_HEX_TAG | JSON_HEX_AMP ) . ';', 'before' );
     }
     /** Optional visitor UI; counting and existing privacy signals are independent. */
     public static function show_privacy() {
@@ -171,7 +171,7 @@ class AceCrawlAggregateViews {
             $result = self::enable();
             if ( is_wp_error( $result ) ) { wp_die( esc_html( $result->get_error_message() ) ); }
         } else { update_option( self::OPTION, 0, false ); }
-        wp_safe_redirect( admin_url( 'admin.php?page=ace-seo-tracking' ) ); exit;
+        wp_safe_redirect( admin_url( 'admin.php?page=acecrawl-tracking' ) ); exit;
     }
     public static function settings() {
         echo '<details class="box" id="basic-view-count"><summary><strong>Basic page views: ' . ( self::enabled() ? 'on' : 'off' ) . '</strong></summary><p>A first-party daily total, independent of GA4 consented reporting. Counts visible page loads and React history navigation. No tracking cookies, persistent IDs, URLs, IP addresses or user agents are stored in this counter. Known bots, signed-in users on uncached pages and explicit opt-outs are excluded; disguised bots and blocking affect accuracy. Blank dates mean no recorded coverage.</p><p>Use only for aggregate site-improvement statistics under the rules applicable to your visitors. An optional public privacy control can explain the counter and provide an opt-out when enabled through the privacy-display filter. Purge cached pages after changing this setting.</p><form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '"><input type="hidden" name="action" value="acecrawl_aggregate_views">';

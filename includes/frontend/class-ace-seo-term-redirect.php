@@ -3,7 +3,7 @@
  * Ace SEO Term Redirect
  *
  * 301s a taxonomy archive to another term or URL, driven entirely by the
- * `_ace_seo_redirect` term meta. Nothing site-specific lives here: the
+ * `_acecrawl_redirect` term meta. Nothing site-specific lives here: the
  * mechanism ships with the plugin, the targets live in each site's database.
  *
  * Scope is the archive itself (including its paged and feed variants) only.

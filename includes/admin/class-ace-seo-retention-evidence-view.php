@@ -8,9 +8,9 @@ require_once dirname( __DIR__ ) . '/class-ace-seo-retention-actions.php';
 final class AceCrawl_Retention_Evidence_View {
     const LIMIT = 100;
     /** Per-post editorial timing (Advanced tab): auto, evergreen, or explicit dates. */
-    const META_TIMING = '_ace_seo_retention_timing';
-    const META_FROM   = '_ace_seo_relevant_from';
-    const META_TO     = '_ace_seo_relevant_to';
+    const META_TIMING = ACECRAWL_META_PREFIX . 'retention_timing';
+    const META_FROM   = ACECRAWL_META_PREFIX . 'relevant_from';
+    const META_TO     = ACECRAWL_META_PREFIX . 'relevant_to';
 
     /**
      * The row the rules should judge: the saved row, with its traffic replaced by the exact-period
@@ -174,7 +174,7 @@ final class AceCrawl_Retention_Evidence_View {
         </tr></thead><tbody>
         <?php foreach ( $labels as $key => $label ) : ?><tr><th scope="row"><?php echo esc_html( $label ); ?>
             <?php if ( isset( $action_tools[$key], AceCrawlRetentionActions::ACTIONS[$action_tools[$key]] ) ) : ?><span class="ace-evidence-badge">Action tool available after review</span><?php endif; ?>
-            <?php if ( 'consolidate' === $key ) : ?><a class="ace-evidence-badge" href="<?php echo esc_url( admin_url( 'admin.php?page=ace-seo-redirects&tab=auto' ) ); ?>">Review and approve a redirect</a><?php endif; ?>
+            <?php if ( 'consolidate' === $key ) : ?><a class="ace-evidence-badge" href="<?php echo esc_url( admin_url( 'admin.php?page=acecrawl-redirects&tab=auto' ) ); ?>">Review and approve a redirect</a><?php endif; ?>
             </th>
             <?php foreach ( $tiers as $tier => $group_label ) : $cell = AceCrawl_Retention_Evidence::reference_cell( $tier, $key ); ?>
                 <td class="ace-evidence-<?php echo esc_attr( $cell['status'] ); ?>"><strong><?php echo esc_html( $cell['label'] ); ?></strong><small><?php echo esc_html( $cell['why'] ); ?></small></td>
@@ -195,7 +195,7 @@ final class AceCrawl_Retention_Evidence_View {
         </ul><p>These suggestions are not yet calculated by the preview.</p></details>
         <h3>Try the dates against saved articles</h3>
         <p>This is a preview. The saved report and Google Sheet stay as they are.</p>
-        <form method="get"><input type="hidden" name="page" value="ace-seo-retention"><input type="hidden" name="evidence_preview" value="1">
+        <form method="get"><input type="hidden" name="page" value="acecrawl-retention"><input type="hidden" name="evidence_preview" value="1">
             <label>From <input type="date" name="evidence_start" value="<?php echo esc_attr( $start ); ?>" required></label>
             <label>to <input type="date" name="evidence_end" value="<?php echo esc_attr( $end ); ?>" max="<?php echo esc_attr( current_datetime()->modify( '-1 day' )->format( 'Y-m-d' ) ); ?>" required></label>
             <button class="button">Preview these dates</button>

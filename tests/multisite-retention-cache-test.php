@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/names.php';
 /** Actual report/export classes with synthetic per-blog options and transient APIs. */
 if(PHP_SAPI!=='cli'||defined('ABSPATH'))exit(1);
 define('ABSPATH',__DIR__.'/');define('DAY_IN_SECONDS',86400);

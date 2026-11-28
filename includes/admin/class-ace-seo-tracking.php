@@ -20,7 +20,7 @@ require_once __DIR__ . '/class-ace-seo-tracking-ui.php';
 require_once __DIR__ . '/class-ace-seo-tracking-google.php';
 
 class AceCrawlTracking {
-    const SLUG       = 'ace-seo-tracking';
+    const SLUG       = 'acecrawl-tracking';
     const CRON       = 'acecrawl_tracking_check';
     const OPT_ALERTS = 'acecrawl_tracking_alerts';
     const OPT_EMAIL  = 'acecrawl_tracking_email';
@@ -220,7 +220,7 @@ class AceCrawlTracking {
                 return $c;
             }
         }
-        $url = add_query_arg( 'ace_nocache', (string) time(), home_url( '/' ) );
+        $url = add_query_arg( 'acecrawl_nocache', (string) time(), home_url( '/' ) );
         $r = wp_remote_get( $url, array(
             'timeout'    => 20,
             'user-agent' => 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36 AceSEO-tracking-check',
@@ -629,7 +629,7 @@ class AceCrawlTracking {
     // ------------------------------------------------------------ admin actions
 
     public static function menu() {
-        add_submenu_page( 'ace-seo', 'Tracking', 'Tracking', 'manage_options', self::SLUG, array( __CLASS__, 'render_admin' ) );
+        add_submenu_page( 'acecrawl', 'Tracking', 'Tracking', 'manage_options', self::SLUG, array( __CLASS__, 'render_admin' ) );
     }
 
     public static function assets() {

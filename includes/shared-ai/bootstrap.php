@@ -2,7 +2,11 @@
 /** Shared Ace AI connection service. Bundled identically by independent consumers. */
 defined( 'ABSPATH' ) || exit;
 // Every bundled copy registers here, so only the newest one loads.
+$GLOBALS['acemedia_ai_bundles']['1.4.0'][__DIR__] = true;
+// acecrawl-source-only:start
+// Copies bundled by other plugins from before the registry was renamed register, and look, under the old name.
 $GLOBALS['ace_ai_bundles']['1.4.0'][__DIR__] = true;
+// acecrawl-source-only:end
 if ( ! function_exists( 'acemedia_ai_connection_service' ) ) {
 	function acemedia_ai_connection_service() {
 		$service = $GLOBALS['acemedia_ai_connection_service'] ?? null;
@@ -19,9 +23,13 @@ if ( ! function_exists( 'acemedia_ai_connection_service' ) ) {
 			return;
 		}
 		// acecrawl-source-only:end
-		$versions = array_keys( $GLOBALS['ace_ai_bundles'] );
+		$bundles = $GLOBALS['acemedia_ai_bundles'];
+		// acecrawl-source-only:start
+		$bundles = array_replace_recursive( (array) ( $GLOBALS['ace_ai_bundles'] ?? array() ), $bundles );
+		// acecrawl-source-only:end
+		$versions = array_keys( $bundles );
 		usort( $versions, 'version_compare' );
-		$paths = array_keys( $GLOBALS['ace_ai_bundles'][ end( $versions ) ] );
+		$paths = array_keys( $bundles[ end( $versions ) ] );
 		sort( $paths );
 		require_once $paths[0] . '/service.php';
 		$GLOBALS['acemedia_ai_connection_service'] = new \AceMedia\SharedAI\V1\Service();

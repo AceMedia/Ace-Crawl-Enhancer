@@ -3,7 +3,7 @@
 if ( ! defined( 'ABSPATH' ) ) { exit; }
 
 class AceCrawlRedirects {
-    const META = '_ace_seo_redirect_settings';
+    const META = ACECRAWL_META_PREFIX . 'redirect_settings';
     const HOOK = 'acecrawl_redirect_expire';
 
     public static function init() {
@@ -191,11 +191,11 @@ class AceCrawlRedirects {
     }
 
     public static function menu() {
-        add_submenu_page( 'ace-seo', 'Redirect Manager', 'Redirects', 'manage_options', 'ace-seo-redirects', array( __CLASS__, 'render' ) );
+        add_submenu_page( 'acecrawl', 'Redirect Manager', 'Redirects', 'manage_options', 'acecrawl-redirects', array( __CLASS__, 'render' ) );
     }
 
     public static function assets( $hook ) {
-        if ( false === strpos( $hook, 'ace-seo-redirects' ) && ! in_array( $hook, array( 'post.php', 'post-new.php' ), true ) ) { return; }
+        if ( false === strpos( $hook, 'acecrawl-redirects' ) && ! in_array( $hook, array( 'post.php', 'post-new.php' ), true ) ) { return; }
         wp_enqueue_style( 'acecrawl-redirects', ACECRAWL_URL . 'assets/css/redirects.css', array(), ACECRAWL_VERSION );
         wp_enqueue_script( 'acecrawl-redirects', ACECRAWL_URL . 'assets/js/redirects.js', array(), ACECRAWL_VERSION, true );
     }
@@ -220,7 +220,7 @@ class AceCrawlRedirects {
         }
         if ( ! $ids ) { $errors[] = 'Select at least one source post.'; }
         set_transient( 'acecrawl_redirect_notice_' . get_current_user_id(), array( 'error' => (bool) $errors, 'text' => $count . ' redirect(s) updated. ' . implode( ' ', $errors ) ), 120 );
-        wp_safe_redirect( admin_url( 'admin.php?page=ace-seo-redirects' ) );
+        wp_safe_redirect( admin_url( 'admin.php?page=acecrawl-redirects' ) );
         exit;
     }
 

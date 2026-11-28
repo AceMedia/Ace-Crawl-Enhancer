@@ -509,9 +509,9 @@ function acecrawl_safe_placeholder($content, $max_chars = 155) {
         <?php if ( current_user_can( 'manage_options' ) && class_exists( 'AceCrawlRedirects' ) ) : ?>
         <div class="ace-seo-field">
             <h3>Redirect this post</h3>
-            <input type="hidden" name="ace_redirect_present" value="1">
-            <?php AceCrawlRedirects::fields( $post_id, 'ace_redirect_' ); ?>
-            <p><a href="<?php echo esc_url( admin_url( 'admin.php?page=ace-seo-redirects' ) ); ?>">Manage all redirects</a></p>
+            <input type="hidden" name="acecrawl_redirect_present" value="1">
+            <?php AceCrawlRedirects::fields( $post_id, 'acecrawl_redirect_' ); ?>
+            <p><a href="<?php echo esc_url( admin_url( 'admin.php?page=acecrawl-redirects' ) ); ?>">Manage all redirects</a></p>
         </div>
         <?php endif; ?>
 

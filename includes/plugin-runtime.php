@@ -19,8 +19,6 @@ require_once ACECRAWL_PATH . 'includes/ace-seo-discourage.php';
 require_once ACECRAWL_PATH . 'includes/ace-sitemap-powertools.php';
 require_once ACECRAWL_PATH . 'includes/ace-sitemap-generations.php';
 
-// Plugin-specific meta keys - no longer use Yoast keys for storage
-define('ACECRAWL_META_PREFIX', '_ace_seo_');
 define('ACECRAWL_FORM_PREFIX', 'yoast_wpseo_'); // Keep form prefix for compatibility with existing templates
 
 /**
@@ -527,6 +525,16 @@ class AceCrawlEnhancer {
         register_block_type(ACECRAWL_PATH, [
             'render_callback' => [$this, 'render_breadcrumbs_block'],
         ]);
+        // acecrawl-source-only:start
+        // Templates and saved content from before the rename hold the block under its old name; it
+        // still renders on the front end until `wp acecrawl convert-names` has rewritten them.
+        $block_json = json_decode( (string) file_get_contents( ACECRAWL_PATH . 'block.json' ), true );
+        register_block_type( 'ace-seo/breadcrumbs', [
+            'attributes'      => (array) ( $block_json['attributes'] ?? [] ),
+            'supports'        => [ 'inserter' => false ],
+            'render_callback' => [$this, 'render_breadcrumbs_block'],
+        ] );
+        // acecrawl-source-only:end
     }
 
     /**
@@ -812,7 +820,7 @@ class AceCrawlEnhancer {
     /**
      * Keys whose stored value may carry Yoast replacement variables.
      */
-    private static $ace_seo_token_keys = array(
+    private static $token_keys = array(
         'title', 'desc', 'opengraph-title', 'opengraph-description',
         'twitter-title', 'twitter-description',
     );
@@ -847,7 +855,7 @@ class AceCrawlEnhancer {
             return $value;
         }
 
-        if (!in_array($key, self::$ace_seo_token_keys, true)) {
+        if (!in_array($key, self::$token_keys, true)) {
             return $value;
         }
 
@@ -1059,14 +1067,14 @@ class AceCrawlEnhancer {
             INNER JOIN {$wpdb->posts} p ON pm.post_id = p.ID
             WHERE pm.meta_key LIKE %s
             AND p.post_status IN ('publish', 'draft', 'private', 'future')
-        ", '_ace_seo_%'));
+        ", $wpdb->esc_like( ACECRAWL_META_PREFIX ) . '%'));
         
         // Count posts that need migration
         $pending_migration = $wpdb->get_var($wpdb->prepare("
             SELECT COUNT(DISTINCT p.ID)
             FROM {$wpdb->posts} p
             INNER JOIN {$wpdb->postmeta} pm ON p.ID = pm.post_id
-            LEFT JOIN {$wpdb->postmeta} ace_check ON (p.ID = ace_check.post_id AND ace_check.meta_key = '_ace_seo_migration_check')
+            LEFT JOIN {$wpdb->postmeta} ace_check ON (p.ID = ace_check.post_id AND ace_check.meta_key = ACECRAWL_META_PREFIX . 'migration_check')
             WHERE pm.meta_key LIKE %s
             AND (ace_check.meta_value IS NULL OR ace_check.meta_value < %d)
             AND p.post_status IN ('publish', 'draft', 'private', 'future')
@@ -1088,14 +1096,14 @@ class AceCrawlEnhancer {
                     FROM {$wpdb->termmeta} 
                     WHERE term_id = %d 
                     AND meta_key LIKE %s
-                ", $term_id, '_ace_seo_%'));
+                ", $term_id, $wpdb->esc_like( ACECRAWL_META_PREFIX ) . '%'));
                 
                 if ($ace_meta_exists > 0) {
                     $ace_taxonomies++;
                 }
                 
                 // Check if migration is needed
-                $migration_check = get_term_meta($term_id, '_ace_seo_taxonomy_migration_check', true);
+                $migration_check = get_term_meta($term_id, ACECRAWL_META_PREFIX . 'taxonomy_migration_check', true);
                 if (empty($migration_check) || (time() - $migration_check) > (7 * DAY_IN_SECONDS)) {
                     $pending_tax_migration++;
                 }
@@ -1122,14 +1130,14 @@ class AceCrawlEnhancer {
         foreach ($yoast_tax_meta as $taxonomy => $terms) {
             foreach ($terms as $term_id => $meta_data) {
                 // Check if we've already migrated this term recently
-                $migration_check = get_term_meta($term_id, '_ace_seo_taxonomy_migration_check', true);
+                $migration_check = get_term_meta($term_id, ACECRAWL_META_PREFIX . 'taxonomy_migration_check', true);
                 
                 if (empty($migration_check) || (time() - $migration_check) > (7 * DAY_IN_SECONDS)) {
                     $migrated = self::migrate_yoast_taxonomy_data($term_id, $taxonomy);
                     $total_migrated += $migrated;
                     
                     // Mark as migrated
-                    update_term_meta($term_id, '_ace_seo_taxonomy_migration_check', time());
+                    update_term_meta($term_id, ACECRAWL_META_PREFIX . 'taxonomy_migration_check', time());
                 }
             }
         }
@@ -1148,7 +1156,7 @@ class AceCrawlEnhancer {
             SELECT DISTINCT p.ID
             FROM {$wpdb->posts} p
             INNER JOIN {$wpdb->postmeta} pm ON p.ID = pm.post_id
-            LEFT JOIN {$wpdb->postmeta} ace_check ON (p.ID = ace_check.post_id AND ace_check.meta_key = '_ace_seo_migration_check')
+            LEFT JOIN {$wpdb->postmeta} ace_check ON (p.ID = ace_check.post_id AND ace_check.meta_key = ACECRAWL_META_PREFIX . 'migration_check')
             WHERE pm.meta_key LIKE %s
             AND (ace_check.meta_value IS NULL OR ace_check.meta_value < %d)
             AND p.post_status IN ('publish', 'draft', 'private', 'future')
@@ -1161,7 +1169,7 @@ class AceCrawlEnhancer {
             $total_migrated += $migrated;
             
             // Mark as migrated
-            update_post_meta($post_id, '_ace_seo_migration_check', time());
+            update_post_meta($post_id, ACECRAWL_META_PREFIX . 'migration_check', time());
         }
         
         // Also migrate taxonomy data
@@ -1182,14 +1190,14 @@ class AceCrawlEnhancer {
         }
         
         // Check if we've already migrated this post recently (to avoid repeated migrations)
-        $migration_check = get_post_meta($post->ID, '_ace_seo_migration_check', true);
+        $migration_check = get_post_meta($post->ID, ACECRAWL_META_PREFIX . 'migration_check', true);
         
         // If no migration check or it's been more than a day, check for migration
         if (empty($migration_check) || (time() - $migration_check) > DAY_IN_SECONDS) {
             $migrated = self::migrate_yoast_data($post->ID);
             
             // Mark this post as checked (whether or not anything was migrated)
-            update_post_meta($post->ID, '_ace_seo_migration_check', time());
+            update_post_meta($post->ID, ACECRAWL_META_PREFIX . 'migration_check', time());
             
             if ($migrated > 0) {
                 add_action('admin_notices', function() use ($migrated) {
@@ -1225,13 +1233,13 @@ class AceCrawlEnhancer {
         }
 
         $term_id         = (int) $term->term_id;
-        $migration_check = (int) get_term_meta($term_id, '_ace_seo_taxonomy_migration_check', true);
+        $migration_check = (int) get_term_meta($term_id, ACECRAWL_META_PREFIX . 'taxonomy_migration_check', true);
         if ($migration_check && (time() - $migration_check) <= DAY_IN_SECONDS) {
             return;
         }
 
         $migrated = self::migrate_yoast_taxonomy_data($term_id, $term->taxonomy);
-        update_term_meta($term_id, '_ace_seo_taxonomy_migration_check', time());
+        update_term_meta($term_id, ACECRAWL_META_PREFIX . 'taxonomy_migration_check', time());
 
         if ($migrated > 0) {
             printf(
@@ -1259,7 +1267,7 @@ class AceCrawlEnhancer {
      */
     public function admin_scripts($hook) {
         // Only load on our plugin pages
-        if (strpos($hook, 'ace-seo') === false) {
+        if (strpos($hook, 'acecrawl') === false) {
             return;
         }
         
@@ -1278,7 +1286,7 @@ class AceCrawlEnhancer {
      * Register REST API routes
      */
     public function register_rest_routes() {
-        register_rest_route('ace-seo/v1', '/analyze/(?P<id>\d+)', [
+        register_rest_route(ACECRAWL_REST_NAMESPACE, '/analyze/(?P<id>\d+)', [
             'methods' => 'GET',
             'callback' => [$this, 'rest_analyze_content'],
             'permission_callback' => function( $request ) {
@@ -1286,7 +1294,7 @@ class AceCrawlEnhancer {
             },
         ]);
         
-        register_rest_route('ace-seo/v1', '/preview/(?P<id>\d+)', [
+        register_rest_route(ACECRAWL_REST_NAMESPACE, '/preview/(?P<id>\d+)', [
             'methods' => 'GET',
             'callback' => [$this, 'rest_get_preview'],
             'permission_callback' => function( $request ) {
@@ -1294,7 +1302,7 @@ class AceCrawlEnhancer {
             },
         ]);
 
-        register_rest_route('ace-seo/v1', '/performance/(?P<id>\d+)', [
+        register_rest_route(ACECRAWL_REST_NAMESPACE, '/performance/(?P<id>\d+)', [
             'methods' => 'GET',
             'callback' => [$this, 'rest_get_performance'],
             'permission_callback' => function( $request ) {
@@ -1305,7 +1313,7 @@ class AceCrawlEnhancer {
 
     /**
      * REST: Get stored PageSpeed performance data for a post.
-     * Returns the mobile subset of _ace_seo_pagespeed_report, matching
+     * Returns the mobile subset of _acecrawl_pagespeed_report, matching
      * the shape expected by loadExistingPageSpeedData() in admin.js.
      */
     public function rest_get_performance($request) {
@@ -1316,7 +1324,7 @@ class AceCrawlEnhancer {
             return new WP_Error('invalid_post', 'Post not found', ['status' => 404]);
         }
 
-        $report = get_post_meta($post_id, '_ace_seo_pagespeed_report', true);
+        $report = get_post_meta($post_id, ACECRAWL_META_PREFIX . 'pagespeed_report', true);
 
         // Return {has_data: false} so JS success handler calls showNoDataMessage()
         // without triggering a red network error in DevTools.
@@ -1432,7 +1440,7 @@ class AceCrawlEnhancer {
         $total_checks += 10;
         
         // Include PageSpeed performance data if available
-        $performance_data = get_post_meta($post->ID, '_ace_seo_pagespeed_report', true);
+        $performance_data = get_post_meta($post->ID, ACECRAWL_META_PREFIX . 'pagespeed_report', true);
         if (!empty($performance_data) && isset($performance_data['mobile']['performance_score'])) {
             $performance_score = $performance_data['mobile']['performance_score'];
             
@@ -1527,7 +1535,7 @@ class AceCrawlEnhancer {
         }
         
         // PageSpeed performance recommendations
-        $performance_data = get_post_meta($post->ID, '_ace_seo_pagespeed_report', true);
+        $performance_data = get_post_meta($post->ID, ACECRAWL_META_PREFIX . 'pagespeed_report', true);
         if (!empty($performance_data)) {
             $mobile_score = $performance_data['mobile']['performance_score'] ?? 0;
             
@@ -1987,7 +1995,7 @@ class AceCrawlEnhancer {
                 $title_parts['title'] = $this->sanitize_seo_text($seo_title, true);
                 // Only clear site/tagline when the title came from a TEMPLATE — templates carry
                 // {site_name}, so leaving the parts intact double-brands ("Post | Site - Site").
-                // Manual _ace_seo_title/_yoast_wpseo_title values are stored WITHOUT the brand on
+                // Manual _acecrawl_title/_yoast_wpseo_title values are stored WITHOUT the brand on
                 // live sites and rely on the theme appending it — leave their parts untouched.
                 $manual_title = self::get_meta_value($post->ID, 'title');
                 if (empty($manual_title)) {
@@ -3309,8 +3317,8 @@ class AceCrawlEnhancer {
             $new_columns[$key] = $title;
             
             if ($key === 'title') {
-                $new_columns['ace_seo_score'] = 'SEO Score';
-                $new_columns['ace_seo_focus'] = 'Focus Keyword';
+                $new_columns['acecrawl_score'] = 'SEO Score';
+                $new_columns['acecrawl_focus'] = 'Focus Keyword';
             }
         }
         
@@ -3322,14 +3330,14 @@ class AceCrawlEnhancer {
      */
     public function populate_admin_columns($column, $post_id) {
         switch ($column) {
-            case 'ace_seo_score':
+            case 'acecrawl_score':
                 $post = get_post($post_id);
                 $score = $this->calculate_seo_score($post);
                 $color = $score >= 80 ? 'green' : ($score >= 60 ? 'orange' : 'red');
                 echo '<span style="color: ' . esc_attr( $color ) . '; font-weight: bold;">' . esc_html( $score ) . '%</span>';
                 break;
                 
-            case 'ace_seo_focus':
+            case 'acecrawl_focus':
                 $focus_keyword = self::get_meta_value($post_id, 'focuskw');
                 echo !empty($focus_keyword) ? esc_html($focus_keyword) : '—';
                 break;
@@ -3395,13 +3403,13 @@ class AceCrawlEnhancer {
             $yoast_tax_meta = get_option( 'wpseo_taxonomy_meta', [] );
             if ( isset( $yoast_tax_meta[$taxonomy][$term_id] ) ) {
                 // Check if ACE data already exists (indicating migration has happened)
-                $migration_check = get_term_meta( $term_id, '_ace_seo_taxonomy_migration_check', true );
+                $migration_check = get_term_meta( $term_id, ACECRAWL_META_PREFIX . 'taxonomy_migration_check', true );
                 
                 global $wpdb;
                 $ace_meta_count = $wpdb->get_var( $wpdb->prepare(
                     "SELECT COUNT(*) FROM {$wpdb->termmeta} WHERE term_id = %d AND meta_key LIKE %s AND meta_value != ''",
                     $term_id,
-                    '_ace_seo_%'
+                    $wpdb->esc_like( ACECRAWL_META_PREFIX ) . '%'
                 ));
                 
                 // Only show notice if Yoast data exists but ACE data doesn't (not migrated yet)

@@ -32,7 +32,7 @@ class AceCrawl_Dashboard_Ajax {
      */
     public function enqueue_dashboard_scripts($hook_suffix) {
         // Only load on ACE SEO dashboard page
-        if ($hook_suffix !== 'toplevel_page_ace-seo') {
+        if ($hook_suffix !== 'toplevel_page_acecrawl') {
             return;
         }
         
@@ -45,7 +45,7 @@ class AceCrawl_Dashboard_Ajax {
         );
         
         // Localize script with AJAX data
-        wp_localize_script('acecrawl-dashboard-ajax', 'aceSEODashboard', array(
+        wp_localize_script('acecrawl-dashboard-ajax', 'acecrawlDashboard', array(
             'ajaxurl' => admin_url('admin-ajax.php'),
             'nonce' => wp_create_nonce('acecrawl_dashboard_nonce'),
             'batchSize' => self::BATCH_SIZE,
@@ -105,7 +105,7 @@ class AceCrawl_Dashboard_Ajax {
                 INNER JOIN {$wpdb->postmeta} pm ON p.ID = pm.post_id 
                 WHERE p.post_status = 'publish' 
                 AND p.post_type IN ('post', 'page') 
-                AND pm.meta_key IN ('_ace_seo_focuskw', '_yoast_wpseo_focuskw')
+                AND pm.meta_key IN (ACECRAWL_META_PREFIX . 'focuskw', '_yoast_wpseo_focuskw')
                 AND pm.meta_value != ''
                 LIMIT %d
             ", self::BATCH_SIZE)) ?: 0;
@@ -116,7 +116,7 @@ class AceCrawl_Dashboard_Ajax {
                 INNER JOIN {$wpdb->postmeta} pm ON p.ID = pm.post_id 
                 WHERE p.post_status = 'publish' 
                 AND p.post_type IN ('post', 'page') 
-                AND pm.meta_key IN ('_ace_seo_metadesc', '_yoast_wpseo_metadesc')
+                AND pm.meta_key IN (ACECRAWL_META_PREFIX . 'metadesc', '_yoast_wpseo_metadesc')
                 AND pm.meta_value != ''
                 LIMIT %d
             ", self::BATCH_SIZE)) ?: 0;
@@ -191,9 +191,9 @@ class AceCrawl_Dashboard_Ajax {
                 WHERE p.post_status = 'publish' 
                 AND p.post_type IN ('post', 'page') 
                 AND pm.meta_key IN (
-                    '_ace_seo_focuskw', '_yoast_wpseo_focuskw',
-                    '_ace_seo_metadesc', '_yoast_wpseo_metadesc',
-                    '_ace_seo_title', '_yoast_wpseo_title'
+                    ACECRAWL_META_PREFIX . 'focuskw', '_yoast_wpseo_focuskw',
+                    ACECRAWL_META_PREFIX . 'metadesc', '_yoast_wpseo_metadesc',
+                    ACECRAWL_META_PREFIX . 'title', '_yoast_wpseo_title'
                 )
                 AND pm.meta_value != ''
                 ORDER BY p.post_modified DESC 
@@ -259,7 +259,7 @@ class AceCrawl_Dashboard_Ajax {
                 SELECT COUNT(p.ID)
                 FROM {$wpdb->posts} p
                 LEFT JOIN {$wpdb->postmeta} pm ON p.ID = pm.post_id 
-                    AND pm.meta_key IN ('_ace_seo_focuskw', '_yoast_wpseo_focuskw')
+                    AND pm.meta_key IN (ACECRAWL_META_PREFIX . 'focuskw', '_yoast_wpseo_focuskw')
                 WHERE p.post_status = 'publish'
                 AND p.post_type IN ('post', 'page')
                 AND (pm.meta_value IS NULL OR pm.meta_value = '')
@@ -270,7 +270,7 @@ class AceCrawl_Dashboard_Ajax {
                 SELECT COUNT(p.ID)
                 FROM {$wpdb->posts} p
                 LEFT JOIN {$wpdb->postmeta} pm ON p.ID = pm.post_id 
-                    AND pm.meta_key IN ('_ace_seo_metadesc', '_yoast_wpseo_metadesc')
+                    AND pm.meta_key IN (ACECRAWL_META_PREFIX . 'metadesc', '_yoast_wpseo_metadesc')
                 WHERE p.post_status = 'publish'
                 AND p.post_type IN ('post', 'page')
                 AND (pm.meta_value IS NULL OR pm.meta_value = '')
@@ -281,7 +281,7 @@ class AceCrawl_Dashboard_Ajax {
                 SELECT COUNT(p.ID)
                 FROM {$wpdb->posts} p
                 LEFT JOIN {$wpdb->postmeta} pm ON p.ID = pm.post_id 
-                    AND pm.meta_key IN ('_ace_seo_title', '_yoast_wpseo_title')
+                    AND pm.meta_key IN (ACECRAWL_META_PREFIX . 'title', '_yoast_wpseo_title')
                 WHERE p.post_status = 'publish'
                 AND p.post_type IN ('post', 'page')
                 AND (pm.meta_value IS NULL OR pm.meta_value = '')
@@ -347,20 +347,20 @@ class AceCrawl_Dashboard_Ajax {
                 SELECT p.ID, p.post_title, p.post_type,
                     GROUP_CONCAT(
                         CASE 
-                            WHEN pm.meta_key IN ('_ace_seo_focuskw', '_yoast_wpseo_focuskw') 
+                            WHEN pm.meta_key IN (ACECRAWL_META_PREFIX . 'focuskw', '_yoast_wpseo_focuskw') 
                             THEN CONCAT('focus_kw:', pm.meta_value)
-                            WHEN pm.meta_key IN ('_ace_seo_metadesc', '_yoast_wpseo_metadesc') 
+                            WHEN pm.meta_key IN (ACECRAWL_META_PREFIX . 'metadesc', '_yoast_wpseo_metadesc') 
                             THEN CONCAT('meta_desc:', pm.meta_value)
-                            WHEN pm.meta_key IN ('_ace_seo_title', '_yoast_wpseo_title') 
+                            WHEN pm.meta_key IN (ACECRAWL_META_PREFIX . 'title', '_yoast_wpseo_title') 
                             THEN CONCAT('seo_title:', pm.meta_value)
                         END SEPARATOR '|'
                     ) as seo_data
                 FROM {$wpdb->posts} p
                 LEFT JOIN {$wpdb->postmeta} pm ON p.ID = pm.post_id 
                     AND pm.meta_key IN (
-                        '_ace_seo_focuskw', '_yoast_wpseo_focuskw',
-                        '_ace_seo_metadesc', '_yoast_wpseo_metadesc',
-                        '_ace_seo_title', '_yoast_wpseo_title'
+                        ACECRAWL_META_PREFIX . 'focuskw', '_yoast_wpseo_focuskw',
+                        ACECRAWL_META_PREFIX . 'metadesc', '_yoast_wpseo_metadesc',
+                        ACECRAWL_META_PREFIX . 'title', '_yoast_wpseo_title'
                     )
                 WHERE p.post_status = 'publish'
                 AND p.post_type IN ('post', 'page')

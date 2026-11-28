@@ -718,7 +718,7 @@ class AceCrawlSearchConsole {
      */
     public function register_routes() {
         register_rest_route(
-            'ace-seo/v1',
+            ACECRAWL_REST_NAMESPACE,
             '/google/search-console/sitemaps',
             array(
                 'methods'             => WP_REST_Server::READABLE,
@@ -728,7 +728,7 @@ class AceCrawlSearchConsole {
         );
 
         register_rest_route(
-            'ace-seo/v1',
+            ACECRAWL_REST_NAMESPACE,
             '/google/search-console/sitemaps/submit',
             array(
                 'methods'             => WP_REST_Server::CREATABLE,
@@ -744,7 +744,7 @@ class AceCrawlSearchConsole {
         );
 
         register_rest_route(
-            'ace-seo/v1',
+            ACECRAWL_REST_NAMESPACE,
             '/google/search-console/sitemaps/resubmit-all',
             array(
                 'methods'             => WP_REST_Server::CREATABLE,
@@ -754,7 +754,7 @@ class AceCrawlSearchConsole {
         );
 
         register_rest_route(
-            'ace-seo/v1',
+            ACECRAWL_REST_NAMESPACE,
             '/google/search-console/inspect',
             array(
                 'methods'             => WP_REST_Server::CREATABLE,
@@ -770,7 +770,7 @@ class AceCrawlSearchConsole {
         );
 
         register_rest_route(
-            'ace-seo/v1',
+            ACECRAWL_REST_NAMESPACE,
             '/google/search-console/page-metrics',
             array(
                 'methods'             => WP_REST_Server::READABLE,
@@ -792,7 +792,7 @@ class AceCrawlSearchConsole {
         );
 
         register_rest_route(
-            'ace-seo/v1',
+            ACECRAWL_REST_NAMESPACE,
             '/google/search-console/totals',
             array(
                 'methods'             => WP_REST_Server::READABLE,

@@ -33,7 +33,7 @@
         // Cache management functions
         loadAiCache: function() {
             try {
-                const cached = localStorage.getItem('acecrawl_ai_cache_' + (aceSeoAdmin.postId || 'new'));
+                const cached = localStorage.getItem('acecrawl_ai_cache_' + (acecrawlAdmin.postId || 'new'));
                 if (cached) {
                     this.aiCache = JSON.parse(cached);
                 }
@@ -45,7 +45,7 @@
 
         saveAiCache: function() {
             try {
-                localStorage.setItem('acecrawl_ai_cache_' + (aceSeoAdmin.postId || 'new'), JSON.stringify(this.aiCache));
+                localStorage.setItem('acecrawl_ai_cache_' + (acecrawlAdmin.postId || 'new'), JSON.stringify(this.aiCache));
             } catch (e) {
                 // Could not save AI cache
             }
@@ -295,13 +295,13 @@
             
             // For main SEO title and description, show effective length if field is empty
             if (field === 'title' && currentLength === 0) {
-                const postTitle = $('#title').val() || $('.editor-post-title__input').val() || $('input[name="post_title"]').val() || aceSeoAdmin.postTitle || 'Untitled';
+                const postTitle = $('#title').val() || $('.editor-post-title__input').val() || $('input[name="post_title"]').val() || acecrawlAdmin.postTitle || 'Untitled';
                 
-                if (aceSeoAdmin.titleTemplate) {
-                    const effectiveTitle = this.processTemplate(aceSeoAdmin.titleTemplate, {
+                if (acecrawlAdmin.titleTemplate) {
+                    const effectiveTitle = this.processTemplate(acecrawlAdmin.titleTemplate, {
                         title: postTitle,
-                        site_name: aceSeoAdmin.siteName,
-                        sep: aceSeoAdmin.separator,
+                        site_name: acecrawlAdmin.siteName,
+                        sep: acecrawlAdmin.separator,
                         excerpt: this.getExcerpt()
                     });
                     currentLength = effectiveTitle.length;
@@ -316,8 +316,8 @@
                 
                 if (excerpt) {
                     effectiveDesc = excerpt;
-                } else if (aceSeoAdmin.postContent) {
-                    effectiveDesc = aceSeoAdmin.postContent + '...';
+                } else if (acecrawlAdmin.postContent) {
+                    effectiveDesc = acecrawlAdmin.postContent + '...';
                 }
                 
                 if (effectiveDesc) {
@@ -427,14 +427,14 @@
             let effectiveTitle = titleFieldValue;
             if (!titleFieldValue) {
                 // Get post title from multiple sources
-                const postTitle = $('#title').val() || $('.editor-post-title__input').val() || $('input[name="post_title"]').val() || aceSeoAdmin.postTitle || 'Untitled';
+                const postTitle = $('#title').val() || $('.editor-post-title__input').val() || $('input[name="post_title"]').val() || acecrawlAdmin.postTitle || 'Untitled';
                 
                 // Use template system if available
-                if (aceSeoAdmin.titleTemplate) {
-                    effectiveTitle = this.processTemplate(aceSeoAdmin.titleTemplate, {
+                if (acecrawlAdmin.titleTemplate) {
+                    effectiveTitle = this.processTemplate(acecrawlAdmin.titleTemplate, {
                         title: postTitle,
-                        site_name: aceSeoAdmin.siteName,
-                        sep: aceSeoAdmin.separator,
+                        site_name: acecrawlAdmin.siteName,
+                        sep: acecrawlAdmin.separator,
                         excerpt: this.getExcerpt()
                     });
                 } else {
@@ -449,8 +449,8 @@
                 const excerpt = this.getExcerpt();
                 if (excerpt) {
                     effectiveMetaDesc = excerpt;
-                } else if (aceSeoAdmin.postContent) {
-                    effectiveMetaDesc = aceSeoAdmin.postContent + '...';
+                } else if (acecrawlAdmin.postContent) {
+                    effectiveMetaDesc = acecrawlAdmin.postContent + '...';
                 } else {
                     effectiveMetaDesc = '';
                 }
@@ -564,7 +564,7 @@
         },
 
         performReadabilityAnalysis: function() {
-            const postId = aceSeoAdmin.postId;
+            const postId = acecrawlAdmin.postId;
             
             if (!postId) return;
             
@@ -750,7 +750,7 @@
 
         updateGooglePreview: function() {
             // Get the post title from multiple sources, with reliable fallback from PHP
-            let postTitle = $('#title').val() || $('.editor-post-title__input').val() || $('input[name="post_title"]').val() || aceSeoAdmin.postTitle || 'Untitled';
+            let postTitle = $('#title').val() || $('.editor-post-title__input').val() || $('input[name="post_title"]').val() || acecrawlAdmin.postTitle || 'Untitled';
             
             const customTitle = $('#yoast_wpseo_title').val();
             let title;
@@ -759,18 +759,18 @@
                 title = customTitle;
             } else {
                 // Use template system
-                title = this.processTemplate(aceSeoAdmin.titleTemplate, {
+                title = this.processTemplate(acecrawlAdmin.titleTemplate, {
                     title: postTitle,
-                    site_name: aceSeoAdmin.siteName,
-                    sep: aceSeoAdmin.separator,
+                    site_name: acecrawlAdmin.siteName,
+                    sep: acecrawlAdmin.separator,
                     excerpt: this.getExcerpt()
                 });
             }
             
-            const description = $('#yoast_wpseo_metadesc').val() || this.processTemplate(aceSeoAdmin.metaTemplate, {
+            const description = $('#yoast_wpseo_metadesc').val() || this.processTemplate(acecrawlAdmin.metaTemplate, {
                 title: postTitle,
-                site_name: aceSeoAdmin.siteName,
-                sep: aceSeoAdmin.separator,
+                site_name: acecrawlAdmin.siteName,
+                sep: acecrawlAdmin.separator,
                 excerpt: this.getExcerpt()
             });
             
@@ -780,7 +780,7 @@
 
         updateFacebookPreview: function() {
             // Get the post title from multiple sources, with reliable fallback from PHP
-            let postTitle = $('#title').val() || $('.editor-post-title__input').val() || $('input[name="post_title"]').val() || aceSeoAdmin.postTitle || 'Untitled';
+            let postTitle = $('#title').val() || $('.editor-post-title__input').val() || $('input[name="post_title"]').val() || acecrawlAdmin.postTitle || 'Untitled';
             
             const customOgTitle = $('#yoast_wpseo_opengraph-title').val();
             const customSeoTitle = $('#yoast_wpseo_title').val();
@@ -792,10 +792,10 @@
                 title = customSeoTitle;
             } else {
                 // Use template system
-                title = this.processTemplate(aceSeoAdmin.titleTemplate, {
+                title = this.processTemplate(acecrawlAdmin.titleTemplate, {
                     title: postTitle,
-                    site_name: aceSeoAdmin.siteName,
-                    sep: aceSeoAdmin.separator,
+                    site_name: acecrawlAdmin.siteName,
+                    sep: acecrawlAdmin.separator,
                     excerpt: this.getExcerpt()
                 });
             }
@@ -809,10 +809,10 @@
             } else if (customMetaDesc) {
                 description = customMetaDesc;
             } else {
-                description = this.processTemplate(aceSeoAdmin.metaTemplate, {
+                description = this.processTemplate(acecrawlAdmin.metaTemplate, {
                     title: postTitle,
-                    site_name: aceSeoAdmin.siteName,
-                    sep: aceSeoAdmin.separator,
+                    site_name: acecrawlAdmin.siteName,
+                    sep: acecrawlAdmin.separator,
                     excerpt: this.getExcerpt()
                 });
             }
@@ -835,7 +835,7 @@
 
         updateTwitterPreview: function() {
             // Get the post title from multiple sources, with reliable fallback from PHP
-            let postTitle = $('#title').val() || $('.editor-post-title__input').val() || $('input[name="post_title"]').val() || aceSeoAdmin.postTitle || 'Untitled';
+            let postTitle = $('#title').val() || $('.editor-post-title__input').val() || $('input[name="post_title"]').val() || acecrawlAdmin.postTitle || 'Untitled';
             
             const customTwitterTitle = $('#yoast_wpseo_twitter-title').val();
             const customOgTitle = $('#yoast_wpseo_opengraph-title').val();
@@ -850,10 +850,10 @@
                 title = customSeoTitle;
             } else {
                 // Use template system
-                title = this.processTemplate(aceSeoAdmin.titleTemplate, {
+                title = this.processTemplate(acecrawlAdmin.titleTemplate, {
                     title: postTitle,
-                    site_name: aceSeoAdmin.siteName,
-                    sep: aceSeoAdmin.separator,
+                    site_name: acecrawlAdmin.siteName,
+                    sep: acecrawlAdmin.separator,
                     excerpt: this.getExcerpt()
                 });
             }
@@ -870,10 +870,10 @@
             } else if (customMetaDesc) {
                 description = customMetaDesc;
             } else {
-                description = this.processTemplate(aceSeoAdmin.metaTemplate, {
+                description = this.processTemplate(acecrawlAdmin.metaTemplate, {
                     title: postTitle,
-                    site_name: aceSeoAdmin.siteName,
-                    sep: aceSeoAdmin.separator,
+                    site_name: acecrawlAdmin.siteName,
+                    sep: acecrawlAdmin.separator,
                     excerpt: this.getExcerpt()
                 });
             }
@@ -931,8 +931,8 @@
             }
             
             // Fallback to excerpt from PHP if available
-            if (aceSeoAdmin.postContent) {
-                return aceSeoAdmin.postContent + '...';
+            if (acecrawlAdmin.postContent) {
+                return acecrawlAdmin.postContent + '...';
             }
             
             return '';
@@ -940,7 +940,7 @@
 
         updateMetaDescriptionPlaceholder: function() {
             const excerpt = this.getExcerpt();
-            const placeholder = excerpt || aceSeoAdmin.postContent + '...' || 'Enter a compelling description for search engines';
+            const placeholder = excerpt || acecrawlAdmin.postContent + '...' || 'Enter a compelling description for search engines';
             $('#yoast_wpseo_metadesc').attr('placeholder', placeholder);
         },
 
@@ -966,8 +966,8 @@
         },
 
         getCurrentPageSpeedUrl: function() {
-            if (typeof aceSeoAdmin !== 'undefined' && aceSeoAdmin.postUrl) {
-                return aceSeoAdmin.postUrl;
+            if (typeof acecrawlAdmin !== 'undefined' && acecrawlAdmin.postUrl) {
+                return acecrawlAdmin.postUrl;
             }
 
             const slug = $('#post_name').val();
@@ -979,14 +979,14 @@
         },
 
         loadExistingPageSpeedData: function() {
-            const postId = aceSeoAdmin.postId;
+            const postId = acecrawlAdmin.postId;
             if (!postId) return;
 
             $.ajax({
-                url: aceSeoAdmin.restUrl + 'performance/' + postId,
+                url: acecrawlAdmin.restUrl + 'performance/' + postId,
                 method: 'GET',
                 beforeSend: function(xhr) {
-                    xhr.setRequestHeader('X-WP-Nonce', aceSeoAdmin.nonce);
+                    xhr.setRequestHeader('X-WP-Nonce', acecrawlAdmin.nonce);
                 },
                 success: (response) => {
                     if ( response && response.has_data === false ) {
@@ -1013,14 +1013,14 @@
             const currentUrl = this.getCurrentPageSpeedUrl();
             
             $.ajax({
-                url: aceSeoAdmin.ajaxurl,
+                url: acecrawlAdmin.ajaxurl,
                 method: 'POST',
                 data: {
                     action: 'acecrawl_test_pagespeed',
                     url: currentUrl,
                     strategy: strategy,
-                    post_id: (typeof aceSeoAdmin !== 'undefined' && aceSeoAdmin.postId) ? aceSeoAdmin.postId : 0,
-                    nonce: aceSeoAdmin.performanceNonce
+                    post_id: (typeof acecrawlAdmin !== 'undefined' && acecrawlAdmin.postId) ? acecrawlAdmin.postId : 0,
+                    nonce: acecrawlAdmin.performanceNonce
                 },
                 success: (response) => {
                     if (response.success) {
@@ -1139,15 +1139,15 @@
         loadPerformanceHistory: function() {
             const $timeline = $('#performance-timeline');
 
-            if (!$timeline.length || !aceSeoAdmin.postId) return;
+            if (!$timeline.length || !acecrawlAdmin.postId) return;
 
             $timeline.html('<p>Loading history...</p>');
 
             $.ajax({
-                url: `${aceSeoAdmin.restUrl}performance/history/${aceSeoAdmin.postId}`,
+                url: `${acecrawlAdmin.restUrl}performance/history/${acecrawlAdmin.postId}`,
                 method: 'GET',
                 beforeSend: function(xhr) {
-                    xhr.setRequestHeader('X-WP-Nonce', aceSeoAdmin.nonce);
+                    xhr.setRequestHeader('X-WP-Nonce', acecrawlAdmin.nonce);
                 },
                 success: (response) => {
                     const history = response && response.history ? response.history : [];
@@ -1232,8 +1232,8 @@
             
             message += '</ul>';
             message += '<div class="ace-local-dev-actions">';
-            message += '<button type="button" class="button" onclick="aceShowNgrokInstructions()">📋 Setup ngrok Instructions</button>';
-            message += '<button type="button" class="button" onclick="aceShowLighthouseInstructions()">🚀 Use Lighthouse Locally</button>';
+            message += '<button type="button" class="button" onclick="acecrawlShowNgrokInstructions()">📋 Setup ngrok Instructions</button>';
+            message += '<button type="button" class="button" onclick="acecrawlShowLighthouseInstructions()">🚀 Use Lighthouse Locally</button>';
             message += '</div>';
             message += '</div>';
             
@@ -1269,10 +1269,10 @@
 
         initSocialDefaults: function() {
             // Set up featured image data for social media defaults
-            if (aceSeoAdmin.featuredImage) {
+            if (acecrawlAdmin.featuredImage) {
                 // Set data attributes for Facebook and Twitter image fields
-                $('#yoast_wpseo_opengraph-image').attr('data-featured-image', aceSeoAdmin.featuredImage);
-                $('#yoast_wpseo_twitter-image').attr('data-featured-image', aceSeoAdmin.featuredImage);
+                $('#yoast_wpseo_opengraph-image').attr('data-featured-image', acecrawlAdmin.featuredImage);
+                $('#yoast_wpseo_twitter-image').attr('data-featured-image', acecrawlAdmin.featuredImage);
             }
         },
 
@@ -1339,7 +1339,7 @@
                 current_title: title,
                 focus_keyword: focusKeyword,
                 nonce: $('#acecrawl_ai_nonce').val(),
-                post_id: (typeof aceSeoAdmin !== 'undefined' && aceSeoAdmin.postId) ? aceSeoAdmin.postId : ($('input#post_ID').val() || 0)
+                post_id: (typeof acecrawlAdmin !== 'undefined' && acecrawlAdmin.postId) ? acecrawlAdmin.postId : ($('input#post_ID').val() || 0)
             };
         },
 
@@ -1354,7 +1354,7 @@
                 this.showTitleSuggestions(cachedResponse);
                 return;
             }
-            $.post(aceSeoAdmin.ajaxurl, {
+            $.post(acecrawlAdmin.ajaxurl, {
                 action: 'acecrawl_generate_titles',
                 ...contentData
             })
@@ -1384,7 +1384,7 @@
                 this.showDescriptionSuggestions(cachedResponse);
                 return;
             }
-            $.post(aceSeoAdmin.ajaxurl, {
+            $.post(acecrawlAdmin.ajaxurl, {
                 action: 'acecrawl_generate_descriptions',
                 ...contentData
             })
@@ -1413,7 +1413,7 @@
                 this.showKeywordSuggestions(cachedResponse);
                 return;
             }
-            $.post(aceSeoAdmin.ajaxurl, {
+            $.post(acecrawlAdmin.ajaxurl, {
                 action: 'acecrawl_generate_keywords',
                 ...contentData
             })
@@ -1448,7 +1448,7 @@
                 this.showTitleSuggestions(cachedResponse, 'facebook');
                 return;
             }
-            $.post(aceSeoAdmin.ajaxurl, {
+            $.post(acecrawlAdmin.ajaxurl, {
                 action: 'acecrawl_generate_facebook_titles',
                 ...facebookData
             })
@@ -1482,7 +1482,7 @@
                 this.showDescriptionSuggestions(cachedResponse, 'facebook');
                 return;
             }
-            $.post(aceSeoAdmin.ajaxurl, {
+            $.post(acecrawlAdmin.ajaxurl, {
                 action: 'acecrawl_generate_facebook_descriptions',
                 ...facebookData
             })
@@ -1517,7 +1517,7 @@
                 this.showTitleSuggestions(cachedResponse, 'twitter');
                 return;
             }
-            $.post(aceSeoAdmin.ajaxurl, {
+            $.post(acecrawlAdmin.ajaxurl, {
                 action: 'acecrawl_generate_twitter_titles',
                 ...twitterData
             })
@@ -1552,7 +1552,7 @@
                 this.showDescriptionSuggestions(cachedResponse, 'twitter');
                 return;
             }
-            $.post(aceSeoAdmin.ajaxurl, {
+            $.post(acecrawlAdmin.ajaxurl, {
                 action: 'acecrawl_generate_twitter_descriptions',
                 ...twitterData
             })
@@ -1576,7 +1576,7 @@
                 ...contentData,
                 facebook_title: $('#yoast_wpseo_opengraph-title').val(),
                 facebook_description: $('#yoast_wpseo_opengraph-description').val(),
-                featured_image_url: aceSeoAdmin.featuredImage || ''
+                featured_image_url: acecrawlAdmin.featuredImage || ''
             };
             
             // Check cache first
@@ -1590,7 +1590,7 @@
                 return;
             }
             
-            $.post(aceSeoAdmin.ajaxurl, {
+            $.post(acecrawlAdmin.ajaxurl, {
                 action: 'acecrawl_generate_facebook_image',
                 ...facebookData
             })
@@ -1615,7 +1615,7 @@
                 ...contentData,
                 twitter_title: $('#yoast_wpseo_twitter-title').val(),
                 twitter_description: $('#yoast_wpseo_twitter-description').val(),
-                featured_image_url: aceSeoAdmin.featuredImage || ''
+                featured_image_url: acecrawlAdmin.featuredImage || ''
             };
             
             // Check cache first
@@ -1629,7 +1629,7 @@
                 return;
             }
             
-            $.post(aceSeoAdmin.ajaxurl, {
+            $.post(acecrawlAdmin.ajaxurl, {
                 action: 'acecrawl_generate_twitter_image',
                 ...twitterData
             })
@@ -1653,7 +1653,7 @@
             // Show loading state in sidebar
             this.showAnalysisLoading(true);
             
-            $.post(aceSeoAdmin.ajaxurl, {
+            $.post(acecrawlAdmin.ajaxurl, {
                 action: 'acecrawl_analyze_content',
                 ...contentData
             })
@@ -1678,7 +1678,7 @@
             // Show loading state in sidebar
             this.showAnalysisLoading(true);
             
-            $.post(aceSeoAdmin.ajaxurl, {
+            $.post(acecrawlAdmin.ajaxurl, {
                 action: 'acecrawl_improve_content',
                 ...contentData
             })
@@ -1703,7 +1703,7 @@
             // Show loading state in sidebar
             this.showAnalysisLoading(true);
             
-            $.post(aceSeoAdmin.ajaxurl, {
+            $.post(acecrawlAdmin.ajaxurl, {
                 action: 'acecrawl_suggest_topics',
                 ...contentData
             })
@@ -2006,7 +2006,7 @@
                 
                 // Make AJAX request to regenerate image
                 $.ajax({
-                    url: aceSeoAdmin.ajaxurl,
+                    url: acecrawlAdmin.ajaxurl,
                     type: 'POST',
                     data: {
                         action: 'acecrawl_regenerate_image',
@@ -2144,13 +2144,13 @@
                 
                 // Save image to media library first
                 $.ajax({
-                    url: aceSeoAdmin.ajaxurl,
+                    url: acecrawlAdmin.ajaxurl,
                     type: 'POST',
                     data: {
                         action: 'acecrawl_save_image_to_library',
                         nonce: $('#acecrawl_ai_nonce').val(),
                         image_url: imageUrl,
-                        post_id: aceSeoAdmin.postId || 0,
+                        post_id: acecrawlAdmin.postId || 0,
                         filename: 'ai-' + fieldType.replace('_', '-') + '-' + Date.now() + '.png'
                     },
                     success: (response) => {
@@ -2277,7 +2277,7 @@
             }
             
             $.ajax({
-                url: aceSeoAdmin.ajaxurl,
+                url: acecrawlAdmin.ajaxurl,
                 type: 'POST',
                 data: {
                     action: 'acecrawl_generate_more_images',
@@ -2314,7 +2314,7 @@
             }
             
             $.ajax({
-                url: aceSeoAdmin.ajaxurl,
+                url: acecrawlAdmin.ajaxurl,
                 type: 'POST',
                 data: {
                     action: 'acecrawl_generate_more_images',
@@ -2796,7 +2796,7 @@
             };
             
             // 1. Content Analysis
-            $.post(aceSeoAdmin.ajaxurl, {
+            $.post(acecrawlAdmin.ajaxurl, {
                 action: 'acecrawl_analyze_content',
                 ...contentData
             })
@@ -2811,7 +2811,7 @@
             });
             
             // 2. Topic Suggestions
-            $.post(aceSeoAdmin.ajaxurl, {
+            $.post(acecrawlAdmin.ajaxurl, {
                 action: 'acecrawl_suggest_topics',
                 ...contentData
             })
@@ -2826,7 +2826,7 @@
             });
             
             // 3. Content Improvements
-            $.post(aceSeoAdmin.ajaxurl, {
+            $.post(acecrawlAdmin.ajaxurl, {
                 action: 'acecrawl_improve_content',
                 ...contentData
             })
@@ -3228,7 +3228,7 @@
     };
 
     // Global functions for local development help
-    window.aceShowNgrokInstructions = function() {
+    window.acecrawlShowNgrokInstructions = function() {
         const instructions = `
 🔧 Expose Local Site with ngrok:
 
@@ -3245,7 +3245,7 @@
         alert(instructions);
     };
 
-    window.aceShowLighthouseInstructions = function() {
+    window.acecrawlShowLighthouseInstructions = function() {
         const instructions = `
 🚀 Use Lighthouse Locally:
 
@@ -3304,7 +3304,7 @@ Alternative - Lighthouse CLI:
                 type: 'POST',
                 data: {
                     action: 'acecrawl_refresh_dashboard_cache',
-                    nonce: aceSeoAdmin.nonce
+                    nonce: acecrawlAdmin.nonce
                 },
                 success: function(response) {
                     if (response.success) {
@@ -3357,7 +3357,7 @@ Alternative - Lighthouse CLI:
                 type: 'POST',
                 data: {
                     action: 'acecrawl_clear_dashboard_cache',
-                    nonce: aceSeoAdmin.nonce
+                    nonce: acecrawlAdmin.nonce
                 },
                 success: function(response) {
                     if (response.success) {

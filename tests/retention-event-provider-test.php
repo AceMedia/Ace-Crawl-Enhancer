@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/names.php';
 if ( PHP_SAPI !== 'cli' ) { exit; }
 define( 'ABSPATH', __DIR__ . '/' ); define( 'DAY_IN_SECONDS', 86400 );
 function wp_timezone() { return new DateTimeZone( 'Europe/London' ); }
@@ -41,7 +42,7 @@ provider_check( '' === $context['events'][0]['start'], 'Invalid legacy dates rem
 $GLOBALS['events_enabled'] = false;
 $context = AceCrawl_Retention_Evidence_View::context( 9, $row, $period, '2026-10-07' );
 provider_check( array() === $context['events'], 'Generic sites do not require the events taxonomy or plugin.' );
-$GLOBALS['post_meta'] = array( '_ace_seo_retention_timing' => 'dates', '_ace_seo_relevant_from' => '2026-07-01', '_ace_seo_relevant_to' => '2026-07-03' );
+$GLOBALS['post_meta'] = array( '_acecrawl_retention_timing' => 'dates', '_acecrawl_relevant_from' => '2026-07-01', '_acecrawl_relevant_to' => '2026-07-03' );
 $context = AceCrawl_Retention_Evidence_View::context( 9, $row, $period, '2026-10-07' );
 provider_check( 'Editorial override' === AceCrawl_Retention_Evidence::relevance( $context )['source'], 'An editor\'s dates on the post outrank every estimate.' );
 
@@ -55,20 +56,20 @@ provider_check( 'Automatic (anniversary estimate)' === $cols[0], 'Automatic timi
 provider_check( false !== strpos( $cols[2], 'Publication anniversary estimate' ) && false !== strpos( $cols[2], 'unverified' ), 'The basis says the anniversary is unverified.' );
 provider_check( 'Example event (2026-03-10 to 2026-03-13, edition unverified)' === $cols[3], 'Linked events are listed with their dates and marked unverified.' );
 provider_check( 0 === strpos( $cols[4], 'Yes (assessed 2025-10-01 to 2026-10-01' ) && false !== strpos( $cols[4], 'estimated' ), 'A 365-day window covers the anniversary season, flagged as estimated. Got: ' . json_encode( $cols ) );
-$GLOBALS['post_meta'] = array( '_ace_seo_retention_timing' => 'dates', '_ace_seo_relevant_from' => '2026-03-10', '_ace_seo_relevant_to' => '2026-03-13' );
+$GLOBALS['post_meta'] = array( '_acecrawl_retention_timing' => 'dates', '_acecrawl_relevant_from' => '2026-03-10', '_acecrawl_relevant_to' => '2026-03-13' );
 $short = array_merge( $saved, array( 'window' => 90 ) ); // 2026-07-03 to 2026-10-01: after the event
 $GLOBALS['post_meta'] = array();
 $cols = AceCrawl_Retention_Evidence_View::timing_columns( 9, $short, '2026-10-07' );
 provider_check( 0 === strpos( $cols[4], 'No (assessed 2026-07-03 to 2026-10-01' ), 'A 90-day summer window misses a spring anniversary season in every year.' );
 provider_check( '2027-01-10 to 2027-05-10' === $cols[1], 'The relevant window shown for an estimate is the next season.' );
-$GLOBALS['post_meta'] = array( '_ace_seo_retention_timing' => 'dates', '_ace_seo_relevant_from' => '2026-03-10', '_ace_seo_relevant_to' => '2026-03-13' );
+$GLOBALS['post_meta'] = array( '_acecrawl_retention_timing' => 'dates', '_acecrawl_relevant_from' => '2026-03-10', '_acecrawl_relevant_to' => '2026-03-13' );
 $cols = AceCrawl_Retention_Evidence_View::timing_columns( 9, $short, '2026-10-07' );
 provider_check( 'Set dates (editor)' === $cols[0] && '2026-03-10 to 2026-03-13' === $cols[1] && 'Editorial override' === $cols[2], 'Editor dates are reported as the relevant window and basis.' );
 provider_check( 'No (assessed 2026-07-03 to 2026-10-01)' === $cols[4], 'A 90-day window after the event did not assess it in season, and the dates are not called estimated.' );
-$GLOBALS['post_meta'] = array( '_ace_seo_retention_timing' => 'evergreen' );
+$GLOBALS['post_meta'] = array( '_acecrawl_retention_timing' => 'evergreen' );
 $cols = AceCrawl_Retention_Evidence_View::timing_columns( 9, $short, '2026-10-07' );
 provider_check( 'Evergreen (editor)' === $cols[0] && 'Any period' === $cols[1] && 'Not seasonal' === $cols[4], 'Evergreen articles are not judged by season.' );
-$GLOBALS['post_meta'] = array( '_ace_seo_retention_timing' => 'dates', '_ace_seo_relevant_from' => '2026-03-10' );
+$GLOBALS['post_meta'] = array( '_acecrawl_retention_timing' => 'dates', '_acecrawl_relevant_from' => '2026-03-10' );
 $cols = AceCrawl_Retention_Evidence_View::timing_columns( 9, $short, '2026-10-07' );
 provider_check( false !== strpos( $cols[0], 'incomplete, ignored' ), 'Incomplete editor dates are flagged in the sheet rather than silently dropped.' );
 $cols = AceCrawl_Retention_Evidence_View::timing_columns( 9, array( 'published' => '2019-03-10' ), '2026-10-07' );
@@ -88,7 +89,7 @@ $GLOBALS['terms'] = array( 'category' => array( (object) array( 'term_id' => 5, 
 $context = AceCrawl_Retention_Evidence_View::context( 9, array( 'published' => '2021-03-12' ), $period, '2026-10-07' );
 $rel = AceCrawl_Retention_Evidence::relevance( $context );
 provider_check( ! empty( $rel['recurring'] ) && '2027-03-01' === $rel['start'], 'A season rule gives verified recurring dates.' );
-$GLOBALS['post_meta'] = array( '_ace_seo_retention_timing' => 'evergreen' );
+$GLOBALS['post_meta'] = array( '_acecrawl_retention_timing' => 'evergreen' );
 $context = AceCrawl_Retention_Evidence_View::context( 9, array( 'published' => '2021-03-12' ), $period, '2026-10-07' );
 provider_check( 'evergreen' === ( $context['content_type'] ?? '' ) && ! isset( $context['season'] ), 'The post\'s own setting wins over a category rule.' );
 $GLOBALS['post_meta'] = array();

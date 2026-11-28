@@ -564,7 +564,7 @@ class AceCrawlApiHelper {
      */
     private static function get_post_cache_key( $type, $post_content, $focus_keyword = '', $additional_data = '' ) {
         $content_hash = md5( $post_content . $focus_keyword . $additional_data );
-        return "ace_ai_cache_{$type}_{$content_hash}";
+        return "acecrawl_ai_cache_{$type}_{$content_hash}";
     }
     
     /**
@@ -655,11 +655,11 @@ class AceCrawlApiHelper {
         
         global $wpdb;
         
-        // Delete all post meta that starts with ace_ai_cache_
+        // Delete all post meta that starts with acecrawl_ai_cache_
         $wpdb->query( $wpdb->prepare( 
             "DELETE FROM {$wpdb->postmeta} WHERE post_id = %d AND meta_key LIKE %s", 
             $post_id,
-            'ace_ai_cache_%'
+            'acecrawl_ai_cache_%'
         ) );
         
         return true;
@@ -671,14 +671,14 @@ class AceCrawlApiHelper {
     public static function clear_all_ai_cache() {
         global $wpdb;
         
-        // Delete all post meta that starts with ace_ai_cache_
+        // Delete all post meta that starts with acecrawl_ai_cache_
         $wpdb->query( $wpdb->prepare( 
             "DELETE FROM {$wpdb->postmeta} WHERE meta_key LIKE %s", 
-            'ace_ai_cache_%'
+            'acecrawl_ai_cache_%'
         ) );
         
         // Also clear old transient-based caches for backward compatibility
-        $cache_prefix = 'ace_ai_';
+        $cache_prefix = 'acecrawl_ai_';
         $wpdb->query( $wpdb->prepare( 
             "DELETE FROM {$wpdb->options} WHERE option_name LIKE %s", 
             '_transient_' . $cache_prefix . '%'

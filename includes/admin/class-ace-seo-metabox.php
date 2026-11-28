@@ -248,7 +248,7 @@ class AceCrawlMetabox {
         foreach ( $meta_fields as $group => $fields ) {
             foreach ( $fields as $field_key => $field_config ) {
                 // Redirects have shared validation/lifecycle controls in the Advanced tab.
-                if ( 'redirect_to' === $field_key && isset( $_POST['ace_redirect_present'] ) && class_exists( 'AceCrawlRedirects' ) ) { continue; }
+                if ( 'redirect_to' === $field_key && isset( $_POST['acecrawl_redirect_present'] ) && class_exists( 'AceCrawlRedirects' ) ) { continue; }
                 $input_name = 'yoast_wpseo_' . $field_key;
                 
                 if ( isset( $_POST[ $input_name ] ) ) {
@@ -280,11 +280,11 @@ class AceCrawlMetabox {
                     }
                     
                     // Save to plugin-specific meta key
-                    update_post_meta( $post_id, '_ace_seo_' . $field_key, $value );
+                    update_post_meta( $post_id, ACECRAWL_META_PREFIX . $field_key, $value );
                 } else {
                     // Handle unchecked checkboxes
                     if ( $field_config['type'] === 'checkbox' ) {
-                        update_post_meta( $post_id, '_ace_seo_' . $field_key, '0' );
+                        update_post_meta( $post_id, ACECRAWL_META_PREFIX . $field_key, '0' );
                     }
                 }
             }
@@ -292,11 +292,11 @@ class AceCrawlMetabox {
         
         // Handle special cases
         $this->handle_special_fields( $post_id );
-        if ( isset( $_POST['ace_redirect_present'] ) && current_user_can( 'manage_options' ) && class_exists( 'AceCrawlRedirects' ) ) {
+        if ( isset( $_POST['acecrawl_redirect_present'] ) && current_user_can( 'manage_options' ) && class_exists( 'AceCrawlRedirects' ) ) {
             $input = array();
             $types = array( 'target' => 'target', 'code' => 'int', 'expires' => 'text', 'trash' => 'bool', 'paused' => 'bool' );
             foreach ( array_keys( $types ) as $key ) {
-                $input[ $key ] = isset( $_POST[ 'ace_redirect_' . $key ] ) ? AceCrawlInput::clean( wp_unslash( $_POST[ 'ace_redirect_' . $key ] ), $types[ $key ] ) : '';
+                $input[ $key ] = isset( $_POST[ 'acecrawl_redirect_' . $key ] ) ? AceCrawlInput::clean( wp_unslash( $_POST[ 'acecrawl_redirect_' . $key ] ), $types[ $key ] ) : '';
             }
             $result = AceCrawlRedirects::save( $post_id, $input );
             if ( is_wp_error( $result ) ) {
@@ -311,15 +311,15 @@ class AceCrawlMetabox {
     private function handle_special_fields( $post_id ) {
         // Handle cornerstone content
         if ( isset( $_POST['yoast_wpseo_is_cornerstone'] ) ) {
-            update_post_meta( $post_id, '_ace_seo_is_cornerstone', '1' );
+            update_post_meta( $post_id, ACECRAWL_META_PREFIX . 'is_cornerstone', '1' );
         } else {
-            update_post_meta( $post_id, '_ace_seo_is_cornerstone', '0' );
+            update_post_meta( $post_id, ACECRAWL_META_PREFIX . 'is_cornerstone', '0' );
         }
         
         // Handle advanced robots settings (if they come as array)
         if ( isset( $_POST['yoast_wpseo_meta-robots-adv'] ) && is_array( $_POST['yoast_wpseo_meta-robots-adv'] ) ) {
             $robots_adv = array_map( 'sanitize_text_field', wp_unslash( $_POST['yoast_wpseo_meta-robots-adv'] ) );
-            update_post_meta( $post_id, '_ace_seo_meta-robots-adv', implode( ',', $robots_adv ) );
+            update_post_meta( $post_id, ACECRAWL_META_PREFIX . 'meta-robots-adv', implode( ',', $robots_adv ) );
         }
     }
     
@@ -455,9 +455,9 @@ class AceCrawlMetabox {
             }
         }
         
-        wp_localize_script( 'acecrawl-admin', 'aceSeoAdmin', array(
+        wp_localize_script( 'acecrawl-admin', 'acecrawlAdmin', array(
             'ajaxurl' => admin_url( 'admin-ajax.php' ),
-            'restUrl' => rest_url( 'ace-seo/v1/' ),
+            'restUrl' => rest_url( ACECRAWL_REST_NAMESPACE . '/' ),
             'nonce' => wp_create_nonce( 'wp_rest' ),
             'performanceNonce' => wp_create_nonce( 'acecrawl_performance_test' ),
             'postId' => $current_id,
@@ -492,18 +492,18 @@ class AceCrawlMetabox {
             <h3><?php esc_html_e( 'SEO Settings', 'ace-crawl-enhancer' ); ?></h3>
             
             <div class="ace-seo-taxonomy-field">
-                <label for="ace_seo_title"><?php esc_html_e( 'SEO Title', 'ace-crawl-enhancer' ); ?></label>
-                <input type="text" name="ace_seo_title" id="ace_seo_title" value="" size="40" />
+                <label for="acecrawl_title"><?php esc_html_e( 'SEO Title', 'ace-crawl-enhancer' ); ?></label>
+                <input type="text" name="acecrawl_title" id="acecrawl_title" value="" size="40" />
                 <p class="description">
                     <?php esc_html_e( 'Custom title for this term. Leave blank to use template.', 'ace-crawl-enhancer' ); ?>
                     <br>
                     <strong><?php esc_html_e( 'Available variables (click to insert):', 'ace-crawl-enhancer' ); ?></strong>
                     <span class="ace-template-variables">
-                        <code class="ace-variable-tag" data-variable="{category_name}" data-target="ace_seo_title" title="Click to insert">{category_name}</code>
-                        <code class="ace-variable-tag" data-variable="{tag_name}" data-target="ace_seo_title" title="Click to insert">{tag_name}</code>
-                        <code class="ace-variable-tag" data-variable="{archive_title}" data-target="ace_seo_title" title="Click to insert">{archive_title}</code>
-                        <code class="ace-variable-tag" data-variable="{site_name}" data-target="ace_seo_title" title="Click to insert">{site_name}</code>
-                        <code class="ace-variable-tag" data-variable="{sep}" data-target="ace_seo_title" title="Click to insert">{sep}</code>
+                        <code class="ace-variable-tag" data-variable="{category_name}" data-target="acecrawl_title" title="Click to insert">{category_name}</code>
+                        <code class="ace-variable-tag" data-variable="{tag_name}" data-target="acecrawl_title" title="Click to insert">{tag_name}</code>
+                        <code class="ace-variable-tag" data-variable="{archive_title}" data-target="acecrawl_title" title="Click to insert">{archive_title}</code>
+                        <code class="ace-variable-tag" data-variable="{site_name}" data-target="acecrawl_title" title="Click to insert">{site_name}</code>
+                        <code class="ace-variable-tag" data-variable="{sep}" data-target="acecrawl_title" title="Click to insert">{sep}</code>
                     </span>
                 </p>
                 <div class="ace-title-counter">
@@ -515,17 +515,17 @@ class AceCrawlMetabox {
             </div>
             
             <div class="ace-seo-taxonomy-field">
-                <label for="ace_seo_desc"><?php esc_html_e( 'Meta Description', 'ace-crawl-enhancer' ); ?></label>
-                <textarea name="ace_seo_desc" id="ace_seo_desc" rows="3" cols="40"></textarea>
+                <label for="acecrawl_desc"><?php esc_html_e( 'Meta Description', 'ace-crawl-enhancer' ); ?></label>
+                <textarea name="acecrawl_desc" id="acecrawl_desc" rows="3" cols="40"></textarea>
                 <p class="description">
                     <?php esc_html_e( 'Custom meta description for this term. Leave blank to use term description.', 'ace-crawl-enhancer' ); ?>
                     <br>
                     <strong><?php esc_html_e( 'Available variables (click to insert):', 'ace-crawl-enhancer' ); ?></strong>
                     <span class="ace-template-variables">
-                        <code class="ace-variable-tag" data-variable="{category_name}" data-target="ace_seo_desc" title="Click to insert">{category_name}</code>
-                        <code class="ace-variable-tag" data-variable="{tag_name}" data-target="ace_seo_desc" title="Click to insert">{tag_name}</code>
-                        <code class="ace-variable-tag" data-variable="{archive_title}" data-target="ace_seo_desc" title="Click to insert">{archive_title}</code>
-                        <code class="ace-variable-tag" data-variable="{site_name}" data-target="ace_seo_desc" title="Click to insert">{site_name}</code>
+                        <code class="ace-variable-tag" data-variable="{category_name}" data-target="acecrawl_desc" title="Click to insert">{category_name}</code>
+                        <code class="ace-variable-tag" data-variable="{tag_name}" data-target="acecrawl_desc" title="Click to insert">{tag_name}</code>
+                        <code class="ace-variable-tag" data-variable="{archive_title}" data-target="acecrawl_desc" title="Click to insert">{archive_title}</code>
+                        <code class="ace-variable-tag" data-variable="{site_name}" data-target="acecrawl_desc" title="Click to insert">{site_name}</code>
                     </span>
                 </p>
                 <div class="ace-desc-counter">
@@ -543,14 +543,14 @@ class AceCrawlMetabox {
             </div>
             
             <div class="ace-seo-taxonomy-field">
-                <label for="ace_seo_focuskw"><?php esc_html_e( 'Focus Keyword', 'ace-crawl-enhancer' ); ?></label>
-                <input type="text" name="ace_seo_focuskw" id="ace_seo_focuskw" value="" size="40" />
+                <label for="acecrawl_focuskw"><?php esc_html_e( 'Focus Keyword', 'ace-crawl-enhancer' ); ?></label>
+                <input type="text" name="acecrawl_focuskw" id="acecrawl_focuskw" value="" size="40" />
                 <p class="description"><?php esc_html_e( 'Primary keyword to optimize this term for.', 'ace-crawl-enhancer' ); ?></p>
             </div>
             
             <div class="ace-seo-taxonomy-field">
-                <label for="ace_seo_noindex"><?php esc_html_e( 'Search Engine Visibility', 'ace-crawl-enhancer' ); ?></label>
-                <select name="ace_seo_noindex" id="ace_seo_noindex">
+                <label for="acecrawl_noindex"><?php esc_html_e( 'Search Engine Visibility', 'ace-crawl-enhancer' ); ?></label>
+                <select name="acecrawl_noindex" id="acecrawl_noindex">
                     <option value="default"><?php esc_html_e( 'Default (follow site settings)', 'ace-crawl-enhancer' ); ?></option>
                     <option value="index"><?php esc_html_e( 'Index (visible in search results)', 'ace-crawl-enhancer' ); ?></option>
                     <option value="noindex"><?php esc_html_e( 'No Index (hidden from search results)', 'ace-crawl-enhancer' ); ?></option>
@@ -584,14 +584,14 @@ class AceCrawlMetabox {
         $has_ace_data = false;
         if ( $has_yoast_data ) {
             // Check if migration check meta exists (more reliable than counting all meta)
-            $migration_check = get_term_meta( $term_id, '_ace_seo_taxonomy_migration_check', true );
+            $migration_check = get_term_meta( $term_id, ACECRAWL_META_PREFIX . 'taxonomy_migration_check', true );
             
             // Also check if any actual ACE SEO data exists
             global $wpdb;
             $ace_meta_count = $wpdb->get_var( $wpdb->prepare(
                 "SELECT COUNT(*) FROM {$wpdb->termmeta} WHERE term_id = %d AND meta_key LIKE %s AND meta_value != ''",
                 $term_id,
-                '_ace_seo_%'
+                $wpdb->esc_like( ACECRAWL_META_PREFIX ) . '%'
             ));
             
             // Consider migrated if either migration check exists OR actual ACE data exists
@@ -617,20 +617,20 @@ class AceCrawlMetabox {
         
         <tr class="form-field ace-seo-taxonomy-row">
             <th scope="row">
-                <label for="ace_seo_title"><?php esc_html_e( 'SEO Title', 'ace-crawl-enhancer' ); ?></label>
+                <label for="acecrawl_title"><?php esc_html_e( 'SEO Title', 'ace-crawl-enhancer' ); ?></label>
             </th>
             <td>
-                <input type="text" name="ace_seo_title" id="ace_seo_title" value="<?php echo esc_attr( $title ); ?>" class="regular-text" />
+                <input type="text" name="acecrawl_title" id="acecrawl_title" value="<?php echo esc_attr( $title ); ?>" class="regular-text" />
                 <p class="description">
                     <?php esc_html_e( 'Custom title for this term. Leave blank to use template.', 'ace-crawl-enhancer' ); ?>
                     <br>
                     <strong><?php esc_html_e( 'Available variables (click to insert):', 'ace-crawl-enhancer' ); ?></strong>
                     <span class="ace-template-variables">
-                        <code class="ace-variable-tag" data-variable="{category_name}" data-target="ace_seo_title" title="Click to insert">{category_name}</code>
-                        <code class="ace-variable-tag" data-variable="{tag_name}" data-target="ace_seo_title" title="Click to insert">{tag_name}</code>
-                        <code class="ace-variable-tag" data-variable="{archive_title}" data-target="ace_seo_title" title="Click to insert">{archive_title}</code>
-                        <code class="ace-variable-tag" data-variable="{site_name}" data-target="ace_seo_title" title="Click to insert">{site_name}</code>
-                        <code class="ace-variable-tag" data-variable="{sep}" data-target="ace_seo_title" title="Click to insert">{sep}</code>
+                        <code class="ace-variable-tag" data-variable="{category_name}" data-target="acecrawl_title" title="Click to insert">{category_name}</code>
+                        <code class="ace-variable-tag" data-variable="{tag_name}" data-target="acecrawl_title" title="Click to insert">{tag_name}</code>
+                        <code class="ace-variable-tag" data-variable="{archive_title}" data-target="acecrawl_title" title="Click to insert">{archive_title}</code>
+                        <code class="ace-variable-tag" data-variable="{site_name}" data-target="acecrawl_title" title="Click to insert">{site_name}</code>
+                        <code class="ace-variable-tag" data-variable="{sep}" data-target="acecrawl_title" title="Click to insert">{sep}</code>
                     </span>
                 </p>
                 <div class="ace-title-counter">
@@ -644,19 +644,19 @@ class AceCrawlMetabox {
         
         <tr class="form-field ace-seo-taxonomy-row">
             <th scope="row">
-                <label for="ace_seo_desc"><?php esc_html_e( 'Meta Description', 'ace-crawl-enhancer' ); ?></label>
+                <label for="acecrawl_desc"><?php esc_html_e( 'Meta Description', 'ace-crawl-enhancer' ); ?></label>
             </th>
             <td>
-                <textarea name="ace_seo_desc" id="ace_seo_desc" rows="3" class="large-text"><?php echo esc_textarea( $desc ); ?></textarea>
+                <textarea name="acecrawl_desc" id="acecrawl_desc" rows="3" class="large-text"><?php echo esc_textarea( $desc ); ?></textarea>
                 <p class="description">
                     <?php esc_html_e( 'Custom meta description for this term. Leave blank to use term description.', 'ace-crawl-enhancer' ); ?>
                     <br>
                     <strong><?php esc_html_e( 'Available variables (click to insert):', 'ace-crawl-enhancer' ); ?></strong>
                     <span class="ace-template-variables">
-                        <code class="ace-variable-tag" data-variable="{category_name}" data-target="ace_seo_desc" title="Click to insert">{category_name}</code>
-                        <code class="ace-variable-tag" data-variable="{tag_name}" data-target="ace_seo_desc" title="Click to insert">{tag_name}</code>
-                        <code class="ace-variable-tag" data-variable="{archive_title}" data-target="ace_seo_desc" title="Click to insert">{archive_title}</code>
-                        <code class="ace-variable-tag" data-variable="{site_name}" data-target="ace_seo_desc" title="Click to insert">{site_name}</code>
+                        <code class="ace-variable-tag" data-variable="{category_name}" data-target="acecrawl_desc" title="Click to insert">{category_name}</code>
+                        <code class="ace-variable-tag" data-variable="{tag_name}" data-target="acecrawl_desc" title="Click to insert">{tag_name}</code>
+                        <code class="ace-variable-tag" data-variable="{archive_title}" data-target="acecrawl_desc" title="Click to insert">{archive_title}</code>
+                        <code class="ace-variable-tag" data-variable="{site_name}" data-target="acecrawl_desc" title="Click to insert">{site_name}</code>
                     </span>
                 </p>
                 <div class="ace-desc-counter">
@@ -680,20 +680,20 @@ class AceCrawlMetabox {
         
         <tr class="form-field ace-seo-taxonomy-row">
             <th scope="row">
-                <label for="ace_seo_focuskw"><?php esc_html_e( 'Focus Keyword', 'ace-crawl-enhancer' ); ?></label>
+                <label for="acecrawl_focuskw"><?php esc_html_e( 'Focus Keyword', 'ace-crawl-enhancer' ); ?></label>
             </th>
             <td>
-                <input type="text" name="ace_seo_focuskw" id="ace_seo_focuskw" value="<?php echo esc_attr( $focuskw ); ?>" class="regular-text" />
+                <input type="text" name="acecrawl_focuskw" id="acecrawl_focuskw" value="<?php echo esc_attr( $focuskw ); ?>" class="regular-text" />
                 <p class="description"><?php esc_html_e( 'Primary keyword to optimize this term for.', 'ace-crawl-enhancer' ); ?></p>
             </td>
         </tr>
         
         <tr class="form-field ace-seo-taxonomy-row">
             <th scope="row">
-                <label for="ace_seo_noindex"><?php esc_html_e( 'Search Engine Visibility', 'ace-crawl-enhancer' ); ?></label>
+                <label for="acecrawl_noindex"><?php esc_html_e( 'Search Engine Visibility', 'ace-crawl-enhancer' ); ?></label>
             </th>
             <td>
-                <select name="ace_seo_noindex" id="ace_seo_noindex">
+                <select name="acecrawl_noindex" id="acecrawl_noindex">
                     <option value="default" <?php selected( $noindex, 'default' ); ?>><?php esc_html_e( 'Default (follow site settings)', 'ace-crawl-enhancer' ); ?></option>
                     <option value="index" <?php selected( $noindex, 'index' ); ?>><?php esc_html_e( 'Index (visible in search results)', 'ace-crawl-enhancer' ); ?></option>
                     <option value="noindex" <?php selected( $noindex, 'noindex' ); ?>><?php esc_html_e( 'No Index (hidden from search results)', 'ace-crawl-enhancer' ); ?></option>
@@ -704,10 +704,10 @@ class AceCrawlMetabox {
 
         <tr class="form-field ace-seo-taxonomy-row">
             <th scope="row">
-                <label for="ace_seo_redirect"><?php esc_html_e( 'Redirect Archive To', 'ace-crawl-enhancer' ); ?></label>
+                <label for="acecrawl_redirect"><?php esc_html_e( 'Redirect Archive To', 'ace-crawl-enhancer' ); ?></label>
             </th>
             <td>
-                <input type="text" name="ace_seo_redirect" id="ace_seo_redirect" value="<?php echo esc_attr( $redirect ); ?>" class="regular-text" />
+                <input type="text" name="acecrawl_redirect" id="acecrawl_redirect" value="<?php echo esc_attr( $redirect ); ?>" class="regular-text" />
                 <p class="description"><?php esc_html_e( '301 this term\'s archive to another term ID in the same taxonomy, or to an absolute URL. Pagination and feeds are carried across. Posts filed under this term keep their own URLs. Leave blank for no redirect.', 'ace-crawl-enhancer' ); ?></p>
             </td>
         </tr>
@@ -734,7 +734,7 @@ class AceCrawlMetabox {
         $fields_saved = 0;
         
         foreach ( $fields as $field ) {
-            $key = 'ace_seo_' . $field;
+            $key = 'acecrawl_' . $field;
             
             if ( isset( $_POST[$key] ) ) {
                 $value = sanitize_text_field( wp_unslash( $_POST[$key] ) );
@@ -762,7 +762,7 @@ class AceCrawlMetabox {
         
         // Always mark as migrated when form is saved (even if all fields are empty)
         // This prevents the Yoast notice from showing again
-        update_term_meta( $term_id, '_ace_seo_taxonomy_migration_check', time() );
+        update_term_meta( $term_id, ACECRAWL_META_PREFIX . 'taxonomy_migration_check', time() );
     }
 }
 

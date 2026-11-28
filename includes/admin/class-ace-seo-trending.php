@@ -177,7 +177,7 @@ class AceCrawlTrending {
         if (!current_user_can('manage_options')) wp_die('No.');
         check_admin_referer('acecrawl_trending_topics');
         update_option(self::OPT_TOPICS, sanitize_textarea_field(wp_unslash((string) ($_POST['topics'] ?? ''))), false);
-        wp_safe_redirect(admin_url('admin.php?page=ace-seo-digest'));
+        wp_safe_redirect(admin_url('admin.php?page=acecrawl-digest'));
         exit;
     }
 }

@@ -4,8 +4,8 @@ if ( ! defined( 'ABSPATH' ) ) { exit; }
 require_once __DIR__ . '/class-ace-seo-retention-fresh.php';
 
 final class AceCrawlRetentionPrototype {
-    const TYPE = 'ace_retention_plan';
-    const KEEP = '_ace_seo_retention_automation_keep';
+    const TYPE = ACECRAWL_PLAN_POST_TYPE;
+    const KEEP = ACECRAWL_META_PREFIX . 'retention_automation_keep';
     const VERSION = 'review-3';
 
     public static function enabled() {
@@ -34,7 +34,7 @@ final class AceCrawlRetentionPrototype {
         sort( $terms );
         $meta = array();
         foreach ( array( self::KEEP, AceCrawlRetentionActions::META_NOINDEX, AceCrawlRetentionActions::META_UNAVAILABLE,
-            '_ace_seo_canonical', '_ace_seo_retention_timing', '_ace_seo_relevant_from', '_ace_seo_relevant_to' ) as $key ) {
+            ACECRAWL_META_PREFIX . 'canonical', ACECRAWL_META_PREFIX . 'retention_timing', ACECRAWL_META_PREFIX . 'relevant_from', ACECRAWL_META_PREFIX . 'relevant_to' ) as $key ) {
             $meta[ $key ] = get_post_meta( $id, $key, true );
         }
         return array( 'id' => (int) $id, 'title' => $post->post_title, 'url' => get_permalink( $id ),
@@ -220,7 +220,7 @@ final class AceCrawlRetentionPrototype {
         } else { $result = new WP_Error( 'operation', 'Unknown preview action.' ); }
         // Bounded status code survives deployments with inconsistent transient caches across workers.
         if ( is_wp_error( $result ) ) { $notice = $result->get_error_code(); }
-        wp_safe_redirect( add_query_arg( 'preview_notice', $notice, admin_url( 'admin.php?page=ace-seo-redirects&tab=auto' ) ) ); exit;
+        wp_safe_redirect( add_query_arg( 'preview_notice', $notice, admin_url( 'admin.php?page=acecrawl-redirects&tab=auto' ) ) ); exit;
     }
 
     public static function render() {

@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/names.php';
 /** Isolated export meaning checks; no WordPress database or Google requests. */
 if ( PHP_SAPI !== 'cli' ) { http_response_code( 404 ); exit; }
 define( 'ABSPATH', __DIR__ . '/' );
@@ -14,7 +15,7 @@ function get_post_modified_time( $format, $gmt, $post ) { return '2020-01-02'; }
 function get_post_meta( $id, $key, $single ) { return $GLOBALS['meta'][ $id ][ $key ] ?? ''; }
 function update_post_meta() { throw new RuntimeException( 'An export must not change a post.' ); }
 class AceCrawlEnhancer { public static function get_meta_value( $id, $key ) { return ''; } }
-class AceCrawlRetentionReport { const META = '_ace_seo_retention'; }
+class AceCrawlRetentionReport { const META = '_acecrawl_retention'; }
 class AceCrawlRetentionActions {
     public static $states = array();
     public static function state( $id ) { return self::$states[ $id ] ?? array(); }
@@ -47,7 +48,7 @@ verify( 'current applied states are independent of the keep recommendation', str
 AceCrawlRetentionActions::$states[1] = array( 'redirect' => 'https://example.test/newer', 'notice' => 'hide' );
 $r = AceCrawlExport::retention_context( 1, $base );
 verify( 'redirect destinations and hidden notice settings are retained', $r[3] === 'Redirect set to https://example.test/newer; Older-article notice forced off' );
-$GLOBALS['meta'][1]['_ace_seo_retention'] = $base;
+$GLOBALS['meta'][1]['_acecrawl_retention'] = $base;
 $headers = AceCrawlExport::header(); $rows = AceCrawlExport::rows( array( 1, 2 ) );
 verify( 'existing column positions remain stable and context is appended', count( $headers ) === 34 && $headers[0] === 'ID' && $headers[23] === 'Search clicks (30 days)' && array_slice( $headers, 24, 4 ) === array( 'Recommended next step', 'Why', 'Assessed at (site time)', 'Applied retention settings' ) );
 verify( 'all rows match the header and missing measurements stay blank', count( $rows ) === 2 && count( $rows[0] ) === 34 && count( $rows[1] ) === 34 && $rows[1][8] === '' && $rows[1][24] === 'Not assessed yet.' );

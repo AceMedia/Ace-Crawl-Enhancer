@@ -227,7 +227,7 @@ class AceCrawlRetentionFront {
         if ( empty( self::options()['light_enabled'] ) ) {
             return;
         }
-        register_rest_route( 'ace-seo/v1', '/retention/next', array(
+        register_rest_route( ACECRAWL_REST_NAMESPACE, '/retention/next', array(
             'methods'             => 'GET',
             // Intentionally anonymous: the callback checks both source and destination visibility.
             'permission_callback' => '__return_true',
@@ -240,7 +240,7 @@ class AceCrawlRetentionFront {
     public static function rest_next( WP_REST_Request $request ) {
         $post = get_post( absint( $request->get_param( 'post' ) ) );
         if ( ! self::is_public_post( $post ) ) {
-            return new WP_Error( 'ace_seo_not_found', 'No such post.', array( 'status' => 404 ) );
+            return new WP_Error( 'acecrawl_not_found', 'No such post.', array( 'status' => 404 ) );
         }
         $next = self::next_post_id( $post->ID );
         return rest_ensure_response( array(

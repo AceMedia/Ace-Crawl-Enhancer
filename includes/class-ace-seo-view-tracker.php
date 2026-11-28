@@ -11,8 +11,8 @@
  * served from a page cache too, and it changes nothing a visitor can see.
  *
  * Storage is two tables of its own, created only when tracking is switched on:
- *   {prefix}ace_seo_post_hits       post, day, people, bots
- *   {prefix}ace_seo_post_referrers  post, day, source (search, social, site, internal, direct), host
+ *   {prefix}acecrawl_post_hits       post, day, people, bots
+ *   {prefix}acecrawl_post_referrers  post, day, source (search, social, site, internal, direct), host
  *
  * People are counted by the beacon. Bots mostly do not run scripts, so they are counted on the
  * server when WordPress renders the post; a page served straight from a page cache never reaches
@@ -29,15 +29,15 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 class AceCrawlViewTracker {
 
-    const TABLE        = 'ace_seo_post_hits';
-    const REF_TABLE    = 'ace_seo_post_referrers';
+    const TABLE        = ACECRAWL_TABLE_PREFIX . 'post_hits';
+    const REF_TABLE    = ACECRAWL_TABLE_PREFIX . 'post_referrers';
     const DB_VERSION   = 2;
-    const META_HUMANS  = '_ace_seo_humans';
-    const META_BOT_PCT = '_ace_seo_bot_pct';
+    const META_HUMANS  = ACECRAWL_META_PREFIX . 'humans';
+    const META_BOT_PCT = ACECRAWL_META_PREFIX . 'bot_pct';
     const WINDOW_DAYS  = 30;
     const DB_OPTION    = 'acecrawl_hits_db_version';
     const ROLLUP_HOOK  = 'acecrawl_hits_rollup';
-    const META_LAST    = '_ace_seo_last_viewed';
+    const META_LAST    = ACECRAWL_META_PREFIX . 'last_viewed';
     const KEEP_DAYS    = 400;
 
     public static function init() {
@@ -138,7 +138,7 @@ class AceCrawlViewTracker {
         if ( ! $id || ! self::trackable( $id ) ) {
             return;
         }
-        $url = rest_url( 'ace-seo/v1/hit' );
+        $url = rest_url( ACECRAWL_REST_NAMESPACE . '/hit' );
         AceCrawlAssets::inline_script( 'acecrawl-hit', sprintf(
             '(function(){try{var d=new FormData();d.append("p","%d");d.append("r",document.referrer||"");if(navigator.sendBeacon){navigator.sendBeacon(%s,d);}}catch(e){}})();',
             absint( $id ),
@@ -147,7 +147,7 @@ class AceCrawlViewTracker {
     }
 
     public static function register_routes() {
-        register_rest_route( 'ace-seo/v1', '/hit', array(
+        register_rest_route( ACECRAWL_REST_NAMESPACE, '/hit', array(
             'methods'             => 'POST',
             'permission_callback' => '__return_true',
             'callback'            => array( __CLASS__, 'rest_hit' ),

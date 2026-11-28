@@ -161,7 +161,7 @@ class AceCrawlSheetsSchedule {
             wp_die( esc_html( $saved->get_error_message() ) );
         }
         set_transient( 'acecrawl_retention_msg_' . get_current_user_id(), 'Snapshot schedule saved. The Google connection and retention settings have not changed.', 60 );
-        wp_safe_redirect( admin_url( 'admin.php?page=ace-seo-settings#retention/retention-sheets-schedule' ) );
+        wp_safe_redirect( admin_url( 'admin.php?page=acecrawl-settings#retention/retention-sheets-schedule' ) );
         exit;
     }
 
@@ -171,15 +171,15 @@ class AceCrawlSheetsSchedule {
         $old = self::settings();
         $frequency = sanitize_key( $input['frequency'] ?? 'off' );
         if ( ! isset( self::frequencies()[ $frequency ] ) ) {
-            return new WP_Error( 'ace_sheets_frequency', 'Choose a recognised refresh frequency.' );
+            return new WP_Error( 'acecrawl_sheets_frequency', 'Choose a recognised refresh frequency.' );
         }
         $types = array_values( array_intersect( AceCrawlExport::post_types(), array_map( 'sanitize_key', (array) ( $input['post_types'] ?? array() ) ) ) );
         if ( 'off' !== $frequency && ( ! $types || ! AceCrawlSheets::configured() ) ) {
-            return new WP_Error( 'ace_sheets_requirements', 'Choose at least one content type and save a Google Sheets connection before switching automatic refreshes on.' );
+            return new WP_Error( 'acecrawl_sheets_requirements', 'Choose at least one content type and save a Google Sheets connection before switching automatic refreshes on.' );
         }
         $after_build = empty( $input['after_build'] ) ? 0 : 1;
         if ( $after_build && ( ! $types || ! AceCrawlSheets::configured() ) ) {
-            return new WP_Error( 'ace_sheets_requirements', 'Choose at least one content type and save a Google Sheets connection before refreshing after each check.' );
+            return new WP_Error( 'acecrawl_sheets_requirements', 'Choose at least one content type and save a Google Sheets connection before refreshing after each check.' );
         }
         $new = array_merge( $old, array( 'frequency' => $frequency, 'post_types' => $types ?: array( 'post' ), 'include_unpublished' => empty( $input['include_unpublished'] ) ? 0 : 1, 'after_build' => $after_build, 'stop_generation' => (int) $old['stop_generation'], 'auto_stop_generation' => (int) $old['auto_stop_generation'] + ( 'off' === $frequency && 'off' !== $old['frequency'] ? 1 : 0 ) ) );
         wp_cache_delete( self::OPTION, 'options' );
@@ -187,7 +187,7 @@ class AceCrawlSheetsSchedule {
         wp_cache_delete( 'notoptions', 'options' );
         update_option( self::OPTION, $new, false );
         if ( self::record( self::OPTION ) !== $new ) {
-            return new WP_Error( 'ace_sheets_save', 'The refresh schedule could not be saved. Please try again.' );
+            return new WP_Error( 'acecrawl_sheets_save', 'The refresh schedule could not be saved. Please try again.' );
         }
         self::sync_schedule();
         return true;
@@ -246,7 +246,7 @@ class AceCrawlSheetsSchedule {
             if ( self::active( $job ) ) {
                 $queued = self::queue_tick( 10 );
                 if ( is_wp_error( $queued ) || false === $queued ) {
-                    self::fail( $job, new WP_Error( 'ace_sheets_queue', 'WordPress could not queue the snapshot worker.' ), $lease );
+                    self::fail( $job, new WP_Error( 'acecrawl_sheets_queue', 'WordPress could not queue the snapshot worker.' ), $lease );
                 }
             }
         } catch ( Throwable $error ) {
@@ -381,7 +381,7 @@ class AceCrawlSheetsSchedule {
             if ( self::active( $job ) ) { self::queue_tick(); }
         } catch ( Throwable $error ) {
             if ( $job && self::owns( $lease ) ) {
-                self::fail( $job, new WP_Error( 'ace_sheets_worker', $error->getMessage() ), $lease );
+                self::fail( $job, new WP_Error( 'acecrawl_sheets_worker', $error->getMessage() ), $lease );
             }
         } finally {
             self::release( $lease );
@@ -391,7 +391,7 @@ class AceCrawlSheetsSchedule {
     public static function handle_run() {
         if ( ! current_user_can( 'manage_options' ) || ! check_admin_referer( 'acecrawl_sheets_run' ) ) { wp_die( 'Not allowed.' ); }
         self::start( true );
-        wp_safe_redirect( admin_url( 'admin.php?page=ace-seo-settings#retention/retention-sheets-schedule' ) );
+        wp_safe_redirect( admin_url( 'admin.php?page=acecrawl-settings#retention/retention-sheets-schedule' ) );
         exit;
     }
 
@@ -405,7 +405,7 @@ class AceCrawlSheetsSchedule {
         update_option( self::OPTION, $settings, false );
         if ( self::record( self::OPTION ) !== $settings ) { wp_die( 'The stop request could not be saved. Please try again.' ); }
         wp_clear_scheduled_hook( self::TICK );
-        wp_safe_redirect( admin_url( 'admin.php?page=ace-seo-settings#retention/retention-sheets-schedule' ) );
+        wp_safe_redirect( admin_url( 'admin.php?page=acecrawl-settings#retention/retention-sheets-schedule' ) );
         exit;
     }
 
@@ -435,7 +435,7 @@ class AceCrawlSheetsSchedule {
         }
         // An initialisation failure has no frozen IDs or working tab to resume.
         if ( $restart ) { self::start( ! empty( $job['manual'] ) ); }
-        wp_safe_redirect( admin_url( 'admin.php?page=ace-seo-settings#retention/retention-sheets-schedule' ) );
+        wp_safe_redirect( admin_url( 'admin.php?page=acecrawl-settings#retention/retention-sheets-schedule' ) );
         exit;
     }
 

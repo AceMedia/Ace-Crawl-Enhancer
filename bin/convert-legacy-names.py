@@ -20,7 +20,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 COMPAT = ROOT / "compat" / "legacy-names.php"
-EDIT = {".php", ".js", ".jsx", ".mjs", ".ts", ".tsx"}
+EDIT = {".php", ".js", ".jsx", ".mjs", ".ts", ".tsx", ".html"}
 SKIP_DIRS = {".git", "node_modules", "vendor", "vendor_prefixed", "core", "upgrade", "cache"}
 BUILT_DIRS = {"build", "dist"}
 # WordPress builds these hook names from an AJAX or admin-post action, option or transient name.
@@ -32,6 +32,29 @@ GLUE = (
 # The shared AI library's service function is defined by older bundled copies, so compat leaves it
 # alone; a converted consumer moves to the new name together with the newer library.
 EXTRA = {"ace_ai_connection_service": "acemedia_ai_connection_service"}
+
+
+# Stored data and interfaces renamed in 1.0.108 (compat/legacy-data.php moves the data itself). These
+# are replaced wherever they appear, as a prefix or a whole literal, after the exact names above.
+# Metadata read or written through the metadata API works under either prefix on a source install;
+# a raw SQL or WP_Query meta_key must match the names the site's data is under.
+DATA = (
+    ("_ace_seo_", "_acecrawl_"),
+    ("ace-seo/v1", "acecrawl/v1"),
+    ("ace-seo/breadcrumbs", "acecrawl/breadcrumbs"),
+    ("ace_retention_plan", "acecrawl_plan"),
+    ("ace_retention_jobs", "acecrawl_retention_jobs"),
+    ("ace_retention_events", "acecrawl_retention_events"),
+    ("ace_seo_analytics", "acecrawl_analytics"),
+    ("ace_seo_redirects", "acecrawl_redirects"),
+    ("ace_seo_crawl_errors", "acecrawl_crawl_errors"),
+    ("ace_seo_post_hits", "acecrawl_post_hits"),
+    ("ace_seo_post_referrers", "acecrawl_post_referrers"),
+    ("ace_seo_daily_views", "acecrawl_daily_views"),
+    ("page=ace-seo", "page=acecrawl"),
+    ("aceAggregateViews", "acecrawlAggregateViews"),
+    ("aceSeoAdmin", "acecrawlAdmin"),
+)
 
 
 def load_map() -> dict[str, str]:
@@ -90,6 +113,11 @@ def main() -> int:
             return (match.group(1) or "") + names[match.group(2)]
 
         converted = pattern.sub(swap, text)
+        for old, new in DATA:
+            hits = converted.count(old)
+            if hits:
+                found[old] = found.get(old, 0) + hits
+                converted = converted.replace(old, new)
         if not found:
             continue
         count = sum(found.values())

@@ -114,7 +114,7 @@ class AceCrawlPageSpeed {
         );
         
         // Store report for future reference
-        update_post_meta( $post_id, '_ace_seo_pagespeed_report', $report );
+        update_post_meta( $post_id, ACECRAWL_META_PREFIX . 'pagespeed_report', $report );
         
         wp_send_json_success( $report );
     }
@@ -137,7 +137,7 @@ class AceCrawlPageSpeed {
         // Add recent popular posts
         $popular_posts = get_posts( array(
             'numberposts' => 5,
-            'meta_key' => '_ace_seo_pagespeed_priority',
+            'meta_key' => ACECRAWL_META_PREFIX . 'pagespeed_priority',
             'meta_value' => 'high',
             'post_status' => 'publish',
         ) );
@@ -281,7 +281,7 @@ class AceCrawlPageSpeed {
      * Store a bounded performance history record for a post.
      */
     private function store_performance_history( $post_id, $url, $strategy, $result ) {
-        $history = get_post_meta( $post_id, '_ace_seo_pagespeed_history', true );
+        $history = get_post_meta( $post_id, ACECRAWL_META_PREFIX . 'pagespeed_history', true );
         $history = is_array( $history ) ? $history : array();
 
         $history[] = array(
@@ -304,14 +304,14 @@ class AceCrawlPageSpeed {
         );
 
         $history = array_slice( $history, -10 );
-        update_post_meta( $post_id, '_ace_seo_pagespeed_history', $history );
+        update_post_meta( $post_id, ACECRAWL_META_PREFIX . 'pagespeed_history', $history );
     }
 
     /**
      * Get recent performance history for a post.
      */
     private function get_performance_history( $post_id ) {
-        $history = get_post_meta( $post_id, '_ace_seo_pagespeed_history', true );
+        $history = get_post_meta( $post_id, ACECRAWL_META_PREFIX . 'pagespeed_history', true );
         $history = is_array( $history ) ? $history : array();
 
         return array_reverse( array_slice( $history, -10 ) );
@@ -382,7 +382,7 @@ class AceCrawlPageSpeed {
             return $analysis;
         }
         
-        $performance_data = get_post_meta( $post->ID, '_ace_seo_pagespeed_report', true );
+        $performance_data = get_post_meta( $post->ID, ACECRAWL_META_PREFIX . 'pagespeed_report', true );
         
         if ( empty( $performance_data ) ) {
             return $analysis;
@@ -433,8 +433,8 @@ class AceCrawlPageSpeed {
         foreach ( $columns as $key => $title ) {
             $new_columns[ $key ] = $title;
             
-            if ( $key === 'ace_seo_score' ) {
-                $new_columns['ace_performance_score'] = 'Performance';
+            if ( $key === 'acecrawl_score' ) {
+                $new_columns['acecrawl_performance_score'] = 'Performance';
             }
         }
         
@@ -445,11 +445,11 @@ class AceCrawlPageSpeed {
      * Populate performance column
      */
     public function populate_performance_column( $column, $post_id ) {
-        if ( $column !== 'ace_performance_score' ) {
+        if ( $column !== 'acecrawl_performance_score' ) {
             return;
         }
         
-        $performance_data = get_post_meta( $post_id, '_ace_seo_pagespeed_report', true );
+        $performance_data = get_post_meta( $post_id, ACECRAWL_META_PREFIX . 'pagespeed_report', true );
         
         if ( empty( $performance_data ) ) {
             echo '<span style="color: #999;">—</span>';
@@ -469,7 +469,7 @@ class AceCrawlPageSpeed {
      * Register REST API routes for performance data
      */
     public function register_performance_routes() {
-        register_rest_route( 'ace-seo/v1', '/performance/(?P<id>\d+)', array(
+        register_rest_route( ACECRAWL_REST_NAMESPACE, '/performance/(?P<id>\d+)', array(
             'methods' => 'GET',
             'callback' => array( $this, 'rest_get_performance_data' ),
             'permission_callback' => function( $request ) {
@@ -477,7 +477,7 @@ class AceCrawlPageSpeed {
             },
         ) );
         
-        register_rest_route( 'ace-seo/v1', '/performance/test', array(
+        register_rest_route( ACECRAWL_REST_NAMESPACE, '/performance/test', array(
             'methods' => 'POST',
             'callback' => array( $this, 'rest_test_performance' ),
             'permission_callback' => function() {
@@ -485,7 +485,7 @@ class AceCrawlPageSpeed {
             },
         ) );
 
-        register_rest_route( 'ace-seo/v1', '/performance/history/(?P<id>\d+)', array(
+        register_rest_route( ACECRAWL_REST_NAMESPACE, '/performance/history/(?P<id>\d+)', array(
             'methods' => 'GET',
             'callback' => array( $this, 'rest_get_performance_history' ),
             'permission_callback' => function( $request ) {
@@ -499,7 +499,7 @@ class AceCrawlPageSpeed {
      */
     public function rest_get_performance_data( $request ) {
         $post_id = $request['id'];
-        $performance_data = get_post_meta( $post_id, '_ace_seo_pagespeed_report', true );
+        $performance_data = get_post_meta( $post_id, ACECRAWL_META_PREFIX . 'pagespeed_report', true );
         
         if ( empty( $performance_data ) ) {
             return rest_ensure_response( array( 'has_data' => false ) );

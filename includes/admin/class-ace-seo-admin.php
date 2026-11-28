@@ -47,7 +47,7 @@ class AceCrawlAdmin {
             <div class="notice notice-success is-dismissible">
                 <p>
                     <strong>Ace SEO</strong> has been activated! 
-                    <a href="<?php echo esc_url( admin_url( 'admin.php?page=ace-seo' ) ); ?>">Configure settings</a> 
+                    <a href="<?php echo esc_url( admin_url( 'admin.php?page=acecrawl' ) ); ?>">Configure settings</a> 
                     or start optimizing your content with our modern SEO interface.
                 </p>
             </div>
@@ -58,7 +58,7 @@ class AceCrawlAdmin {
     
     private function is_plugin_screen() {
         $screen = get_current_screen();
-        return current_user_can( 'manage_options' ) && $screen && false !== strpos( $screen->id, 'ace-seo' );
+        return current_user_can( 'manage_options' ) && $screen && false !== strpos( $screen->id, 'acecrawl' );
     }
 
     public function yoast_compatibility_notice() {
@@ -77,7 +77,7 @@ class AceCrawlAdmin {
     }
     
     public function plugin_action_links($links) {
-        $settings_link = '<a href="' . admin_url('admin.php?page=ace-seo-settings') . '">Settings</a>';
+        $settings_link = '<a href="' . admin_url('admin.php?page=acecrawl-settings') . '">Settings</a>';
         array_unshift($links, $settings_link);
         return $links;
     }
@@ -162,7 +162,7 @@ class AceCrawlAdmin {
                 'timestamp' => current_time('mysql'),
             );
             
-            update_post_meta($post_id, '_ace_seo_pagespeed_report', $report);
+            update_post_meta($post_id, ACECRAWL_META_PREFIX . 'pagespeed_report', $report);
         }
         
         return $parsed_data;

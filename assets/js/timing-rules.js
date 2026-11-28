@@ -10,7 +10,7 @@
     var dataEl = document.getElementById('ace-timing-data');
     if (!modal || !open || !dataEl) { return; }
 
-    var cfg = window.aceSeoTimingRules || {};
+    var cfg = window.acecrawlTimingRules || {};
     var items = JSON.parse(dataEl.textContent || '[]');
     var byKey = {};
     items.forEach(function (it) { byKey[it.key] = it; });

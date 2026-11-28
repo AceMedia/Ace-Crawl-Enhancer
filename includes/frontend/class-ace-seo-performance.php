@@ -109,10 +109,10 @@ class AceCrawl_Frontend_Performance {
         
         // Single query to get all SEO meta for this post
         $meta_keys = array(
-            '_ace_seo_title', '_ace_seo_metadesc', '_ace_seo_canonical',
-            '_ace_seo_meta-robots-noindex', '_ace_seo_meta-robots-nofollow',
-            '_ace_seo_opengraph-title', '_ace_seo_opengraph-description', '_ace_seo_opengraph-image',
-            '_ace_seo_twitter-title', '_ace_seo_twitter-description', '_ace_seo_twitter-image',
+            ACECRAWL_META_PREFIX . 'title', ACECRAWL_META_PREFIX . 'metadesc', ACECRAWL_META_PREFIX . 'canonical',
+            ACECRAWL_META_PREFIX . 'meta-robots-noindex', ACECRAWL_META_PREFIX . 'meta-robots-nofollow',
+            ACECRAWL_META_PREFIX . 'opengraph-title', ACECRAWL_META_PREFIX . 'opengraph-description', ACECRAWL_META_PREFIX . 'opengraph-image',
+            ACECRAWL_META_PREFIX . 'twitter-title', ACECRAWL_META_PREFIX . 'twitter-description', ACECRAWL_META_PREFIX . 'twitter-image',
             // Fallback to Yoast if ACE data doesn't exist
             '_yoast_wpseo_title', '_yoast_wpseo_metadesc', '_yoast_wpseo_canonical',
             '_yoast_wpseo_meta-robots-noindex', '_yoast_wpseo_meta-robots-nofollow'
@@ -153,7 +153,7 @@ class AceCrawl_Frontend_Performance {
         }
         
         // Try ACE key first
-        $ace_key = '_ace_seo_' . $key;
+        $ace_key = ACECRAWL_META_PREFIX . $key;
         if (isset($this->cached_meta[$post_id][$ace_key]) && !empty($this->cached_meta[$post_id][$ace_key])) {
             return $this->cached_meta[$post_id][$ace_key];
         }

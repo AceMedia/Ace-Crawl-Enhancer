@@ -1,10 +1,10 @@
 (function() {
             var el = document.getElementById('ace-gsc-perf');
-            if (!el || typeof aceSeoAdmin === 'undefined' || !aceSeoAdmin.restUrl) { return; }
+            if (!el || typeof acecrawlAdmin === 'undefined' || !acecrawlAdmin.restUrl) { return; }
             var url = el.getAttribute('data-url');
             var esc = function(s) { var d = document.createElement('div'); d.textContent = (s == null ? '' : String(s)); return d.innerHTML; };
-            fetch(aceSeoAdmin.restUrl + 'google/search-console/page-metrics?days=28&url=' + encodeURIComponent(url), {
-                headers: { 'X-WP-Nonce': aceSeoAdmin.nonce }
+            fetch(acecrawlAdmin.restUrl + 'google/search-console/page-metrics?days=28&url=' + encodeURIComponent(url), {
+                headers: { 'X-WP-Nonce': acecrawlAdmin.nonce }
             }).then(function(r) { return r.json(); }).then(function(d) {
                 if (!d || d.connected === false) {
                     el.innerHTML = '<p class="description">' + esc((d && d.message) || 'Search performance is unavailable.') + '</p>';

@@ -33,7 +33,7 @@
                 method: 'POST',
                 data: {
                     action: 'acecrawl_optimize_database',
-                    nonce: aceToolsData.nonce
+                    nonce: acecrawlToolsData.nonce
                 },
                 success: (response) => {
                     if (response.success) {
@@ -57,7 +57,7 @@
                 method: 'POST',
                 data: {
                     action: 'acecrawl_get_optimization_progress',
-                    nonce: aceToolsData.dashboardNonce
+                    nonce: acecrawlToolsData.dashboardNonce
                 },
                 success: (response) => {
                     if (response.success) {

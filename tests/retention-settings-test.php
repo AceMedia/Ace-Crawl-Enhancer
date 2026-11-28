@@ -89,7 +89,7 @@ $groups=array('acecrawl_retention_report_settings'=>array('report_years','report
 foreach($groups as$action=>$keys){
  $reset($baseline);$payload=$forms()[$action];$before=$GLOBALS['options'];$url=$dispatch($action,$payload);
  $check($action.' rendered unchanged round-trip preserves every option',$GLOBALS['options']===$before);
- $check($action.' returns to retention settings',strpos($url,'page=ace-seo-settings#retention/')!==false);
+ $check($action.' returns to retention settings',strpos($url,'page=acecrawl-settings#retention/')!==false);
  $reset($baseline);$payload=$forms()[$action];
  if($action==='acecrawl_retention_report_settings'){$payload['report_days']='180';unset($payload['auto_build'],$payload['track_views']);}
  if($action==='acecrawl_retention_options'){$payload['notice_years']='5';unset($payload['notice_enabled']);$payload['lifetimes']['post']='60';}

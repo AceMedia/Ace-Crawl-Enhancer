@@ -906,7 +906,7 @@ $render_template_tokens = static function ($target_id, $context = 'default') use
                                 echo '<li>SEO Meta Records: ' . number_format($analysis['seo_meta_records']) . '</li>';
                                 echo '<li>Total Meta Records: ' . number_format($analysis['postmeta_records']) . '</li>';
                                 echo '<li>Active SEO Indexes: ' . count(array_filter($analysis['existing_indexes'], function($index) {
-                                    return strpos($index, 'ace_seo') === 0;
+                                    return strpos($index, ACECRAWL_TABLE_PREFIX) === 0;
                                 })) . '</li>';
 
                                 $last_optimized = get_option('acecrawl_db_optimized', false);
@@ -1000,7 +1000,7 @@ $render_template_tokens = static function ($target_id, $context = 'default') use
                                 <li>🔄 Bulk SEO optimization (coming soon)</li>
                                 <li>🔄 Content analysis reports (coming soon)</li>
                                 <li>🔄 Broken link checker (coming soon)</li>
-                                <li><a href="<?php echo esc_url( admin_url( 'admin.php?page=ace-seo-redirects' ) ); ?>">Redirect Manager</a> - add redirects, set expiry dates and manage existing rules.</li>
+                                <li><a href="<?php echo esc_url( admin_url( 'admin.php?page=acecrawl-redirects' ) ); ?>">Redirect Manager</a> - add redirects, set expiry dates and manage existing rules.</li>
                                 <li>🔄 SEO audit tool (coming soon)</li>
                             </ul>
                         </fieldset>

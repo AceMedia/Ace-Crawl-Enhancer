@@ -10,7 +10,7 @@ $o = AceCrawlRetentionActions::options();
     <h2>Older posts: how we look at them and what readers see</h2>
     <?php AceCrawlRetentionReport::render_message(); ?>
     <p>Five short steps: which posts to look at, when there is enough evidence to judge one, what readers see on older articles, how to lead them to current ones, and where the report goes. Saving here never deletes, redirects or hides a post.</p>
-    <p><a href="<?php echo esc_url( admin_url( 'admin.php?page=ace-seo-retention' ) ); ?>">Open the retention dashboard</a> · <a href="#retention-help" class="ace-subtab-link" data-target-tab="retention" data-target-group="retention-help">What the groups and recommendations mean</a></p>
+    <p><a href="<?php echo esc_url( admin_url( 'admin.php?page=acecrawl-retention' ) ); ?>">Open the retention dashboard</a> · <a href="#retention-help" class="ace-subtab-link" data-target-tab="retention" data-target-group="retention-help">What the groups and recommendations mean</a></p>
     <p class="description">Change anything below and use the save bar at the bottom of the screen, the same one as every other Ace settings page. Nothing here auto-saves. Running, stopping or retrying a Google Sheets refresh is separate and never part of a save.</p>
     <form id="ace-retention-settings-form" method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" data-ace-savebar="admin-post" data-ace-savebar-autosave="0" data-ace-savebar-reload="1">
         <?php wp_nonce_field( 'acecrawl_retention_settings_save' ); ?>
@@ -97,7 +97,7 @@ $o = AceCrawlRetentionActions::options();
                 <p class="description">Comma separated. Matching blocks are skipped before rendering and classic widget areas are emptied. The saved post content is unchanged.</p>
                 <p><label for="retention-cache">Keep the lighter page in Ace Redis Cache for</label> <input id="retention-cache" type="number" name="light_cache_hours" min="0" max="720" value="<?php echo esc_attr( (int) $o['light_cache_hours'] ); ?>" class="small-text"> hours</p>
                 <p class="description">0 keeps the site’s usual cache lifetime. Existing cached pages change as they expire or are purged; a lighter page does not guarantee a database-free request.</p>
-                <p>A theme can use <code>/wp-json/ace-seo/v1/retention/next?post=ID</code> for the same destination. Check both the card and the theme’s own scrolling behaviour on desktop and mobile.</p>
+                <p>A theme can use <code>/wp-json/acecrawl/v1/retention/next?post=ID</code> for the same destination. Check both the card and the theme’s own scrolling behaviour on desktop and mobile.</p>
             </details>
                 </section>
     <section class="ace-retention-section">

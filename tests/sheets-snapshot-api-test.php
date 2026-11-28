@@ -44,9 +44,9 @@ function basic_report($extra=[]){
     return array_replace_recursive(sheet(88,'Ace SEO report'),[
         'properties'=>['gridProperties'=>['rowCount'=>100,'columnCount'=>30]],
         'developerMetadata'=>[
-            ['metadataId'=>1,'metadataKey'=>'ace_seo_report_run','metadataValue'=>'old-run'],
-            ['metadataId'=>2,'metadataKey'=>'ace_seo_report_columns','metadataValue'=>'5'],
-            ['metadataId'=>3,'metadataKey'=>'ace_seo_report_rows','metadataValue'=>'20'],
+            ['metadataId'=>1,'metadataKey'=>'acecrawl_report_run','metadataValue'=>'old-run'],
+            ['metadataId'=>2,'metadataKey'=>'acecrawl_report_columns','metadataValue'=>'5'],
+            ['metadataId'=>3,'metadataKey'=>'acecrawl_report_rows','metadataValue'=>'20'],
         ],
         'basicFilter'=>['range'=>['sheetId'=>88,'endRowIndex'=>20,'endColumnIndex'=>5], 'criteria'=>[4=>['hiddenValues'=>['old']]],'sortSpecs'=>[['dimensionIndex'=>4,'sortOrder'=>'ASCENDING']]],
     ],$extra);
@@ -73,7 +73,7 @@ $deleted=array_values(array_filter($requests,fn($r)=>isset($r['deleteSheet'])));
 $filter=request_of('setBasicFilter',$requests)['filter'];verify('filter trims unavailable columns without invalid empty map',!isset($filter['criteria'])||is_object($filter['criteria'])||count($filter['criteria'])>0);
 verify('filter ranges match completed rows',$filter['range']['endRowIndex']===10&&$filter['range']['endColumnIndex']===3);
 reset_fixture();response(['sheets'=>[sheet(77,'working'),basic_report()]]);$GLOBALS['responses'][]=new WP_Error('timeout','Synthetic timeout');$r=AceCrawlSheets::publish_snapshot('frozen',77,'working',88,'run-one',10,3,false);
-$committed=basic_report();$committed['developerMetadata'][]=['metadataId'=>55,'metadataKey'=>'ace_seo_report_run','metadataValue'=>'run-one'];response(['sheets'=>[$committed]]);$again=AceCrawlSheets::publish_snapshot('frozen',77,'working',88,'run-one',10,3,false);verify('lost final response recovered from run marker with no second clear',is_wp_error($r)&&true===$again&&count($GLOBALS['calls'])===3&&$GLOBALS['calls'][2]['method']==='GET');
+$committed=basic_report();$committed['developerMetadata'][]=['metadataId'=>55,'metadataKey'=>'acecrawl_report_run','metadataValue'=>'run-one'];response(['sheets'=>[$committed]]);$again=AceCrawlSheets::publish_snapshot('frozen',77,'working',88,'run-one',10,3,false);verify('lost final response recovered from run marker with no second clear',is_wp_error($r)&&true===$again&&count($GLOBALS['calls'])===3&&$GLOBALS['calls'][2]['method']==='GET');
 foreach([
     'missing owned report'=>[sheet(77,'working')],
     'existing title belongs to another ID'=>[sheet(77,'working'),sheet(99,'Ace SEO report')],
@@ -85,7 +85,7 @@ foreach([['title'=>'renamed','hidden'=>true],['title'=>'working','hidden'=>false
 reset_fixture();response(['sheets'=>[sheet(99,'unrelated')]]);$r=AceCrawlSheets::discard_snapshot_tab('frozen',77,'working');verify('missing old staging tab cleanup is harmless',true===$r&&count($GLOBALS['calls'])===1);
 
 reset_fixture();$report=basic_report();unset($report['developerMetadata']);response(['sheets'=>[sheet(77,'working'),$report]]);$r=AceCrawlSheets::publish_snapshot('frozen',77,'working',88,'run-one',10,3,false);verify('unknown managed extent refuses to overwrite existing cells',is_wp_error($r)&&count($GLOBALS['calls'])===1);
-reset_fixture();$report=basic_report();$report['developerMetadata']=[['metadataId'=>1,'metadataKey'=>'ace_seo_report_rows','metadataValue'=>'20']];response(['sheets'=>[sheet(77,'working'),$report]]);confirm_publish();$r=AceCrawlSheets::publish_snapshot('frozen',77,'working',88,'run-one',10,3,false);verify('incomplete extent metadata refuses to overwrite existing cells',is_wp_error($r)&&count($GLOBALS['calls'])===1);
+reset_fixture();$report=basic_report();$report['developerMetadata']=[['metadataId'=>1,'metadataKey'=>'acecrawl_report_rows','metadataValue'=>'20']];response(['sheets'=>[sheet(77,'working'),$report]]);confirm_publish();$r=AceCrawlSheets::publish_snapshot('frozen',77,'working',88,'run-one',10,3,false);verify('incomplete extent metadata refuses to overwrite existing cells',is_wp_error($r)&&count($GLOBALS['calls'])===1);
 reset_fixture();$report=basic_report();unset($report['developerMetadata']);response(['sheets'=>[sheet(77,'working'),$report]]);confirm_publish();$r=AceCrawlSheets::publish_snapshot('frozen',77,'working',88,'run-one',10,3,false,20,5);$clear=request_of('updateCells',$GLOBALS['calls'][1]['body']['requests']);verify('explicit imported report extent enables bounded first replacement',true===$r&&$clear['range']['endRowIndex']===20&&$clear['range']['endColumnIndex']===5);
 reset_fixture();$report=basic_report();$report['basicFilter']['criteria']=[0=>['hiddenValues'=>['old']],1=>['hiddenValues'=>['also old']]];response(['sheets'=>[sheet(77,'working'),$report]]);confirm_publish();$r=AceCrawlSheets::publish_snapshot('frozen',77,'working',88,'run-one',10,3,false);$encoded=json_decode($GLOBALS['calls'][1]['raw_body']);$filter=null;foreach($encoded->requests as $req){if(isset($req->setBasicFilter)){$filter=$req->setBasicFilter->filter;}}verify('column-zero filter criteria serialize as map object not JSON array',true===$r&&is_object($filter->criteria));
 reset_fixture();$report=basic_report();unset($report['developerMetadata']);$report['properties']['gridProperties']=['rowCount'=>15,'columnCount'=>4];response(['sheets'=>[sheet(77,'working'),$report]]);confirm_publish();$r=AceCrawlSheets::publish_snapshot('frozen',77,'working',88,'run-one',10,3,false,20,5);$clear=request_of('updateCells',$GLOBALS['calls'][1]['body']['requests']);$grid=request_of('updateSheetProperties',$GLOBALS['calls'][1]['body']['requests'])['properties']['gridProperties'];verify('imported extent does not clear beyond shortened physical grid',true===$r&&$clear['range']['endRowIndex']<= $grid['rowCount']&&$clear['range']['endColumnIndex']<= $grid['columnCount']);

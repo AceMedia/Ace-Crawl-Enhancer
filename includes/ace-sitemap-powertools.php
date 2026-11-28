@@ -203,7 +203,7 @@ function acecrawl_sitemap_taxonomy_min_posts( $taxonomy ) {
 function acecrawl_sitemap_taxonomy_query_args( $args, $taxonomy ) {
     $min = acecrawl_sitemap_taxonomy_min_posts( $taxonomy );
     if ( $min > 1 ) {
-        $args['ace_sitemap_min_posts'] = $min;
+        $args['acecrawl_sitemap_min_posts'] = $min;
     }
 
     return $args;
@@ -220,8 +220,8 @@ add_filter( 'wp_sitemaps_taxonomies_query_args', 'acecrawl_sitemap_taxonomy_quer
  * @return array
  */
 function acecrawl_sitemap_taxonomy_min_posts_clause( $pieces, $taxonomies, $args ) {
-    if ( ! empty( $args['ace_sitemap_min_posts'] ) ) {
-        $pieces['where'] .= ' AND tt.count >= ' . absint( $args['ace_sitemap_min_posts'] );
+    if ( ! empty( $args['acecrawl_sitemap_min_posts'] ) ) {
+        $pieces['where'] .= ' AND tt.count >= ' . absint( $args['acecrawl_sitemap_min_posts'] );
     }
 
     return $pieces;
@@ -521,14 +521,14 @@ function acecrawl_sitemap_register_settings() {
         'acecrawl_sitemap_section_routing',
         'Clean URLs',
         '__return_false',
-        'ace-sitemap-powertools'
+        'acecrawl-sitemap'
     );
 
     add_settings_field(
         'enable_custom_routes',
         'Clean sitemap URLs',
         'acecrawl_sitemap_field_checkbox',
-        'ace-sitemap-powertools',
+        'acecrawl-sitemap',
         'acecrawl_sitemap_section_routing',
         array(
             'key' => 'enable_custom_routes',
@@ -541,7 +541,7 @@ function acecrawl_sitemap_register_settings() {
         'serve_custom_routes',
         'Serve clean routes',
         'acecrawl_sitemap_field_checkbox',
-        'ace-sitemap-powertools',
+        'acecrawl-sitemap',
         'acecrawl_sitemap_section_routing',
         array(
             'key' => 'serve_custom_routes',
@@ -553,7 +553,7 @@ function acecrawl_sitemap_register_settings() {
         'enable_legacy_redirects',
         'Legacy redirects',
         'acecrawl_sitemap_field_checkbox',
-        'ace-sitemap-powertools',
+        'acecrawl-sitemap',
         'acecrawl_sitemap_section_routing',
         array(
             'key' => 'enable_legacy_redirects',
@@ -565,7 +565,7 @@ function acecrawl_sitemap_register_settings() {
         'disable_canonical_redirects',
         'Disable canonical redirects',
         'acecrawl_sitemap_field_checkbox',
-        'ace-sitemap-powertools',
+        'acecrawl-sitemap',
         'acecrawl_sitemap_section_routing',
         array(
             'key' => 'disable_canonical_redirects',
@@ -577,7 +577,7 @@ function acecrawl_sitemap_register_settings() {
         'enable_root_tag_archive_fallback',
         'Root Tag Archive Fallback',
         'acecrawl_sitemap_field_checkbox',
-        'ace-sitemap-powertools',
+        'acecrawl-sitemap',
         'acecrawl_sitemap_section_routing',
         array(
             'key' => 'enable_root_tag_archive_fallback',
@@ -589,7 +589,7 @@ function acecrawl_sitemap_register_settings() {
         'enable_root_tag_links',
         'Root Tag Links',
         'acecrawl_sitemap_field_checkbox',
-        'ace-sitemap-powertools',
+        'acecrawl-sitemap',
         'acecrawl_sitemap_section_routing',
         array(
             'key' => 'enable_root_tag_links',
@@ -601,7 +601,7 @@ function acecrawl_sitemap_register_settings() {
         'enable_tag_base_redirect',
         'Tag Base Redirect',
         'acecrawl_sitemap_field_checkbox',
-        'ace-sitemap-powertools',
+        'acecrawl-sitemap',
         'acecrawl_sitemap_section_routing',
         array(
             'key' => 'enable_tag_base_redirect',
@@ -613,14 +613,14 @@ function acecrawl_sitemap_register_settings() {
         'acecrawl_sitemap_section_providers',
         'Clean URL Mapping',
         '__return_false',
-        'ace-sitemap-powertools'
+        'acecrawl-sitemap'
     );
 
     add_settings_field(
         'enable_news_provider',
         'News URL',
         'acecrawl_sitemap_field_checkbox',
-        'ace-sitemap-powertools',
+        'acecrawl-sitemap',
         'acecrawl_sitemap_section_providers',
         array(
             'key' => 'enable_news_provider',
@@ -632,7 +632,7 @@ function acecrawl_sitemap_register_settings() {
         'enable_authors_provider',
         'Authors URL',
         'acecrawl_sitemap_field_checkbox',
-        'ace-sitemap-powertools',
+        'acecrawl-sitemap',
         'acecrawl_sitemap_section_providers',
         array(
             'key' => 'enable_authors_provider',
@@ -644,7 +644,7 @@ function acecrawl_sitemap_register_settings() {
         'enable_categories_route',
         'Categories URL',
         'acecrawl_sitemap_field_checkbox',
-        'ace-sitemap-powertools',
+        'acecrawl-sitemap',
         'acecrawl_sitemap_section_providers',
         array(
             'key' => 'enable_categories_route',
@@ -656,7 +656,7 @@ function acecrawl_sitemap_register_settings() {
         'enable_tags_route',
         'Tags URL',
         'acecrawl_sitemap_field_checkbox',
-        'ace-sitemap-powertools',
+        'acecrawl-sitemap',
         'acecrawl_sitemap_section_providers',
         array(
             'key' => 'enable_tags_route',
@@ -668,14 +668,14 @@ function acecrawl_sitemap_register_settings() {
         'acecrawl_sitemap_section_display',
         'Styles & Display',
         '__return_false',
-        'ace-sitemap-powertools'
+        'acecrawl-sitemap'
     );
 
     add_settings_field(
         'enable_custom_header',
         'Header branding',
         'acecrawl_sitemap_field_checkbox',
-        'ace-sitemap-powertools',
+        'acecrawl-sitemap',
         'acecrawl_sitemap_section_display',
         array(
             'key' => 'enable_custom_header',
@@ -687,14 +687,14 @@ function acecrawl_sitemap_register_settings() {
         'acecrawl_sitemap_section_detected',
         'Detected Plugin Sitemaps',
         '__return_false',
-        'ace-sitemap-powertools'
+        'acecrawl-sitemap'
     );
 
     add_settings_field(
         'excluded_sitemap_providers',
         'Third-Party Providers',
         'acecrawl_sitemap_field_detected_sitemaps',
-        'ace-sitemap-powertools',
+        'acecrawl-sitemap',
         'acecrawl_sitemap_section_detected',
         array(
             'key' => 'excluded_sitemap_providers',
@@ -707,7 +707,7 @@ function acecrawl_sitemap_register_settings() {
         'excluded_sitemap_taxonomies',
         'Custom Taxonomy Sitemaps',
         'acecrawl_sitemap_field_detected_sitemaps',
-        'ace-sitemap-powertools',
+        'acecrawl-sitemap',
         'acecrawl_sitemap_section_detected',
         array(
             'key' => 'excluded_sitemap_taxonomies',
@@ -720,7 +720,7 @@ function acecrawl_sitemap_register_settings() {
         'excluded_sitemap_post_types',
         'Custom Post Type Sitemaps',
         'acecrawl_sitemap_field_detected_sitemaps',
-        'ace-sitemap-powertools',
+        'acecrawl-sitemap',
         'acecrawl_sitemap_section_detected',
         array(
             'key' => 'excluded_sitemap_post_types',
@@ -733,7 +733,7 @@ function acecrawl_sitemap_register_settings() {
         'enable_index_link',
         'Index link',
         'acecrawl_sitemap_field_checkbox',
-        'ace-sitemap-powertools',
+        'acecrawl-sitemap',
         'acecrawl_sitemap_section_display',
         array(
             'key' => 'enable_index_link',
@@ -745,7 +745,7 @@ function acecrawl_sitemap_register_settings() {
         'enable_recent_marker',
         'Most recent marker',
         'acecrawl_sitemap_field_checkbox',
-        'ace-sitemap-powertools',
+        'acecrawl-sitemap',
         'acecrawl_sitemap_section_display',
         array(
             'key' => 'enable_recent_marker',
@@ -757,14 +757,14 @@ function acecrawl_sitemap_register_settings() {
         'acecrawl_sitemap_section_performance',
         'Performance',
         '__return_false',
-        'ace-sitemap-powertools'
+        'acecrawl-sitemap'
     );
 
     add_settings_field(
         'post_max_urls',
         'Post URLs per sitemap',
         'acecrawl_sitemap_field_number',
-        'ace-sitemap-powertools',
+        'acecrawl-sitemap',
         'acecrawl_sitemap_section_performance',
         array(
             'key' => 'post_max_urls',
@@ -777,7 +777,7 @@ function acecrawl_sitemap_register_settings() {
         'enable_sitemap_cache',
         'Enable sitemap cache',
         'acecrawl_sitemap_field_checkbox',
-        'ace-sitemap-powertools',
+        'acecrawl-sitemap',
         'acecrawl_sitemap_section_performance',
         array(
             'key' => 'enable_sitemap_cache',
@@ -789,7 +789,7 @@ function acecrawl_sitemap_register_settings() {
         'enable_index_lastmod',
         'Index lastmod',
         'acecrawl_sitemap_field_checkbox',
-        'ace-sitemap-powertools',
+        'acecrawl-sitemap',
         'acecrawl_sitemap_section_performance',
         array(
             'key' => 'enable_index_lastmod',
@@ -801,7 +801,7 @@ function acecrawl_sitemap_register_settings() {
         'sitemap_cache_ttl',
         'Sitemap cache TTL (seconds)',
         'acecrawl_sitemap_field_number',
-        'ace-sitemap-powertools',
+        'acecrawl-sitemap',
         'acecrawl_sitemap_section_performance',
         array(
             'key' => 'sitemap_cache_ttl',
@@ -1135,7 +1135,7 @@ function acecrawl_sitemap_render_settings_page() {
     echo '<p>Configure clean sitemap URLs and output. After changing routes, re-save permalinks to flush rewrite rules.</p>';
     echo '<form method="post" action="options.php">';
     settings_fields( 'acecrawl_sitemap_powertools' );
-    do_settings_sections( 'ace-sitemap-powertools' );
+    do_settings_sections( 'acecrawl-sitemap' );
     submit_button();
     echo '</form>';
 
@@ -1852,7 +1852,7 @@ function acecrawl_sitemap_admin_notices() {
     }
 
     $screen = function_exists( 'get_current_screen' ) ? get_current_screen() : null;
-    if ( $screen && false === strpos( (string) $screen->id, 'ace-seo-settings' ) ) {
+    if ( $screen && false === strpos( (string) $screen->id, 'acecrawl-settings' ) ) {
         return;
     }
 
@@ -2451,7 +2451,7 @@ function acecrawl_sitemap_render_html_header( $title, $count, $context ) {
     echo '<title>' . esc_html( $title ) . '</title>';
     $style_handles = array();
     foreach ( $theme_links as $index => $theme_link ) {
-        $handle = 'ace-seo-sitemap-theme-' . absint( $index );
+        $handle = 'acecrawl-sitemap-theme-' . absint( $index );
         wp_enqueue_style( $handle, $theme_link, array(), ACECRAWL_SITEMAP_POWERTOOLS_VERSION );
         $style_handles[] = $handle;
     }
@@ -2945,7 +2945,7 @@ function acecrawl_sitemap_get_noindex_meta_map( $post_ids ) {
         "SELECT post_id, meta_key, meta_value
         FROM {$wpdb->postmeta}
         WHERE post_id IN ({$placeholders})
-            AND meta_key IN ('_ace_seo_meta-robots-noindex', '_yoast_wpseo_meta-robots-noindex')",
+            AND meta_key IN (ACECRAWL_META_PREFIX . 'meta-robots-noindex', '_yoast_wpseo_meta-robots-noindex')",
         $post_ids
     );
     $rows         = $wpdb->get_results( $sql ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- prepared immediately above.
@@ -3060,7 +3060,7 @@ function acecrawl_sitemap_get_visible_post_count( $post_type ) {
                 ON p.ID = pm.post_id
             WHERE p.post_type = %s
                 AND p.post_status = 'publish'
-                AND pm.meta_key IN ('_ace_seo_meta-robots-noindex', '_yoast_wpseo_meta-robots-noindex')
+                AND pm.meta_key IN (ACECRAWL_META_PREFIX . 'meta-robots-noindex', '_yoast_wpseo_meta-robots-noindex')
                 AND pm.meta_value = '1'",
             $post_type
         )
@@ -3087,7 +3087,7 @@ function acecrawl_sitemap_get_visible_post_count( $post_type ) {
                     AND NOT EXISTS (
                         SELECT 1 FROM {$wpdb->postmeta} pm
                         WHERE pm.post_id = p.ID
-                            AND pm.meta_key IN ('_ace_seo_meta-robots-noindex', '_yoast_wpseo_meta-robots-noindex')
+                            AND pm.meta_key IN (ACECRAWL_META_PREFIX . 'meta-robots-noindex', '_yoast_wpseo_meta-robots-noindex')
                             AND pm.meta_value = '1'
                     )",
                 array_merge( $filtered_ids, array( $post_type ) )
@@ -3133,7 +3133,7 @@ function acecrawl_sitemap_visible_ids_in_range( $post_type, $after = 0, $upto = 
             AND NOT EXISTS (
                 SELECT 1 FROM {$wpdb->postmeta} pm
                 WHERE pm.post_id = p.ID
-                    AND pm.meta_key IN ('_ace_seo_meta-robots-noindex', '_yoast_wpseo_meta-robots-noindex')
+                    AND pm.meta_key IN (ACECRAWL_META_PREFIX . 'meta-robots-noindex', '_yoast_wpseo_meta-robots-noindex')
                     AND pm.meta_value = '1'
             )
         ORDER BY p.ID ASC",
@@ -3238,7 +3238,7 @@ function acecrawl_sitemap_page_counts( $post_type, array $map ) {
             AND NOT EXISTS (
                 SELECT 1 FROM {$wpdb->postmeta} pm
                 WHERE pm.post_id = p.ID
-                    AND pm.meta_key IN ('_ace_seo_meta-robots-noindex', '_yoast_wpseo_meta-robots-noindex')
+                    AND pm.meta_key IN (ACECRAWL_META_PREFIX . 'meta-robots-noindex', '_yoast_wpseo_meta-robots-noindex')
                     AND pm.meta_value = '1'
             )
         GROUP BY k",

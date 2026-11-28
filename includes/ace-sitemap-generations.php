@@ -696,7 +696,7 @@ add_action( 'before_delete_post', 'acecrawl_sitemap_gen_on_before_delete', 5 );
 add_action( 'wp_trash_post', 'acecrawl_sitemap_gen_on_before_delete', 5 );
 
 function acecrawl_sitemap_gen_on_noindex_meta( $meta_id, $post_id, $meta_key, $meta_value ) {
-    if ( ! in_array( $meta_key, array( '_ace_seo_meta-robots-noindex', '_yoast_wpseo_meta-robots-noindex' ), true ) ) {
+    if ( ! in_array( $meta_key, array( ACECRAWL_META_PREFIX . 'meta-robots-noindex', '_yoast_wpseo_meta-robots-noindex' ), true ) ) {
         return;
     }
 

@@ -1,7 +1,7 @@
 /**
  * Ace SEO: Readers panel in the block editor's document sidebar (retention report posts only).
  *
- * Loads nothing until asked: one request to ace-seo/v1/retention/audience, then people against bots
+ * Loads nothing until asked: one request to acecrawl/v1/retention/audience, then people against bots
  * per day as a small line chart, referrers by source and host, posts on the site linking here, and
  * Google Analytics sources where Site Kit has them. Plain wp.element, no build step.
  */
@@ -63,7 +63,7 @@
 		var load = function () {
 			busy[ 1 ]( true );
 			err[ 1 ]( '' );
-			wp.apiFetch( { path: '/ace-seo/v1/retention/audience?post=' + cfg.postId } )
+			wp.apiFetch( { path: '/acecrawl/v1/retention/audience?post=' + cfg.postId } )
 				.then( function ( d ) { setData( d ); } )
 				.catch( function ( e ) { err[ 1 ]( ( e && e.message ) || 'Could not load.' ); } )
 				.then( function () { busy[ 1 ]( false ); } );
@@ -124,4 +124,4 @@
 	}
 
 	wp.plugins.registerPlugin( 'ace-seo-readers', { render: Readers, icon: null } );
-} )( window.wp, window.aceSeoRetentionPanel );
+} )( window.wp, window.acecrawlRetentionPanel );

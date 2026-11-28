@@ -7,7 +7,7 @@
  * tracking), referrers by source and host, the posts on this site that link here, and, where Site
  * Kit has Google Analytics connected, the page's traffic sources from Analytics.
  *
- * All of it comes from one REST route, `GET ace-seo/v1/retention/audience?post=ID`, for anyone who
+ * All of it comes from one REST route, `GET acecrawl/v1/retention/audience?post=ID`, for anyone who
  * can edit the post.
  */
 
@@ -41,7 +41,7 @@ class AceCrawlRetentionPanel {
             ACECRAWL_VERSION,
             true
         );
-        wp_add_inline_script( 'acecrawl-retention-panel', 'window.aceSeoRetentionPanel = ' . wp_json_encode( array(
+        wp_add_inline_script( 'acecrawl-retention-panel', 'window.acecrawlRetentionPanel = ' . wp_json_encode( array(
             'postId'    => (int) $post->ID,
             'tier'      => $tier,
             'tierLabel' => AceCrawlRetentionReport::tier_labels()[ $tier ] ?? $tier,
@@ -50,7 +50,7 @@ class AceCrawlRetentionPanel {
     }
 
     public static function register_routes() {
-        register_rest_route( 'ace-seo/v1', '/retention/audience', array(
+        register_rest_route( ACECRAWL_REST_NAMESPACE, '/retention/audience', array(
             'methods'             => 'GET',
             'callback'            => array( __CLASS__, 'rest_audience' ),
             'permission_callback' => function ( WP_REST_Request $request ) {
@@ -66,7 +66,7 @@ class AceCrawlRetentionPanel {
     public static function rest_audience( WP_REST_Request $request ) {
         $post = get_post( absint( $request->get_param( 'post' ) ) );
         if ( ! $post ) {
-            return new WP_Error( 'ace_seo_not_found', 'No such post.', array( 'status' => 404 ) );
+            return new WP_Error( 'acecrawl_not_found', 'No such post.', array( 'status' => 404 ) );
         }
         $days     = (int) $request->get_param( 'days' );
         $tracking = class_exists( 'AceCrawlViewTracker' ) && AceCrawlViewTracker::enabled();

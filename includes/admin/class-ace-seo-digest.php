@@ -20,7 +20,7 @@ class AceCrawlDigest {
     const OPT_HISTORY = 'acecrawl_digest_history';
     const OPT_EMAIL   = 'acecrawl_digest_email';
     const CRON        = 'acecrawl_digest';
-    const SLUG        = 'ace-seo-digest';
+    const SLUG        = 'acecrawl-digest';
     const TOP         = 30;
     const MOVERS      = 10;
     const WEEKS       = 12;
@@ -205,7 +205,7 @@ class AceCrawlDigest {
     // ------------------------------------------------------------ admin
 
     public static function menu() {
-        add_submenu_page('ace-seo', 'Search digest', 'Search digest', 'manage_options', self::SLUG, [__CLASS__, 'render_admin']);
+        add_submenu_page('acecrawl', 'Search digest', 'Search digest', 'manage_options', self::SLUG, [__CLASS__, 'render_admin']);
     }
 
     public static function admin_run() {

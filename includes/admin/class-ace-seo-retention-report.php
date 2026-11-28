@@ -14,7 +14,7 @@
  *   no-signal    nothing at all in the window: still served, still linked from its archives; noindex it,
  *                fold it into a hub, or leave it — the report does not recommend deletion
  *
- * The result is written to post meta (_ace_seo_retention) so it can be listed, filtered and exported,
+ * The result is written to post meta (_acecrawl_retention) so it can be listed, filtered and exported,
  * and so a later bulk action can act on it. The build runs in batches — cron ticks from the admin
  * screen, or straight through under WP-CLI — and is resumable.
  *
@@ -27,7 +27,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 class AceCrawlRetentionReport {
 
-    const META            = '_ace_seo_retention';
+    const META            = ACECRAWL_META_PREFIX . 'retention';
     const PROGRESS_OPTION = 'acecrawl_retention_progress';
     const HISTORY_OPTION  = 'acecrawl_retention_history';
     const HISTORY_KEEP    = 26;
@@ -37,8 +37,8 @@ class AceCrawlRetentionReport {
     /** Shorter windows read against the main one, for trends. Each is its own option: post ID => numbers. */
     const PERIODS         = array( 7, 14, 30, 90 );
     const PERIOD_OPTION   = 'acecrawl_retention_period_';
-    const META_TREND      = '_ace_seo_ret_trend';
-    const META_MOMENTUM   = '_ace_seo_ret_momentum';
+    const META_TREND      = ACECRAWL_META_PREFIX . 'ret_trend';
+    const META_MOMENTUM   = ACECRAWL_META_PREFIX . 'ret_momentum';
     const TRENDS          = array( 'rising', 'steady', 'falling', 'gone', 'quiet' );
     const CRON_HOOK       = 'acecrawl_retention_tick';
     const BATCH           = 300;
@@ -67,14 +67,14 @@ class AceCrawlRetentionReport {
      * mean the same thing whatever its length: about a view a day, a week, a month, or at least one.
      */
     const RANKS     = array( 'daily', 'weekly', 'monthly', 'occasional' );
-    const META_RANK = '_ace_seo_ret_rank';
+    const META_RANK = ACECRAWL_META_PREFIX . 'ret_rank';
 
     /** Flat copies of the row, one meta key each, so the post list can filter and sort on them. */
-    const META_TIER  = '_ace_seo_ret_tier';
-    const META_VIEWS = '_ace_seo_ret_views';
-    const META_WORDS = '_ace_seo_ret_words';
-    const META_LINKS = '_ace_seo_ret_links';
-    const META_BUILT = '_ace_seo_ret_built';
+    const META_TIER  = ACECRAWL_META_PREFIX . 'ret_tier';
+    const META_VIEWS = ACECRAWL_META_PREFIX . 'ret_views';
+    const META_WORDS = ACECRAWL_META_PREFIX . 'ret_words';
+    const META_LINKS = ACECRAWL_META_PREFIX . 'ret_links';
+    const META_BUILT = ACECRAWL_META_PREFIX . 'ret_built';
     /** Admin query cache tag (Ace Redis Cache) for the report's counts; bumped wherever the meta is written. */
     const CACHE_TAG  = 'acecrawl_retention';
 
@@ -1630,7 +1630,7 @@ class AceCrawlRetentionReport {
     /* ---- Admin ---------------------------------------------------------------------------------- */
 
     public static function add_menu() {
-        add_submenu_page( 'ace-seo', 'Retention', 'Retention', 'manage_options', 'ace-seo-retention', array( __CLASS__, 'render' ) );
+        add_submenu_page( 'acecrawl', 'Retention', 'Retention', 'manage_options', 'acecrawl-retention', array( __CLASS__, 'render' ) );
     }
 
     public static function handle_build() {
@@ -1645,7 +1645,7 @@ class AceCrawlRetentionReport {
             $overrides['days'] = max( 7, min( 480, (int) $_POST['days'] ) );
         }
         self::start( $overrides );
-        wp_safe_redirect( admin_url( 'admin.php?page=ace-seo-retention' ) );
+        wp_safe_redirect( admin_url( 'admin.php?page=acecrawl-retention' ) );
         exit;
     }
 
@@ -1655,7 +1655,7 @@ class AceCrawlRetentionReport {
         }
         $msg = self::resume() ? 'The build has been queued to continue from where it stopped.' : 'The build did not need resuming.';
         set_transient( 'acecrawl_retention_msg_' . get_current_user_id(), $msg, 60 );
-        wp_safe_redirect( admin_url( 'admin.php?page=ace-seo-retention' ) );
+        wp_safe_redirect( admin_url( 'admin.php?page=acecrawl-retention' ) );
         exit;
     }
 
@@ -1705,12 +1705,12 @@ class AceCrawlRetentionReport {
                 $parts[] = 'Report schedule not saved: ' . $schedule->get_error_message() . ' Everything else was saved.';
             }
         }
-        if ( ! empty( $in['ace_json'] ) ) {
+        if ( ! empty( $in['acecrawl_json'] ) ) {
             // The shared save bar posted this; it reloads the tab so accepted rules and the hold table re-render.
             wp_send_json_success( array( 'message' => implode( ' ', $parts ), 'reload' => true ) );
         }
         set_transient( 'acecrawl_retention_msg_' . get_current_user_id(), implode( ' ', $parts ), 60 );
-        wp_safe_redirect( admin_url( 'admin.php?page=ace-seo-settings#retention' ) );
+        wp_safe_redirect( admin_url( 'admin.php?page=acecrawl-settings#retention' ) );
         exit;
     }
 
@@ -1724,7 +1724,7 @@ class AceCrawlRetentionReport {
             AceCrawlViewTracker::maybe_install();
         }
         set_transient( 'acecrawl_retention_msg_' . get_current_user_id(), 'Report settings saved.', 60 );
-        wp_safe_redirect( admin_url( 'admin.php?page=ace-seo-settings#retention/retention-report' ) );
+        wp_safe_redirect( admin_url( 'admin.php?page=acecrawl-settings#retention/retention-report' ) );
         exit;
     }
 
@@ -1734,7 +1734,7 @@ class AceCrawlRetentionReport {
         }
         AceCrawlRetentionActions::save_front_settings( AceCrawlInput::post( self::settings_fields() ) );
         set_transient( 'acecrawl_retention_msg_' . get_current_user_id(), 'Front-end settings for retained posts saved. Cached pages pick them up as they expire or are purged.', 60 );
-        wp_safe_redirect( admin_url( 'admin.php?page=ace-seo-settings#retention/retention-readers' ) );
+        wp_safe_redirect( admin_url( 'admin.php?page=acecrawl-settings#retention/retention-readers' ) );
         exit;
     }
 
@@ -1747,9 +1747,9 @@ class AceCrawlRetentionReport {
         $o    = class_exists( 'AceCrawlRetentionActions' ) ? AceCrawlRetentionActions::options() : array();
         $year = (int) gmdate( 'Y' ) - 2;
         $links = array(
-            'retained'  => array( __( 'Retained: old posts still being read, most read first', 'ace-crawl-enhancer' ), add_query_arg( array( 'post_type' => 'post', 'ace_ret' => 'retained', 'orderby' => 'ace_seo_ret_views', 'order' => 'desc' ), $base ) ),
-            'candidate' => array( __( 'Candidates for review: older posts with no recorded visits and less text', 'ace-crawl-enhancer' ), add_query_arg( array( 'post_type' => 'post', 'ace_ret' => 'candidate' ), $base ) ),
-            'before'    => array( /* translators: %d: year. */ sprintf( __( 'Everything published before %d', 'ace-crawl-enhancer' ), $year ), add_query_arg( array( 'post_type' => 'post', 'post_status' => 'publish', 'ace_before' => $year . '-01-01' ), $base ) ),
+            'retained'  => array( __( 'Retained: old posts still being read, most read first', 'ace-crawl-enhancer' ), add_query_arg( array( 'post_type' => 'post', 'acecrawl_ret' => 'retained', 'orderby' => 'acecrawl_ret_views', 'order' => 'desc' ), $base ) ),
+            'candidate' => array( __( 'Candidates for review: older posts with no recorded visits and less text', 'ace-crawl-enhancer' ), add_query_arg( array( 'post_type' => 'post', 'acecrawl_ret' => 'candidate' ), $base ) ),
+            'before'    => array( /* translators: %d: year. */ sprintf( __( 'Everything published before %d', 'ace-crawl-enhancer' ), $year ), add_query_arg( array( 'post_type' => 'post', 'post_status' => 'publish', 'acecrawl_before' => $year . '-01-01' ), $base ) ),
         );
         return apply_filters( 'acecrawl_retention_shareable_links', $links, $o );
     }
@@ -1759,7 +1759,7 @@ class AceCrawlRetentionReport {
             wp_die( 'Not allowed.' );
         }
         self::clear();
-        wp_safe_redirect( admin_url( 'admin.php?page=ace-seo-retention' ) );
+        wp_safe_redirect( admin_url( 'admin.php?page=acecrawl-retention' ) );
         exit;
     }
 
@@ -1783,7 +1783,7 @@ class AceCrawlRetentionReport {
         $result = AceCrawlRetentionActions::apply( $ids, $action, $args, 'admin' );
         $msg    = '' !== $result['error'] ? $result['error'] : sprintf( '%s: applied to %s post(s), %s skipped.', AceCrawlRetentionActions::ACTIONS[ $action ] ?? $action, number_format_i18n( $result['applied'] ), number_format_i18n( $result['skipped'] ) );
         set_transient( 'acecrawl_retention_msg_' . get_current_user_id(), $msg, 60 );
-        wp_safe_redirect( admin_url( 'admin.php?page=ace-seo-retention' . ( $bucket ? '&bucket=' . $bucket : '' ) ) );
+        wp_safe_redirect( admin_url( 'admin.php?page=acecrawl-retention' . ( $bucket ? '&bucket=' . $bucket : '' ) ) );
         exit;
     }
 
@@ -1793,7 +1793,7 @@ class AceCrawlRetentionReport {
         }
         AceCrawlRetentionActions::save_options( AceCrawlInput::post( self::settings_fields() ) );
         set_transient( 'acecrawl_retention_msg_' . get_current_user_id(), 'Notice and search expiry rules saved. Cached pages pick them up as they expire or are purged.', 60 );
-        wp_safe_redirect( admin_url( 'admin.php?page=ace-seo-settings#retention/retention-notice' ) );
+        wp_safe_redirect( admin_url( 'admin.php?page=acecrawl-settings#retention/retention-notice' ) );
         exit;
     }
 
@@ -1815,7 +1815,7 @@ class AceCrawlRetentionReport {
             $msg = $r['applied'] ? 'Redirect set for post ' . $id . '.' : 'Not applied (' . ( $r['error'] ?: 'a post cannot redirect to itself' ) . ').';
         }
         set_transient( 'acecrawl_retention_msg_' . get_current_user_id(), $msg, 60 );
-        wp_safe_redirect( admin_url( 'admin.php?page=ace-seo-retention#redirects' ) );
+        wp_safe_redirect( admin_url( 'admin.php?page=acecrawl-retention#redirects' ) );
         exit;
     }
 
@@ -1914,14 +1914,14 @@ class AceCrawlRetentionReport {
                     <span class="ace-retention-card-number"><?php echo esc_html( number_format_i18n( (int) $tiers['retained'] ) ); ?></span>
                     <span class="ace-retention-card-sub">Somebody read them in the period. How often, on average:</span>
                     <ul>
-                        <?php foreach ( $rlabels as $r => $rl ) : ?><li><a href="<?php echo esc_url( add_query_arg( 'ace_ret', $r, $posts ) ); ?>"><?php echo esc_html( preg_replace( '/ \(.*$/', '', $rl ) ); ?></a>: <?php echo esc_html( number_format_i18n( (int) $ranks[ $r ] ) ); ?></li><?php endforeach; ?>
+                        <?php foreach ( $rlabels as $r => $rl ) : ?><li><a href="<?php echo esc_url( add_query_arg( 'acecrawl_ret', $r, $posts ) ); ?>"><?php echo esc_html( preg_replace( '/ \(.*$/', '', $rl ) ); ?></a>: <?php echo esc_html( number_format_i18n( (int) $ranks[ $r ] ) ); ?></li><?php endforeach; ?>
                     </ul>
                 </div>
                 <div class="ace-retention-card is-update">
                     <span class="ace-retention-card-title"><span class="dashicons dashicons-edit"></span>Worth checking for an update</span>
                     <span class="ace-retention-card-number"><?php echo esc_html( number_format_i18n( (int) ( $buckets['refresh'] ?? 0 ) ) ); ?></span>
                     <span class="ace-retention-card-sub">People see them in search but few click. A suggestion to look, not a finding that anything is wrong.</span>
-                    <span class="ace-retention-card-link"><a class="button" href="<?php echo esc_url( admin_url( 'admin.php?page=ace-seo-retention&bucket=refresh' ) ); ?>">Review these</a></span>
+                    <span class="ace-retention-card-link"><a class="button" href="<?php echo esc_url( admin_url( 'admin.php?page=acecrawl-retention&bucket=refresh' ) ); ?>">Review these</a></span>
                 </div>
                 <div class="ace-retention-card is-held">
                     <span class="ace-retention-card-title"><span class="dashicons dashicons-clock"></span><?php echo esc_html( $labels['unknown'] ); ?></span>
@@ -1934,13 +1934,13 @@ class AceCrawlRetentionReport {
                         <?php if ( $holds['missing'] ) : ?><li><?php echo esc_html( number_format_i18n( $holds['missing'] ) ); ?> have no visitor data</li><?php endif; ?>
                         <?php if ( ! $held ) : ?><li>Nothing is held.</li><?php endif; ?>
                     </ul>
-                    <?php if ( $held ) : ?><span class="ace-retention-card-link"><a class="button" href="<?php echo esc_url( add_query_arg( 'ace_ret', 'unknown', $posts ) ); ?>">See these posts</a></span><?php endif; ?>
+                    <?php if ( $held ) : ?><span class="ace-retention-card-link"><a class="button" href="<?php echo esc_url( add_query_arg( 'acecrawl_ret', 'unknown', $posts ) ); ?>">See these posts</a></span><?php endif; ?>
                 </div>
                 <div class="ace-retention-card is-quiet">
                     <span class="ace-retention-card-title"><span class="dashicons dashicons-hidden"></span><?php echo esc_html( $labels['dormant'] ); ?></span>
                     <span class="ace-retention-card-number"><?php echo esc_html( number_format_i18n( $quiet ) ); ?></span>
                     <span class="ace-retention-card-sub">No visits and no search clicks in the period<?php echo (int) $tiers['candidate'] ? ', including ' . esc_html( number_format_i18n( (int) $tiers['candidate'] ) ) . ' short posts' : ''; ?>. Quiet is not the same as worthless.</span>
-                    <?php if ( $quiet ) : ?><span class="ace-retention-card-link"><a class="button" href="<?php echo esc_url( add_query_arg( 'ace_ret', 'dormant', $posts ) ); ?>">See these posts</a></span><?php endif; ?>
+                    <?php if ( $quiet ) : ?><span class="ace-retention-card-link"><a class="button" href="<?php echo esc_url( add_query_arg( 'acecrawl_ret', 'dormant', $posts ) ); ?>">See these posts</a></span><?php endif; ?>
                 </div>
             </div>
             <?php if ( is_array( $share ) && ! empty( $share['total'] ) ) : ?>
@@ -1949,8 +1949,8 @@ class AceCrawlRetentionReport {
             <div class="ace-retention-next-steps">
                 <strong>What to do next</strong>
                 <ol>
-                    <li><a href="<?php echo esc_url( admin_url( 'admin.php?page=ace-seo-retention&bucket=refresh' ) ); ?>">Start with the posts worth updating</a>: they already have an audience in search.</li>
-                    <?php if ( $holds['timing'] ) : ?><li><a href="<?php echo esc_url( admin_url( 'admin.php?page=ace-seo-settings#retention/retention-report' ) ); ?>">Accept or set timing rules for categories</a> so the held posts can be judged; the settings tab suggests rules from this site's own data.</li><?php endif; ?>
+                    <li><a href="<?php echo esc_url( admin_url( 'admin.php?page=acecrawl-retention&bucket=refresh' ) ); ?>">Start with the posts worth updating</a>: they already have an audience in search.</li>
+                    <?php if ( $holds['timing'] ) : ?><li><a href="<?php echo esc_url( admin_url( 'admin.php?page=acecrawl-settings#retention/retention-report' ) ); ?>">Accept or set timing rules for categories</a> so the held posts can be judged; the settings tab suggests rules from this site's own data.</li><?php endif; ?>
                     <li>Groups and suggestions overlap: a post can be read weekly and still be worth an update. Decide with the client; this report only describes.</li>
                     <?php if ( class_exists( 'AceCrawlSheets' ) && AceCrawlSheets::configured() ) : ?><li><a href="<?php echo esc_url( AceCrawlSheets::sheet_url() ); ?>" target="_blank" rel="noopener noreferrer">Open the Google Sheet</a> for the full list with readership bands, timing and reasons.</li><?php endif; ?>
                 </ol>
@@ -1970,9 +1970,9 @@ class AceCrawlRetentionReport {
         $paged = max( 1, (int) $paged );
         ?>
                 <ul class="subsubsub" style="margin-bottom:1em">
-                    <li><a href="<?php echo esc_url( admin_url( 'admin.php?page=ace-seo-retention#retention-rows' ) ); ?>" <?php echo '' === $bucket ? 'class="current"' : ''; ?>>All <span class="count">(<?php echo esc_html( number_format_i18n( array_sum( $counts ) ) ); ?>)</span></a> |</li>
+                    <li><a href="<?php echo esc_url( admin_url( 'admin.php?page=acecrawl-retention#retention-rows' ) ); ?>" <?php echo '' === $bucket ? 'class="current"' : ''; ?>>All <span class="count">(<?php echo esc_html( number_format_i18n( array_sum( $counts ) ) ); ?>)</span></a> |</li>
                     <?php foreach ( self::BUCKETS as $i => $b ) : ?>
-                        <li><a href="<?php echo esc_url( admin_url( 'admin.php?page=ace-seo-retention&bucket=' . $b . '#retention-rows' ) ); ?>" <?php echo $bucket === $b ? 'class="current"' : ''; ?>><?php echo esc_html( $labels[ $b ] ); ?> <span class="count">(<?php echo esc_html( number_format_i18n( $counts[ $b ] ) ); ?>)</span></a><?php echo $i < count( self::BUCKETS ) - 1 ? ' |' : ''; ?></li>
+                        <li><a href="<?php echo esc_url( admin_url( 'admin.php?page=acecrawl-retention&bucket=' . $b . '#retention-rows' ) ); ?>" <?php echo $bucket === $b ? 'class="current"' : ''; ?>><?php echo esc_html( $labels[ $b ] ); ?> <span class="count">(<?php echo esc_html( number_format_i18n( $counts[ $b ] ) ); ?>)</span></a><?php echo $i < count( self::BUCKETS ) - 1 ? ' |' : ''; ?></li>
                     <?php endforeach; ?>
                 </ul>
                 <div style="clear:both"></div>
@@ -2030,7 +2030,7 @@ class AceCrawlRetentionReport {
                 $pages = (int) ceil( $total / $per );
                 if ( $pages > 1 ) {
                     echo '<p class="tablenav-pages" style="margin-top:1em">' . wp_kses_post( (string) paginate_links( array(
-                        'base'    => add_query_arg( array( 'page' => 'ace-seo-retention', 'bucket' => $bucket, 'paged' => '%#%' ), admin_url( 'admin.php' ) ) . '#retention-rows',
+                        'base'    => add_query_arg( array( 'page' => 'acecrawl-retention', 'bucket' => $bucket, 'paged' => '%#%' ), admin_url( 'admin.php' ) ) . '#retention-rows',
                         'format'  => '',
                         'current' => $paged,
                         'total'   => $pages,
@@ -2107,7 +2107,7 @@ class AceCrawlRetentionReport {
 
     /** Notes a user has dismissed, by hash of their text, so a note returns only if it changes. */
     public static function dismissed_notes() {
-        $d = get_user_meta( get_current_user_id(), 'ace_seo_retention_dismissed', true );
+        $d = get_user_meta( get_current_user_id(), ACECRAWL_USER_META_PREFIX . 'retention_dismissed', true );
         return is_array( $d ) ? array_values( array_map( 'strval', $d ) ) : array();
     }
 
@@ -2123,7 +2123,7 @@ class AceCrawlRetentionReport {
         } elseif ( preg_match( '/^[a-f0-9]{32}$/', $hash ) ) {
             $list[] = $hash;
         }
-        update_user_meta( get_current_user_id(), 'ace_seo_retention_dismissed', array_values( array_unique( $list ) ) );
+        update_user_meta( get_current_user_id(), ACECRAWL_USER_META_PREFIX . 'retention_dismissed', array_values( array_unique( $list ) ) );
         wp_send_json_success( array( 'dismissed' => count( $list ) ) );
     }
 
@@ -2233,7 +2233,7 @@ class AceCrawlRetentionReport {
             <details class="ace-retention-acc">
                 <summary>Advanced: timing preview and other lists</summary>
                 <div class="ace-retention-acc-body">
-                    <p><a class="button" href="<?php echo esc_url( admin_url( 'admin.php?page=ace-seo-retention&evidence_preview=1' ) ); ?>">Preview event timing and suggestion overlaps</a></p>
+                    <p><a class="button" href="<?php echo esc_url( admin_url( 'admin.php?page=acecrawl-retention&evidence_preview=1' ) ); ?>">Preview event timing and suggestion overlaps</a></p>
                     <p class="description">Read-only; the saved report remains unchanged.</p>
                     <ul style="list-style:disc;margin-left:1.4em">
                         <?php foreach ( self::shareable_links() as $link ) : ?><li><a href="<?php echo esc_url( $link[1] ); ?>"><?php echo esc_html( $link[0] ); ?></a></li><?php endforeach; ?>
@@ -2254,7 +2254,7 @@ class AceCrawlRetentionReport {
         }
         if ( ! empty( $_GET['evidence_preview'] ) ) {
             require_once __DIR__ . '/class-ace-seo-retention-evidence-view.php';
-            echo '<div class="wrap"><h1>Retention evidence preview</h1><p><a href="' . esc_url( admin_url( 'admin.php?page=ace-seo-retention' ) ) . '">Back to the saved report</a></p>';
+            echo '<div class="wrap"><h1>Retention evidence preview</h1><p><a href="' . esc_url( admin_url( 'admin.php?page=acecrawl-retention' ) ) . '">Back to the saved report</a></p>';
             AceCrawl_Retention_Evidence_View::render();
             echo '</div>';
             return;
@@ -2279,7 +2279,7 @@ class AceCrawlRetentionReport {
             <?php
             $live = self::progress_payload();
             wp_enqueue_script( 'acecrawl-retention-dashboard', ACECRAWL_URL . 'assets/js/retention-dashboard.js', array(), ACECRAWL_VERSION, true );
-            wp_localize_script( 'acecrawl-retention-dashboard', 'aceSeoRetentionLive', array( 'ajaxUrl' => admin_url( 'admin-ajax.php' ), 'nonce' => wp_create_nonce( 'acecrawl_retention_live' ), 'labels' => self::phase_labels(), 'states' => array( 'idle' => self::state_label( 'idle' ), 'queued' => self::state_label( 'queued' ), 'running' => self::state_label( 'running' ), 'interrupted' => self::state_label( 'interrupted' ), 'error' => self::state_label( 'error' ), 'done' => self::state_label( 'done' ) ) ) );
+            wp_localize_script( 'acecrawl-retention-dashboard', 'acecrawlRetentionLive', array( 'ajaxUrl' => admin_url( 'admin-ajax.php' ), 'nonce' => wp_create_nonce( 'acecrawl_retention_live' ), 'labels' => self::phase_labels(), 'states' => array( 'idle' => self::state_label( 'idle' ), 'queued' => self::state_label( 'queued' ), 'running' => self::state_label( 'running' ), 'interrupted' => self::state_label( 'interrupted' ), 'error' => self::state_label( 'error' ), 'done' => self::state_label( 'done' ) ) ) );
             ?>
             <div class="ace-retention-layout">
             <div class="ace-retention-main">
@@ -2293,7 +2293,7 @@ class AceCrawlRetentionReport {
                 <?php if ( $built ) : ?>
                     <a class="button" href="<?php echo esc_url( wp_nonce_url( admin_url( 'admin-post.php?action=acecrawl_retention_export' . ( $bucket ? '&bucket=' . $bucket : '' ) ), 'acecrawl_retention_export' ) ); ?>">Download as CSV<?php echo $bucket ? ' (' . esc_html( $labels[ $bucket ] ) . ')' : ''; ?></a>
                 <?php endif; ?>
-                <a class="button" href="<?php echo esc_url( admin_url( 'admin.php?page=ace-seo-settings#retention' ) ); ?>">Settings</a>
+                <a class="button" href="<?php echo esc_url( admin_url( 'admin.php?page=acecrawl-settings#retention' ) ); ?>">Settings</a>
                 <a href="#retention-help">What the words mean</a>
             </div>
             <p class="description ace-retention-controls-note">Checking again uses the saved settings and takes a while on a large site; it runs in the background and this page shows its progress. It updates groups and suggestions, never the changes already applied.</p>
@@ -2327,7 +2327,7 @@ class AceCrawlRetentionReport {
 
             <section class="ace-retention-section" id="redirects">
             <h2>Redirects and unavailable pages <span class="ace-retention-acc-count"><?php echo esc_html( number_format_i18n( count( (array) AceCrawlRetentionActions::redirects( 500 ) ) ) ); ?></span></h2>
-            <p><a href="<?php echo esc_url( admin_url( 'admin.php?page=ace-seo-redirects' ) ); ?>">Open Redirect Manager</a> to search posts, choose redirect types, set expiry dates, pause rules and review their age. The legacy tools below create permanent redirects; the manager shows their current lifecycle state.</p>
+            <p><a href="<?php echo esc_url( admin_url( 'admin.php?page=acecrawl-redirects' ) ); ?>">Open Redirect Manager</a> to search posts, choose redirect types, set expiry dates, pause rules and review their age. The legacy tools below create permanent redirects; the manager shows their current lifecycle state.</p>
             <details class="ace-retention-detail"><summary>Administrator tools: redirects and unavailable pages</summary>
             <form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" style="display:flex;gap:.5em;flex-wrap:wrap;align-items:center;margin-bottom:1em">
                 <?php wp_nonce_field( 'acecrawl_retention_redirect' ); ?>

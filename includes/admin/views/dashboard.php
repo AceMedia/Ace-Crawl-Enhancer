@@ -48,7 +48,7 @@ if (!defined('ABSPATH')) {
                             <span class="dashicons dashicons-admin-page"></span>
                             Optimize Pages
                         </a>
-                        <a href="<?php echo esc_url( admin_url('admin.php?page=ace-seo-settings') ); ?>" class="ace-seo-action-button">
+                        <a href="<?php echo esc_url( admin_url('admin.php?page=acecrawl-settings') ); ?>" class="ace-seo-action-button">
                             <span class="dashicons dashicons-admin-settings"></span>
                             Plugin Settings
                         </a>
@@ -176,7 +176,7 @@ if (!defined('ABSPATH')) {
                 </div>
                 <div class="ace-seo-card-body">
 <?php if ( class_exists( 'AceCrawlSearchConsole' ) && AceCrawlSearchConsole::is_ready() ) : ?>
-                    <div id="ace-gsc-panel" data-rest="<?php echo esc_url( rest_url( 'ace-seo/v1/google/search-console/' ) ); ?>" data-nonce="<?php echo esc_attr( wp_create_nonce( 'wp_rest' ) ); ?>">
+                    <div id="ace-gsc-panel" data-rest="<?php echo esc_url( rest_url( ACECRAWL_REST_NAMESPACE . '/google/search-console/' ) ); ?>" data-nonce="<?php echo esc_attr( wp_create_nonce( 'wp_rest' ) ); ?>">
                         <div class="ace-gsc-totals" id="ace-gsc-totals">
                             <div class="ace-loading"><div class="ace-spinner"></div><p>Loading search performance...</p></div>
                         </div>

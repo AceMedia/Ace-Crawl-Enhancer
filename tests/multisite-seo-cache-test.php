@@ -1,7 +1,7 @@
 <?php
 /** Real frontend class and runtime class declaration; synthetic WordPress options/term APIs. */
 if(PHP_SAPI!=='cli'||defined('ABSPATH')){exit(1);}
-define('ABSPATH',__DIR__.'/');define('ACECRAWL_META_PREFIX','_ace_seo_');define('ACECRAWL_VERSION','fixture');
+define('ABSPATH',__DIR__.'/');define('ACECRAWL_META_PREFIX','_acecrawl_');define('ACECRAWL_VERSION','fixture');
 $blog=1;$checks=0;$reads=[];$written=[];
 function get_current_blog_id(){global $blog;return $blog;}
 function get_option($name,$default=[]){global $blog,$reads;$reads[$blog][$name]=($reads[$blog][$name]??0)+1;if($name==='acecrawl_options')return ['organization'=>['name'=>'Brand '.$blog,'url'=>'https://brand-'.$blog.'.invalid']];if($name==='wpseo_taxonomy_meta')return ['product_cat'=>[$blog===1?44:45=>['wpseo_title'=>'Legacy '.$blog]]];return $default;}
@@ -50,7 +50,7 @@ try{
     $publisher_two=$publisher->invoke($frontend);check($publisher_two['name']==='Brand 2'&&$publisher_two['url']==='https://brand-2.invalid','publisher belongs to second blog');
     check(AceCrawlEnhancer::get_taxonomy_meta(42,'product_cat','desc')==='Term 2','same term ID keeps second blog metadata');
     check(AceCrawlEnhancer::get_taxonomy_meta(45,'product_cat','title')==='Legacy 2','legacy option belongs to second blog');
-    check(isset($written[1][44]['_ace_seo_title'],$written[2][45]['_ace_seo_title'])&&!isset($written[2][44]),'legacy migration writes only the current blog');
+    check(isset($written[1][44]['_acecrawl_title'],$written[2][45]['_acecrawl_title'])&&!isset($written[2][44]),'legacy migration writes only the current blog');
     $blog=1;check($options->invoke($frontend)===$one&&$publisher->invoke($frontend)===$publisher_one,'restoring context restores first options and publisher');
     check(AceCrawlEnhancer::get_taxonomy_meta(42,'product_cat','desc')==='Term 1','restored term metadata retained');
     check(AceCrawlEnhancer::get_taxonomy_meta(99,'product_cat','desc')==='','legitimate empty metadata retained');

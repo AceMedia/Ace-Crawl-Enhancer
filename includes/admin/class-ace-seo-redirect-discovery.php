@@ -64,7 +64,7 @@ class AceCrawlRedirectDiscovery {
             foreach ( array_slice( $terms, 0, self::LIMIT ) as $term ) {
                 $url = get_term_link( $term );
                 if ( is_wp_error( $url ) ) { continue; }
-                $blocked = '' !== (string) get_term_meta( $term->term_id, '_ace_seo_redirect', true );
+                $blocked = '' !== (string) get_term_meta( $term->term_id, ACECRAWL_META_PREFIX . 'redirect', true );
                 $items[] = array( 'title' => $term->name, 'url' => $url, 'type' => $allowed[ 'term:' . $term->taxonomy ],
                     'blocked' => $blocked, 'note' => $blocked ? 'Has an archive redirect rule. Review that rule before choosing this archive.' : '' );
             }
@@ -75,8 +75,8 @@ class AceCrawlRedirectDiscovery {
     public static function render( $tab ) {
         if ( ! current_user_can( 'manage_options' ) ) { return; }
         $page = max( 1, absint( $_GET['paged'] ?? 1 ) );
-        $settings_url = admin_url( 'admin.php?page=ace-seo-settings#retention/retention-report' );
-        $report_url = admin_url( 'admin.php?page=ace-seo-retention' );
+        $settings_url = admin_url( 'admin.php?page=acecrawl-settings#retention/retention-report' );
+        $report_url = admin_url( 'admin.php?page=acecrawl-retention' );
         $options = AceCrawlRetentionActions::options();
         include __DIR__ . '/views/redirect-' . ( 'auto' === $tab ? 'auto' : 'suggestions' ) . '.php';
     }
@@ -85,7 +85,7 @@ class AceCrawlRedirectDiscovery {
         echo '<p class="ace-redirect-pagination">';
         foreach ( array( -1 => 'Previous page', 1 => 'Next page' ) as $offset => $label ) {
             if ( ( -1 === $offset && $page <= 1 ) || ( 1 === $offset && ! $more ) ) { continue; }
-            $args = array_merge( $extra, array( 'page' => 'ace-seo-redirects', 'tab' => $tab, 'paged' => $page + $offset ) );
+            $args = array_merge( $extra, array( 'page' => 'acecrawl-redirects', 'tab' => $tab, 'paged' => $page + $offset ) );
             echo '<a class="button" href="' . esc_url( add_query_arg( $args, admin_url( 'admin.php' ) ) ) . '">' . esc_html( $label ) . '</a> ';
         }
         echo '</p>';

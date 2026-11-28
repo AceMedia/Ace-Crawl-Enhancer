@@ -4,7 +4,7 @@
  */
 (function () {
     'use strict';
-    var cfg = window.aceSeoRetentionLive || {};
+    var cfg = window.acecrawlRetentionLive || {};
     var panel = document.getElementById('ace-retention-progress');
 
     function fmt(n) { return Number(n || 0).toLocaleString(); }

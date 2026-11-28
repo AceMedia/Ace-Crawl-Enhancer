@@ -41,7 +41,7 @@ class AceCrawlDashboard {
      */
     public function render_performance_widget() {
         if ( ! class_exists( 'AceCrawlApiHelper' ) || ! AceCrawlApiHelper::is_performance_monitoring_enabled() ) {
-            echo '<p>PageSpeed monitoring is not enabled. <a href="' . esc_url( admin_url( 'admin.php?page=ace-seo-settings' ) ) . '">Configure it here</a>.</p>';
+            echo '<p>PageSpeed monitoring is not enabled. <a href="' . esc_url( admin_url( 'admin.php?page=acecrawl-settings' ) ) . '">Configure it here</a>.</p>';
             return;
         }
         
@@ -129,7 +129,7 @@ class AceCrawlDashboard {
         
         // Quick actions
         echo '<div class="ace-dashboard-actions">';
-        echo '<a href="' . esc_url( admin_url( 'admin.php?page=ace-seo-settings' ) ) . '" class="button">Settings</a>';
+        echo '<a href="' . esc_url( admin_url( 'admin.php?page=acecrawl-settings' ) ) . '" class="button">Settings</a>';
         echo '<button type="button" class="button button-primary" onclick="triggerPerformanceCheck()">Run Check Now</button>';
         echo '</div>';
         

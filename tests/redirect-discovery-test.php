@@ -35,7 +35,7 @@ try {
     discovery_check( 6 === count( $find( array_keys( $types ) )['items'] ), 'Mixed search returns all requested content kinds' );
     update_post_meta( $ids[0], AceCrawlRetentionActions::META_REDIRECT, get_permalink( $ids[1] ) );
     discovery_check( $find( array( 'post:post' ) )['items'][0]['blocked'], 'Redirecting posts cannot be selected as destinations' );
-    update_term_meta( $terms['category'], '_ace_seo_redirect', (string) $terms['post_tag'] );
+    update_term_meta( $terms['category'], '_acecrawl_redirect', (string) $terms['post_tag'] );
     discovery_check( $find( array( 'term:category' ) )['items'][0]['blocked'], 'Archive rules are flagged before choosing a destination' );
     foreach ( array( array(), array( 'post:discovery_hidden' ), array( 'term:invalid' ), array( array() ) ) as $invalid ) { discovery_check( is_wp_error( $find( $invalid ) ), 'Invalid or empty type selection is rejected' ); }
     discovery_check( is_wp_error( AceCrawlRedirectDiscovery::destinations( array( 'search' => array(), 'types' => array( 'post:post' ) ) ) ), 'Malformed search rejected' );

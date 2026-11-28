@@ -134,8 +134,8 @@ class AceCrawlSiteKit {
         $wpdb->query(
             $wpdb->prepare(
                 "DELETE FROM {$wpdb->options} WHERE option_name LIKE %s OR option_name LIKE %s",
-                $wpdb->esc_like( '_transient_ace_seo_sitekit_token_' ) . '%',
-                $wpdb->esc_like( '_transient_timeout_ace_seo_sitekit_token_' ) . '%'
+                $wpdb->esc_like( '_transient_acecrawl_sitekit_token_' ) . '%',
+                $wpdb->esc_like( '_transient_timeout_acecrawl_sitekit_token_' ) . '%'
             )
         );
     }

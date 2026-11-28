@@ -83,7 +83,7 @@ class AceCrawlSheets {
         }
         $msg = self::save_settings( $input );
         set_transient( 'acecrawl_retention_msg_' . get_current_user_id(), $msg, 60 );
-        wp_safe_redirect( admin_url( 'admin.php?page=ace-seo-settings#retention/retention-sheets' ) );
+        wp_safe_redirect( admin_url( 'admin.php?page=acecrawl-settings#retention/retention-sheets' ) );
         exit;
     }
 
@@ -202,10 +202,10 @@ class AceCrawlSheets {
         }
         $key = self::settings()['key'];
         if ( empty( $key['client_email'] ) || empty( $key['private_key'] ) ) {
-            return new WP_Error( 'ace_sheets_key', 'No service account key is set.' );
+            return new WP_Error( 'acecrawl_sheets_key', 'No service account key is set.' );
         }
         if ( ! function_exists( 'openssl_sign' ) ) {
-            return new WP_Error( 'ace_sheets_openssl', 'Google Sheets needs the PHP OpenSSL extension. Ask your host to enable it.' );
+            return new WP_Error( 'acecrawl_sheets_openssl', 'Google Sheets needs the PHP OpenSSL extension. Ask your host to enable it.' );
         }
         $aud  = self::token_uri( $key['token_uri'] ?? '' );
         $now  = time();
@@ -221,7 +221,7 @@ class AceCrawlSheets {
         ) ) );
         $sig = '';
         if ( ! openssl_sign( $jwt, $sig, $key['private_key'], 'sha256WithRSAEncryption' ) ) {
-            return new WP_Error( 'ace_sheets_key', 'The private key could not sign a request.' );
+            return new WP_Error( 'acecrawl_sheets_key', 'The private key could not sign a request.' );
         }
         $res = wp_remote_post( $aud, array(
             'timeout' => 15,
@@ -232,7 +232,7 @@ class AceCrawlSheets {
         ) );
         $body = is_wp_error( $res ) ? null : json_decode( wp_remote_retrieve_body( $res ), true );
         if ( empty( $body['access_token'] ) ) {
-            return new WP_Error( 'ace_sheets_auth', is_wp_error( $res ) ? $res->get_error_message() : ( $body['error_description'] ?? 'Google did not issue a token.' ) );
+            return new WP_Error( 'acecrawl_sheets_auth', is_wp_error( $res ) ? $res->get_error_message() : ( $body['error_description'] ?? 'Google did not issue a token.' ) );
         }
         set_transient( self::TOKEN_KEY, $body['access_token'], max( 60, (int) ( $body['expires_in'] ?? 3600 ) - 300 ) );
         return $body['access_token'];
@@ -263,10 +263,10 @@ class AceCrawlSheets {
             if ( 403 === $code || 404 === $code ) {
                 $msg .= ' (is the spreadsheet shared with ' . self::account_email() . ' as an Editor?)';
             }
-            return new WP_Error( 'ace_sheets_api', $msg );
+            return new WP_Error( 'acecrawl_sheets_api', $msg );
         }
         if ( $code < 200 || ! is_array( $data ) ) {
-            return new WP_Error( 'ace_sheets_response', 'Google returned an unreadable response. The export could not be confirmed.' );
+            return new WP_Error( 'acecrawl_sheets_response', 'Google returned an unreadable response. The export could not be confirmed.' );
         }
         return $data;
     }
@@ -289,7 +289,7 @@ class AceCrawlSheets {
         }
         $created = $res['replies'][0]['addSheet']['properties']['title'] ?? null;
         if ( ! is_string( $created ) || '' === $created ) {
-            return new WP_Error( 'ace_sheets_response', 'Google did not confirm the new export tab. Check the spreadsheet before trying again.' );
+            return new WP_Error( 'acecrawl_sheets_response', 'Google did not confirm the new export tab. Check the spreadsheet before trying again.' );
         }
         return $created;
     }
@@ -315,7 +315,7 @@ class AceCrawlSheets {
             return $res;
         }
         if ( ! isset( $res['updates']['updatedRows'] ) || (int) $res['updates']['updatedRows'] !== count( $rows ) ) {
-            return new WP_Error( 'ace_sheets_incomplete', 'Google did not confirm all rows in this batch. The export tab may be incomplete; check it before starting a new export.' );
+            return new WP_Error( 'acecrawl_sheets_incomplete', 'Google did not confirm all rows in this batch. The export tab may be incomplete; check it before starting a new export.' );
         }
         return true;
     }
@@ -332,20 +332,20 @@ class AceCrawlSheets {
             return $existing;
         }
         if ( ! isset( $existing['sheets'] ) || ! is_array( $existing['sheets'] ) ) {
-            return new WP_Error( 'ace_sheets_response', 'Google did not return the tab list. No new tab was created.' );
+            return new WP_Error( 'acecrawl_sheets_response', 'Google did not return the tab list. No new tab was created.' );
         }
         foreach ( $existing['sheets'] as $sheet ) {
             $properties = $sheet['properties'] ?? array();
             if ( (int) ( $properties['sheetId'] ?? -1 ) === (int) $tab_id || ( $properties['title'] ?? '' ) === $title ) {
                 return (int) ( $properties['sheetId'] ?? -1 ) === (int) $tab_id && ( $properties['title'] ?? '' ) === $title
                     ? true
-                    : new WP_Error( 'ace_sheets_tab_conflict', 'The snapshot tab name or ID belongs to another tab. No existing tab was overwritten.' );
+                    : new WP_Error( 'acecrawl_sheets_tab_conflict', 'The snapshot tab name or ID belongs to another tab. No existing tab was overwritten.' );
             }
         }
         if ( ! $allow_create ) {
-            return new WP_Error( 'ace_sheets_tab_missing', 'The unfinished report tab was removed. The current report has not changed.' );
+            return new WP_Error( 'acecrawl_sheets_tab_missing', 'The unfinished report tab was removed. The current report has not changed.' );
         }
-        if ( is_callable( $may_write ) && ! $may_write() ) { return new WP_Error( 'ace_sheets_stopped', 'The refresh was stopped before creating its working copy.' ); }
+        if ( is_callable( $may_write ) && ! $may_write() ) { return new WP_Error( 'acecrawl_sheets_stopped', 'The refresh was stopped before creating its working copy.' ); }
         $created = self::request( 'POST', rawurlencode( $spreadsheet ) . ':batchUpdate', array(
             'requests' => array( array( 'addSheet' => array( 'properties' => array(
                 'sheetId' => (int) $tab_id,
@@ -359,7 +359,7 @@ class AceCrawlSheets {
         }
         $properties = $created['replies'][0]['addSheet']['properties'] ?? array();
         if ( (int) ( $properties['sheetId'] ?? -1 ) !== (int) $tab_id || ( $properties['title'] ?? '' ) !== $title ) {
-            return new WP_Error( 'ace_sheets_response', 'Google did not confirm the snapshot tab. The next attempt will check for it before creating anything.' );
+            return new WP_Error( 'acecrawl_sheets_response', 'Google did not confirm the snapshot tab. The next attempt will check for it before creating anything.' );
         }
         return true;
     }
@@ -379,7 +379,7 @@ class AceCrawlSheets {
         ) );
         if ( is_wp_error( $result ) ) { return $result; }
         if ( ! isset( $result['totalUpdatedRows'] ) || (int) $result['totalUpdatedRows'] !== count( $rows ) ) {
-            return new WP_Error( 'ace_sheets_incomplete', 'Google did not confirm every row. The same report range can be retried without adding duplicates.' );
+            return new WP_Error( 'acecrawl_sheets_incomplete', 'Google did not confirm every row. The same report range can be retried without adding duplicates.' );
         }
         return true;
     }
@@ -388,16 +388,16 @@ class AceCrawlSheets {
     public static function discard_snapshot_tab( $spreadsheet, $tab_id, $title ) {
         $metadata = self::request( 'GET', rawurlencode( $spreadsheet ) . '?fields=sheets.properties(sheetId,title,hidden)' );
         if ( is_wp_error( $metadata ) ) { return $metadata; }
-        if ( ! isset( $metadata['sheets'] ) || ! is_array( $metadata['sheets'] ) ) { return new WP_Error( 'ace_sheets_response', 'Google did not confirm the unfinished tab list.' ); }
+        if ( ! isset( $metadata['sheets'] ) || ! is_array( $metadata['sheets'] ) ) { return new WP_Error( 'acecrawl_sheets_response', 'Google did not confirm the unfinished tab list.' ); }
         foreach ( $metadata['sheets'] as $sheet ) {
             $properties = $sheet['properties'] ?? array();
             if ( (int) ( $properties['sheetId'] ?? -1 ) !== (int) $tab_id ) { continue; }
             if ( ( $properties['title'] ?? '' ) !== $title || empty( $properties['hidden'] ) ) {
-                return new WP_Error( 'ace_sheets_stage_changed', 'The unfinished tab has been changed outside Ace SEO. It was not removed.' );
+                return new WP_Error( 'acecrawl_sheets_stage_changed', 'The unfinished tab has been changed outside Ace SEO. It was not removed.' );
             }
             $result = self::request( 'POST', rawurlencode( $spreadsheet ) . ':batchUpdate', array( 'requests' => array( array( 'deleteSheet' => array( 'sheetId' => (int) $tab_id ) ) ) ) );
             if ( is_wp_error( $result ) ) { return $result; }
-            return isset( $result['replies'] ) && count( $result['replies'] ) === 1 ? true : new WP_Error( 'ace_sheets_response', 'The unfinished tab removal was not confirmed; it can be checked again safely.' );
+            return isset( $result['replies'] ) && count( $result['replies'] ) === 1 ? true : new WP_Error( 'acecrawl_sheets_response', 'The unfinished tab removal was not confirmed; it can be checked again safely.' );
         }
         return true;
     }
@@ -411,7 +411,7 @@ class AceCrawlSheets {
         $metadata = self::request( 'GET', rawurlencode( $spreadsheet ) . '?fields=sheets(properties(sheetId,title,gridProperties),developerMetadata(metadataId,metadataKey,metadataValue),basicFilter)' );
         if ( is_wp_error( $metadata ) ) { return $metadata; }
         if ( ! isset( $metadata['sheets'] ) || ! is_array( $metadata['sheets'] ) ) {
-            return new WP_Error( 'ace_sheets_response', 'Google did not return the report tab details. The current report has not changed.' );
+            return new WP_Error( 'acecrawl_sheets_response', 'Google did not return the report tab details. The current report has not changed.' );
         }
         $stage = null; $report = null; $title_conflict = false;
         foreach ( $metadata['sheets'] as $sheet ) {
@@ -422,10 +422,10 @@ class AceCrawlSheets {
             if ( 'Ace SEO report' === ( $properties['title'] ?? '' ) && $id !== (int) $report_id ) { $title_conflict = true; }
         }
         foreach ( (array) ( $report['developerMetadata'] ?? array() ) as $marker ) {
-            if ( 'ace_seo_report_run' === ( $marker['metadataKey'] ?? '' ) && $run_id === ( $marker['metadataValue'] ?? '' ) ) { return true; }
+            if ( 'acecrawl_report_run' === ( $marker['metadataKey'] ?? '' ) && $run_id === ( $marker['metadataValue'] ?? '' ) ) { return true; }
         }
         if ( ! $stage || $title_conflict || ( $allow_create_report && $report ) || ( ! $report && ! $allow_create_report ) || (int) $stage_id === (int) $report_id ) {
-            return new WP_Error( 'ace_sheets_report_conflict', 'The managed report or its unfinished copy no longer matches. No existing report was replaced; check the tab setup.' );
+            return new WP_Error( 'acecrawl_sheets_report_conflict', 'The managed report or its unfinished copy no longer matches. No existing report was replaced; check the tab setup.' );
         }
         $grid = array( 'rowCount' => max( 1, (int) $rows ), 'columnCount' => max( 1, (int) $columns ), 'frozenRowCount' => 1 );
         $requests = array();
@@ -437,10 +437,10 @@ class AceCrawlSheets {
             $managed_rows = max( $managed_rows, min( (int) $previous_rows, (int) ( $report['properties']['gridProperties']['rowCount'] ?? $rows ) ) );
             $managed_columns = max( $managed_columns, min( (int) $previous_columns, (int) ( $report['properties']['gridProperties']['columnCount'] ?? $columns ) ) );
             foreach ( (array) ( $report['developerMetadata'] ?? array() ) as $marker ) {
-                if ( 'ace_seo_report_rows' === ( $marker['metadataKey'] ?? '' ) ) { $managed_rows = max( $managed_rows, min( (int) $marker['metadataValue'], (int) ( $report['properties']['gridProperties']['rowCount'] ?? $rows ) ) ); $known_rows = (int) $marker['metadataValue'] > 0; }
-                if ( 'ace_seo_report_columns' === ( $marker['metadataKey'] ?? '' ) ) { $managed_columns = max( $managed_columns, min( (int) $marker['metadataValue'], (int) ( $report['properties']['gridProperties']['columnCount'] ?? $columns ) ) ); $known_columns = (int) $marker['metadataValue'] > 0; }
+                if ( 'acecrawl_report_rows' === ( $marker['metadataKey'] ?? '' ) ) { $managed_rows = max( $managed_rows, min( (int) $marker['metadataValue'], (int) ( $report['properties']['gridProperties']['rowCount'] ?? $rows ) ) ); $known_rows = (int) $marker['metadataValue'] > 0; }
+                if ( 'acecrawl_report_columns' === ( $marker['metadataKey'] ?? '' ) ) { $managed_columns = max( $managed_columns, min( (int) $marker['metadataValue'], (int) ( $report['properties']['gridProperties']['columnCount'] ?? $columns ) ) ); $known_columns = (int) $marker['metadataValue'] > 0; }
             }
-            if ( ! $known_rows || ! $known_columns ) { return new WP_Error( 'ace_sheets_report_extent', 'The managed report size has not been recorded. Its existing cells were left unchanged.' ); }
+            if ( ! $known_rows || ! $known_columns ) { return new WP_Error( 'acecrawl_sheets_report_extent', 'The managed report size has not been recorded. Its existing cells were left unchanged.' ); }
             $grid['rowCount'] = max( $grid['rowCount'], (int) ( $report['properties']['gridProperties']['rowCount'] ?? 1 ) );
             $grid['columnCount'] = max( $grid['columnCount'], (int) ( $report['properties']['gridProperties']['columnCount'] ?? 1 ) );
             // Keep unrelated columns/formatting; clear stale values only within the managed report width.
@@ -448,7 +448,7 @@ class AceCrawlSheets {
             $requests[] = array( 'updateSheetProperties' => array( 'properties' => array( 'sheetId' => (int) $report_id, 'title' => 'Ace SEO report', 'index' => 0, 'hidden' => false, 'gridProperties' => $grid ), 'fields' => 'title,index,hidden,gridProperties.rowCount,gridProperties.columnCount,gridProperties.frozenRowCount' ) );
             $requests[] = array( 'updateCells' => array( 'range' => array( 'sheetId' => (int) $report_id, 'startRowIndex' => 0, 'endRowIndex' => $managed_rows, 'startColumnIndex' => 0, 'endColumnIndex' => $managed_columns ), 'fields' => 'userEnteredValue' ) );
             foreach ( (array) ( $report['developerMetadata'] ?? array() ) as $marker ) {
-                if ( in_array( $marker['metadataKey'] ?? '', array( 'ace_seo_report_run', 'ace_seo_report_columns', 'ace_seo_report_rows' ), true ) && isset( $marker['metadataId'] ) ) {
+                if ( in_array( $marker['metadataKey'] ?? '', array( 'acecrawl_report_run', 'acecrawl_report_columns', 'acecrawl_report_rows' ), true ) && isset( $marker['metadataId'] ) ) {
                     $requests[] = array( 'deleteDeveloperMetadata' => array( 'dataFilter' => array( 'developerMetadataLookup' => array( 'metadataId' => (int) $marker['metadataId'] ) ) ) );
                 }
             }
@@ -465,16 +465,16 @@ class AceCrawlSheets {
         if ( isset( $filter['sortSpecs'] ) ) { $filter['sortSpecs'] = array_values( array_filter( $filter['sortSpecs'], static function ( $sort ) use ( $columns ) { return (int) ( $sort['dimensionIndex'] ?? 0 ) < $columns; } ) ); }
         $requests[] = array( 'setBasicFilter' => array( 'filter' => $filter ) );
         $requests[] = array( 'deleteSheet' => array( 'sheetId' => (int) $stage_id ) );
-        $requests[] = array( 'createDeveloperMetadata' => array( 'developerMetadata' => array( 'metadataKey' => 'ace_seo_report_rows', 'metadataValue' => (string) $rows, 'location' => array( 'sheetId' => (int) $report_id ), 'visibility' => 'DOCUMENT' ) ) );
-        $requests[] = array( 'createDeveloperMetadata' => array( 'developerMetadata' => array( 'metadataKey' => 'ace_seo_report_columns', 'metadataValue' => (string) $columns, 'location' => array( 'sheetId' => (int) $report_id ), 'visibility' => 'DOCUMENT' ) ) );
-        $requests[] = array( 'createDeveloperMetadata' => array( 'developerMetadata' => array( 'metadataKey' => 'ace_seo_report_run', 'metadataValue' => $run_id, 'location' => array( 'sheetId' => (int) $report_id ), 'visibility' => 'DOCUMENT' ) ) );
-        if ( is_callable( $may_publish ) && ! $may_publish() ) { return new WP_Error( 'ace_sheets_stopped', 'The refresh was stopped before replacing the main report.' ); }
+        $requests[] = array( 'createDeveloperMetadata' => array( 'developerMetadata' => array( 'metadataKey' => 'acecrawl_report_rows', 'metadataValue' => (string) $rows, 'location' => array( 'sheetId' => (int) $report_id ), 'visibility' => 'DOCUMENT' ) ) );
+        $requests[] = array( 'createDeveloperMetadata' => array( 'developerMetadata' => array( 'metadataKey' => 'acecrawl_report_columns', 'metadataValue' => (string) $columns, 'location' => array( 'sheetId' => (int) $report_id ), 'visibility' => 'DOCUMENT' ) ) );
+        $requests[] = array( 'createDeveloperMetadata' => array( 'developerMetadata' => array( 'metadataKey' => 'acecrawl_report_run', 'metadataValue' => $run_id, 'location' => array( 'sheetId' => (int) $report_id ), 'visibility' => 'DOCUMENT' ) ) );
+        if ( is_callable( $may_publish ) && ! $may_publish() ) { return new WP_Error( 'acecrawl_sheets_stopped', 'The refresh was stopped before replacing the main report.' ); }
         $result = self::request( 'POST', rawurlencode( $spreadsheet ) . ':batchUpdate', array( 'requests' => $requests ) );
         if ( is_wp_error( $result ) ) { return $result; }
         $last = count( $requests ) - 1;
         $confirmed = $result['replies'][ $last ]['createDeveloperMetadata']['developerMetadata'] ?? array();
         if ( count( $result['replies'] ?? array() ) !== count( $requests ) || ( $confirmed['metadataValue'] ?? '' ) !== $run_id || (int) ( $confirmed['location']['sheetId'] ?? -1 ) !== (int) $report_id ) {
-            return new WP_Error( 'ace_sheets_publish_unconfirmed', 'The report update could not be confirmed. The next attempt will check its run marker before writing.' );
+            return new WP_Error( 'acecrawl_sheets_publish_unconfirmed', 'The report update could not be confirmed. The next attempt will check its run marker before writing.' );
         }
         return true;
     }

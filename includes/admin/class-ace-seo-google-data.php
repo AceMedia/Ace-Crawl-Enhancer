@@ -25,7 +25,7 @@ class AceCrawlGoogleData {
      */
     public function register_routes() {
         register_rest_route(
-            'ace-seo/v1',
+            ACECRAWL_REST_NAMESPACE,
             '/google/sitekit/status',
             array(
                 'methods'             => WP_REST_Server::READABLE,
@@ -35,7 +35,7 @@ class AceCrawlGoogleData {
         );
 
         register_rest_route(
-            'ace-seo/v1',
+            ACECRAWL_REST_NAMESPACE,
             '/google/ga4/summary',
             array(
                 'methods'             => WP_REST_Server::READABLE,
@@ -45,7 +45,7 @@ class AceCrawlGoogleData {
         );
 
         register_rest_route(
-            'ace-seo/v1',
+            ACECRAWL_REST_NAMESPACE,
             '/google/ga4/top-pages',
             array(
                 'methods'             => WP_REST_Server::READABLE,
@@ -63,7 +63,7 @@ class AceCrawlGoogleData {
         );
 
         register_rest_route(
-            'ace-seo/v1',
+            ACECRAWL_REST_NAMESPACE,
             '/google/search-console/query',
             array(
                 'methods'             => WP_REST_Server::READABLE,
@@ -84,7 +84,7 @@ class AceCrawlGoogleData {
         );
 
         register_rest_route(
-            'ace-seo/v1',
+            ACECRAWL_REST_NAMESPACE,
             '/google/modules/audit',
             array(
                 'methods'             => WP_REST_Server::READABLE,

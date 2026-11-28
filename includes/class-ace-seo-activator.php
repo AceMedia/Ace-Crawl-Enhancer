@@ -232,7 +232,7 @@ class AceCrawlActivator {
         $charset_collate = $wpdb->get_charset_collate();
         
         // Analytics table for tracking SEO performance
-        $analytics_table = $wpdb->prefix . 'ace_seo_analytics';
+        $analytics_table = $wpdb->prefix . ACECRAWL_TABLE_PREFIX . 'analytics';
         $analytics_sql = "CREATE TABLE $analytics_table (
             id bigint(20) NOT NULL AUTO_INCREMENT,
             post_id bigint(20) NOT NULL,

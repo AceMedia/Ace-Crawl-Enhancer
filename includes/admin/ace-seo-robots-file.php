@@ -75,7 +75,7 @@ function acecrawl_robots_file_notice() {
 
     // The SEO dashboard and core's Reading settings only: on the settings and retention screens it
     // repeated on every tab and pushed the navigation down.
-    $relevant = in_array( $screen->id, array( 'options-reading', 'toplevel_page_ace-seo' ), true );
+    $relevant = in_array( $screen->id, array( 'options-reading', 'toplevel_page_acecrawl' ), true );
     if ( ! $relevant ) {
         return;
     }
@@ -98,7 +98,7 @@ function acecrawl_robots_file_notice() {
     // to run things; the same file while the site is trying to hide is defeating it.
     $conflicts = acecrawl_site_is_discouraged();
     $notice_hash = hash( 'sha256', $path . "\0" . $contents . "\0" . (string) get_option( 'blog_public' ) );
-    if ( ! $conflicts && $notice_hash === get_user_meta( get_current_user_id(), 'ace_seo_robots_file_info_dismissed', true ) ) {
+    if ( ! $conflicts && $notice_hash === get_user_meta( get_current_user_id(), ACECRAWL_USER_META_PREFIX . 'robots_file_info_dismissed', true ) ) {
         return;
     }
 
@@ -163,11 +163,11 @@ function acecrawl_dismiss_robots_file_info() {
         $contents = (string) file_get_contents( $path );
         update_user_meta(
             get_current_user_id(),
-            'ace_seo_robots_file_info_dismissed',
+            ACECRAWL_USER_META_PREFIX . 'robots_file_info_dismissed',
             hash( 'sha256', $path . "\0" . $contents . "\0" . (string) get_option( 'blog_public' ) )
         );
     }
-    wp_safe_redirect( wp_get_referer() ?: admin_url( 'admin.php?page=ace-seo' ) );
+    wp_safe_redirect( wp_get_referer() ?: admin_url( 'admin.php?page=acecrawl' ) );
     exit;
 }
 add_action( 'admin_post_acecrawl_dismiss_robots_file_info', 'acecrawl_dismiss_robots_file_info' );
@@ -197,7 +197,7 @@ function acecrawl_disable_robots_file() {
 
     wp_safe_redirect(
         add_query_arg(
-            'ace_seo_robots_file',
+            'acecrawl_robots_file',
             $result,
             wp_get_referer() ?: admin_url( 'options-reading.php' )
         )
@@ -212,11 +212,11 @@ add_action( 'admin_post_acecrawl_disable_robots_file', 'acecrawl_disable_robots_
  * @return void
  */
 function acecrawl_robots_file_result_notice() {
-    if ( ! current_user_can( 'manage_options' ) || empty( $_GET['ace_seo_robots_file'] ) ) {
+    if ( ! current_user_can( 'manage_options' ) || empty( $_GET['acecrawl_robots_file'] ) ) {
         return;
     }
 
-    switch ( sanitize_key( wp_unslash( $_GET['ace_seo_robots_file'] ) ) ) {
+    switch ( sanitize_key( wp_unslash( $_GET['acecrawl_robots_file'] ) ) ) {
         case 'renamed':
             $class   = 'notice-success';
             $message = __( 'robots.txt moved aside. WordPress now serves it, so your crawl settings apply.', 'ace-crawl-enhancer' );

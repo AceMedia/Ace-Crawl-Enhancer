@@ -3,7 +3,7 @@
  * Ace Crawl Enhancer - Advanced SEO Plugin
  *
  * @package AceCrawlEnhancer
- * @version 1.0.107
+ * @version 1.0.108
  * @author AceMedia
  * @description A modern SEO plugin with seamless Yoast migration, AI-powered optimization, and advanced performance features
  * 
@@ -11,7 +11,7 @@
  * Plugin Name: Ace Crawl Enhancer
  * Plugin URI: https://github.com/AceMedia/Ace-Crawl-Enhancer
  * Description: Advanced SEO plugin with seamless Yoast migration, modern interface, AI-powered optimization, and comprehensive SEO features.
- * Version: 1.0.107
+ * Version: 1.0.108
  * Author: AceMedia
  * Text Domain: ace-crawl-enhancer
  * Domain Path: /languages
@@ -34,17 +34,25 @@ if (version_compare(PHP_VERSION, '7.4', '<') || version_compare($GLOBALS['wp_ver
 }
 
 // Define plugin constants
-define('ACECRAWL_VERSION', '1.0.107');
+define('ACECRAWL_VERSION', '1.0.108');
 define('ACECRAWL_FILE', __FILE__);
 define('ACECRAWL_PATH', plugin_dir_path(__FILE__));
 define('ACECRAWL_URL', plugin_dir_url(__FILE__));
 define('ACECRAWL_BASENAME', plugin_basename(__FILE__));
+require_once ACECRAWL_PATH . 'includes/acecrawl-names.php';
 
 // The public view counter is one INSERT. Answer a plain hit here, before the rest of WordPress
 // loads; anything unusual carries on to the normal REST route.
 $acecrawl_request_method = isset($_SERVER['REQUEST_METHOD']) ? sanitize_key(wp_unslash($_SERVER['REQUEST_METHOD'])) : '';
 $acecrawl_request_uri    = isset($_SERVER['REQUEST_URI']) ? esc_url_raw(wp_unslash($_SERVER['REQUEST_URI'])) : '';
-if ('post' === $acecrawl_request_method && preg_match('#/' . preg_quote(rest_get_url_prefix(), '#') . '/ace-seo/v1/aggregate-view/?(\?|\z)#', $acecrawl_request_uri)) {
+// acecrawl-source-only:start
+// Pages cached before the REST namespace was renamed still call the old one; send those calls to the new routes.
+if (false !== strpos($acecrawl_request_uri, '/ace-seo/v1/')) {
+    $acecrawl_request_uri   = str_replace('/ace-seo/v1/', '/' . ACECRAWL_REST_NAMESPACE . '/', $acecrawl_request_uri);
+    $_SERVER['REQUEST_URI'] = $acecrawl_request_uri;
+}
+// acecrawl-source-only:end
+if ('post' === $acecrawl_request_method && preg_match('#/' . preg_quote(rest_get_url_prefix(), '#') . '/' . preg_quote(ACECRAWL_REST_NAMESPACE, '#') . '/aggregate-view/?(\?|\z)#', $acecrawl_request_uri)) {
     require_once ACECRAWL_PATH . 'includes/class-ace-seo-view-tracker.php';
     require_once ACECRAWL_PATH . 'includes/class-ace-seo-aggregate-views.php';
     if (AceCrawlAggregateViews::fast_refuse($_SERVER)) {

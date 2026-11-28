@@ -182,7 +182,7 @@ class AceCrawl_Retention_Insights {
             <table class="widefat ace-xref">
                 <thead><tr><th scope="col" class="ace-xref-corner">Option</th>
                 <?php foreach ( $tiers as $t ) : ?>
-                    <th scope="col"><a href="<?php echo esc_url( add_query_arg( 'ace_ret', $t, $posts ) ); ?>"><?php echo esc_html( $tlabels[ $t ] ?? $t ); ?></a><small><?php echo esc_html( $tsub[ $t ] ); ?> · <?php echo esc_html( number_format_i18n( $totals[ $t ] ) ); ?> posts</small></th>
+                    <th scope="col"><a href="<?php echo esc_url( add_query_arg( 'acecrawl_ret', $t, $posts ) ); ?>"><?php echo esc_html( $tlabels[ $t ] ?? $t ); ?></a><small><?php echo esc_html( $tsub[ $t ] ); ?> · <?php echo esc_html( number_format_i18n( $totals[ $t ] ) ); ?> posts</small></th>
                 <?php endforeach; ?>
                 </tr></thead>
                 <tbody>
@@ -244,7 +244,7 @@ class AceCrawl_Retention_Insights {
         ?>
         <section class="ace-retention-section ace-retention-insight" id="retention-timing">
             <h2>Seasons and events</h2>
-            <p class="ace-section-lead">When the archive's sections matter across the year, from the timing rules in use and the strongest seasonal suggestions from this site's own data. <a href="<?php echo esc_url( admin_url( 'admin.php?page=ace-seo-settings#retention/retention-report' ) ); ?>">Manage timing rules</a>.</p>
+            <p class="ace-section-lead">When the archive's sections matter across the year, from the timing rules in use and the strongest seasonal suggestions from this site's own data. <a href="<?php echo esc_url( admin_url( 'admin.php?page=acecrawl-settings#retention/retention-report' ) ); ?>">Manage timing rules</a>.</p>
 
             <h3>Yearly seasons</h3>
             <?php if ( ! $seasons ) : ?><p class="description">No seasonal rules or suggestions yet.</p><?php else : ?>

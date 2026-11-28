@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/names.php';
 /**
  * Exact-date traffic for the evidence preview: coverage, capping, source precedence and the editorial
  * timing fields, with isolated WordPress stubs. Run: php tests/retention-dated-traffic-test.php
@@ -57,7 +58,7 @@ $check( 'no source: saved totals are not reused and the verdict holds', ! $a['re
 DatedStub::reset();
 DatedStub::$ga4 = array( 'rows' => array( '/sport/post-9' => 7, '/other' => 100 ), 'complete' => true, 'capped' => false, 'note' => '' );
 DatedStub::$gsc = array( 'rows' => array( '/sport/post-9' => array( 'clicks' => 2, 'impressions' => 900, 'position' => 6.5 ) ), 'complete' => true, 'capped' => false, 'note' => '' );
-$GLOBALS['meta'][9] = array( '_ace_seo_retention_timing' => 'evergreen' );
+$GLOBALS['meta'][9] = array( '_acecrawl_retention_timing' => 'evergreen' );
 $c = $ctx( 9, $row, $period, $as_of );
 $prepared = AceCrawl_Retention_Evidence_View::prepare( $row, $c );
 $check( 'exact-date metrics replace the saved row figures', 7 === $prepared['views'] && 2 === $prepared['clicks'] && 900 === $prepared['impressions'] && 6.5 === $prepared['position'] );
@@ -69,7 +70,7 @@ $check( 'the saved row itself is untouched', 120 === $row['views'] );
 
 /* 4. A page the complete sources do not list is a measured zero, not unknown. */
 $quiet = array_merge( $row, array( 'id' => 11, 'views' => null, 'clicks' => 0, 'impressions' => 0 ) );
-$GLOBALS['meta'][11] = array( '_ace_seo_retention_timing' => 'evergreen' );
+$GLOBALS['meta'][11] = array( '_acecrawl_retention_timing' => 'evergreen' );
 $c = $ctx( 11, $quiet, $period, $as_of );
 $p = AceCrawl_Retention_Evidence_View::prepare( $quiet, $c );
 $a = AceCrawl_Retention_Evidence::assess( $p, $c, $s );
@@ -122,17 +123,17 @@ $check( 'recent Search Console dates carry no note; views still missing so not c
 
 /* 9. Editorial timing fields. */
 DatedStub::reset();
-$GLOBALS['meta'][9] = array( '_ace_seo_retention_timing' => 'dates', '_ace_seo_relevant_from' => '2026-03-10', '_ace_seo_relevant_to' => '2026-03-13' );
+$GLOBALS['meta'][9] = array( '_acecrawl_retention_timing' => 'dates', '_acecrawl_relevant_from' => '2026-03-10', '_acecrawl_relevant_to' => '2026-03-13' );
 $c = $ctx( 9, $row, $period, $as_of );
 $check( 'set dates become an editorial override', array( 'start' => '2026-03-10', 'end' => '2026-03-13' ) === $c['override'] );
 $check( 'the override is the verified relevance', 'Editorial override' === AceCrawl_Retention_Evidence::relevance( $c )['source'] );
-$GLOBALS['meta'][9] = array( '_ace_seo_retention_timing' => 'dates', '_ace_seo_relevant_from' => '2026-03-10', '_ace_seo_relevant_to' => '' );
+$GLOBALS['meta'][9] = array( '_acecrawl_retention_timing' => 'dates', '_acecrawl_relevant_from' => '2026-03-10', '_acecrawl_relevant_to' => '' );
 $c = $ctx( 9, $row, $period, $as_of );
 $check( 'incomplete dates are ignored with a note', ! isset( $c['override'] ) && false !== strpos( $c['timing_note'], 'ignored' ) );
-$GLOBALS['meta'][9] = array( '_ace_seo_retention_timing' => 'dates', '_ace_seo_relevant_from' => '2026-04-10', '_ace_seo_relevant_to' => '2026-03-13' );
+$GLOBALS['meta'][9] = array( '_acecrawl_retention_timing' => 'dates', '_acecrawl_relevant_from' => '2026-04-10', '_acecrawl_relevant_to' => '2026-03-13' );
 $c = $ctx( 9, $row, $period, $as_of );
 $check( 'reversed dates are ignored', ! isset( $c['override'] ) );
-$GLOBALS['meta'][9] = array( '_ace_seo_retention_timing' => 'evergreen' );
+$GLOBALS['meta'][9] = array( '_acecrawl_retention_timing' => 'evergreen' );
 $c = $ctx( 9, $row, $period, $as_of );
 $check( 'evergreen sets the content type', 'evergreen' === $c['content_type'] && ! isset( $c['override'] ) );
 $GLOBALS['meta'][9] = array();

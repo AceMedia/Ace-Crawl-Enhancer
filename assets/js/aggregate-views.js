@@ -1,7 +1,7 @@
 (function () {
     'use strict';
-    if (window.aceAggregateViews || !window.aceAggregateViewsConfig) return;
-    const endpoint = new URL(window.aceAggregateViewsConfig.endpoint, location.href);
+    if (window.acecrawlAggregateViews || !window.acecrawlAggregateViewsConfig) return;
+    const endpoint = new URL(window.acecrawlAggregateViewsConfig.endpoint, location.href);
     if (endpoint.origin !== location.origin) return;
     const preference = 'ace_basic_views_off';
     // Crawlers that run scripts (Googlebot renders every page) would only be refused or ignored by
@@ -54,17 +54,17 @@
     document.addEventListener('visibilitychange', schedule);
     document.addEventListener('prerenderingchange', schedule);
     document.addEventListener('ace:consent', e => { if (e.detail?.analytics === false) stopped = true; else if (e.detail?.analytics === true) stopped = false; });
-    window.aceAggregateViews = {
+    window.acecrawlAggregateViews = {
         setOptOut(off) {
             document.cookie = preference + '=' + (off ? '1' : '0') + ';path=/;max-age=31536000;SameSite=Lax' + (location.protocol === 'https:' ? ';Secure' : '');
             stopped = !!off;
         }
     };
     const control = document.getElementById('ace-view-optout');
-    if (control) { control.checked = optedOut(); control.addEventListener('change', () => window.aceAggregateViews.setOptOut(control.checked)); }
+    if (control) { control.checked = optedOut(); control.addEventListener('change', () => window.acecrawlAggregateViews.setOptOut(control.checked)); }
     function start() {
         const banner = document.querySelector?.('.tf-consent__text, .iga-consent__text, .cky-notice-des');
-        if (window.aceAggregateViewsConfig?.showPrivacy && banner && !banner.querySelector('[data-ace-basic-notice]')) {
+        if (window.acecrawlAggregateViewsConfig?.showPrivacy && banner && !banner.querySelector('[data-ace-basic-notice]')) {
             const note = document.createElement('span');
             note.dataset.aceBasicNotice = '1'; note.style.display = 'block';
             note.textContent = 'We also count basic page views without cookies or visitor IDs before you choose. Rejecting analytics stops this count too. ';
