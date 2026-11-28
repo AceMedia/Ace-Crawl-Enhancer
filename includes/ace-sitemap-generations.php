@@ -997,7 +997,7 @@ function acecrawl_sitemap_gen_public_urls( $key, array $meta ) {
 function acecrawl_sitemap_gen_purge_downstream( $key, array $meta ) {
     $urls = acecrawl_sitemap_gen_public_urls( $key, $meta );
     foreach ( $urls as $url ) {
-        do_action( 'ace_redis_cache_purge_url', $url );
+        acecrawl_purge_cached_url( $url );
     }
     do_action( 'acecrawl_sitemap_generation_artifact_changed', $key, $meta, $urls );
 }
@@ -1436,7 +1436,7 @@ function acecrawl_sitemap_gen_filter_redis_prime_urls( $urls ) {
         return true;
     } ) );
 }
-add_filter( 'ace_rc_sitemap_prime_urls', 'acecrawl_sitemap_gen_filter_redis_prime_urls', 20 );
+add_filter( 'aceredis_sitemap_prime_urls', 'acecrawl_sitemap_gen_filter_redis_prime_urls', 20 );
 
 /* ---------------------------------------------------------------- WP-CLI */
 

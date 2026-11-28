@@ -7,7 +7,7 @@
  *
  *   - lighter: the blocks named in the settings (by class name or template part slug, "sidebar" by
  *     default) are not rendered at all, classic widget areas are emptied, and Ace Redis Cache keeps
- *     the page for longer (ace_rc_page_ttl).
+ *     the page for longer (aceredis_page_ttl).
  *   - continue: at the end of the post a "keep reading" card links to the latest post in the same
  *     category, and a reader who scrolls on past it is taken there, back into the normal layout.
  *
@@ -73,7 +73,12 @@ class AceCrawlRetentionFront {
         add_action( 'wp_enqueue_scripts', array( __CLASS__, 'print_style' ) );
 
         if ( (int) $o['light_cache_hours'] > 0 ) {
-            add_filter( 'ace_rc_page_ttl', array( __CLASS__, 'page_ttl' ), 20 );
+            add_filter( 'aceredis_page_ttl', array( __CLASS__, 'page_ttl' ), 20 );
+            // acecrawl-source-only:start
+            if ( acecrawl_old_redis_cache_names() ) {
+                add_filter( 'ace_rc_page_ttl', array( __CLASS__, 'page_ttl' ), 20 );
+            }
+            // acecrawl-source-only:end
         }
         if ( 'card' === $o['light_continue'] ) {
             add_filter( 'the_content', array( __CLASS__, 'continue_card' ), 20 );

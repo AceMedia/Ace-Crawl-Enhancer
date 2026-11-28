@@ -24,7 +24,7 @@ function has_filter() { return false; }
 function did_action() { return false; }
 function is_multisite() { return false; }
 function wp_using_ext_object_cache() { return ! empty( $GLOBALS['test_object_cache'] ); }
-function ace_redis_cache() {}
+function aceredis_cache() {}
 function sanitize_key( $key ) { return preg_replace( '/[^a-z0-9_\-]/', '', strtolower( $key ) ); }
 function get_option( $key, $default = false ) { return $GLOBALS['test_options'][ $key ] ?? $default; }
 function update_option( $key, $value ) { $GLOBALS['test_options'][ $key ] = $value; }

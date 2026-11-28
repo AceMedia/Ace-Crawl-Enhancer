@@ -56,7 +56,12 @@ function acecrawl_sitemap_get_option( $key ) {
 }
 
 function acecrawl_sitemap_has_redis_cache_plugin() {
-    return defined( 'ACE_REDIS_CACHE_PLUGIN_FILE' ) || function_exists( 'ace_redis_cache' ) || class_exists( 'AceMedia\\RedisCache\\AceRedisCache' );
+    // acecrawl-source-only:start
+    if ( defined( 'ACE_REDIS_CACHE_PLUGIN_FILE' ) || function_exists( 'ace_redis_cache' ) ) {
+        return true;
+    }
+    // acecrawl-source-only:end
+    return defined( 'ACEREDIS_CACHE_PLUGIN_FILE' ) || function_exists( 'aceredis_cache' ) || class_exists( 'AceMedia\\RedisCache\\AceRedisCache' );
 }
 
 function acecrawl_sitemap_redis_cache_available() {
@@ -1790,7 +1795,7 @@ function acecrawl_sitemap_filter_redis_cache_exclusions( $exclusions ) {
 
     return array_values( array_unique( array_filter( $exclusions ) ) );
 }
-add_filter( 'ace_redis_cache_excluded_urls', 'acecrawl_sitemap_filter_redis_cache_exclusions' );
+add_filter( 'aceredis_cache_excluded_urls', 'acecrawl_sitemap_filter_redis_cache_exclusions' );
 
 function acecrawl_sitemap_filter_redis_sitemap_prime_delay( $delay ) {
     if ( ! acecrawl_sitemap_cache_enabled() ) {
@@ -1799,7 +1804,7 @@ function acecrawl_sitemap_filter_redis_sitemap_prime_delay( $delay ) {
 
     return max( 300, acecrawl_sitemap_get_cache_ttl() );
 }
-add_filter( 'ace_rc_sitemap_prime_delay', 'acecrawl_sitemap_filter_redis_sitemap_prime_delay' );
+add_filter( 'aceredis_sitemap_prime_delay', 'acecrawl_sitemap_filter_redis_sitemap_prime_delay' );
 
 // Invalidate sitemap cache only when public sitemap content changes.
 add_action( 'save_post', 'acecrawl_sitemap_maybe_bump_cache_version_on_save', 20, 3 );

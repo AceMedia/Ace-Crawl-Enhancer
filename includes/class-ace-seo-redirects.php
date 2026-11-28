@@ -185,9 +185,9 @@ class AceCrawlRedirects {
         clean_post_cache( $id );
         if ( class_exists( 'AceCrawl_Frontend_Performance' ) ) { AceCrawl_Frontend_Performance::clear_post_cache( $id ); }
         $url = get_permalink( $id );
-        if ( $url ) { do_action( 'ace_redis_cache_purge_url', $url ); }
+        if ( $url ) { acecrawl_purge_cached_url( $url ); }
         $s = self::settings( $id );
-        if ( $s['source_url'] && $s['source_url'] !== $url ) { do_action( 'ace_redis_cache_purge_url', $s['source_url'] ); }
+        if ( $s['source_url'] && $s['source_url'] !== $url ) { acecrawl_purge_cached_url( $s['source_url'] ); }
     }
 
     public static function menu() {

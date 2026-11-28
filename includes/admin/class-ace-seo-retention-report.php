@@ -1297,17 +1297,28 @@ class AceCrawlRetentionReport {
      * bumps the tag; the hour only bounds drift from posts deleted outside the report.
      */
     private static function cached( $key, callable $compute ) {
-        if ( ! function_exists( 'ace_rc_admin_cache_remember' ) ) {
-            return $compute();
+        if ( function_exists( 'aceredis_admin_cache_remember' ) ) {
+            return aceredis_admin_cache_remember( 'acecrawl_retention:' . $key, $compute, array( self::CACHE_TAG ), HOUR_IN_SECONDS );
         }
-        return ace_rc_admin_cache_remember( 'acecrawl_retention:' . $key, $compute, array( self::CACHE_TAG ), HOUR_IN_SECONDS );
+        // acecrawl-source-only:start
+        if ( function_exists( 'ace_rc_admin_cache_remember' ) ) {
+            return ace_rc_admin_cache_remember( 'acecrawl_retention:' . $key, $compute, array( self::CACHE_TAG ), HOUR_IN_SECONDS );
+        }
+        // acecrawl-source-only:end
+        return $compute();
     }
 
     /** Drop the cached counts after the report's meta changes. */
     public static function forget_counts() {
+        if ( function_exists( 'aceredis_admin_cache_bump' ) ) {
+            aceredis_admin_cache_bump( self::CACHE_TAG );
+            return;
+        }
+        // acecrawl-source-only:start
         if ( function_exists( 'ace_rc_admin_cache_bump' ) ) {
             ace_rc_admin_cache_bump( self::CACHE_TAG );
         }
+        // acecrawl-source-only:end
     }
 
     public static function tier_labels( array $s = array() ) {

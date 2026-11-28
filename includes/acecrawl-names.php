@@ -42,4 +42,31 @@ if ( file_exists( ACECRAWL_PATH . 'compat/legacy-data.php' ) ) {
 	require_once ACECRAWL_PATH . 'compat/legacy-data.php';
 	AceCrawlLegacyData::bridge();
 }
+
+/** True when the Ace Redis Cache on this site still answers to its names from before 0.10.0. */
+function acecrawl_old_redis_cache_names() {
+	return ! function_exists( 'aceredis_cache' ) && function_exists( 'ace_redis_cache' );
+}
+add_action(
+	'plugins_loaded',
+	static function () {
+		if ( ! acecrawl_old_redis_cache_names() ) {
+			return;
+		}
+		add_filter( 'ace_redis_cache_excluded_urls', 'acecrawl_sitemap_filter_redis_cache_exclusions' );
+		add_filter( 'ace_rc_sitemap_prime_delay', 'acecrawl_sitemap_filter_redis_sitemap_prime_delay' );
+		add_filter( 'ace_rc_sitemap_prime_urls', 'acecrawl_sitemap_gen_filter_redis_prime_urls', 20 );
+	},
+	20
+);
 // acecrawl-source-only:end
+
+/** Ask Ace Redis Cache, when it is active, to drop its stored copies of one address. */
+function acecrawl_purge_cached_url( $url ) {
+	do_action( 'aceredis_cache_purge_url', $url );
+	// acecrawl-source-only:start
+	if ( acecrawl_old_redis_cache_names() ) {
+		do_action( 'ace_redis_cache_purge_url', $url );
+	}
+	// acecrawl-source-only:end
+}

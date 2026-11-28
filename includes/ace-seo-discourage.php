@@ -234,9 +234,15 @@ function acecrawl_visibility_changed( $old, $new ) {
     // Guarded twice over: purging is a convenience, and it must never be able to
     // break saving the setting itself. Without the Redis extension (the CLI SAPI
     // often lacks it) the cache manager throws on connect.
-    if ( function_exists( 'ace_redis_cache' ) && class_exists( 'Redis' ) ) {
+    $redis_cache = function_exists( 'aceredis_cache' ) ? 'aceredis_cache' : '';
+    // acecrawl-source-only:start
+    if ( '' === $redis_cache && function_exists( 'ace_redis_cache' ) ) {
+        $redis_cache = 'ace_redis_cache';
+    }
+    // acecrawl-source-only:end
+    if ( '' !== $redis_cache && class_exists( 'Redis' ) ) {
         try {
-            $redis = ace_redis_cache();
+            $redis = $redis_cache();
             if ( $redis && method_exists( $redis, 'get_cache_manager' ) ) {
                 $manager = $redis->get_cache_manager();
                 if ( $manager && method_exists( $manager, 'clear_all_cache' ) ) {
