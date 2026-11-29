@@ -81,28 +81,28 @@ class AceCrawl_Dashboard_Cache {
         
         try {
             // Count posts with focus keywords - with timeout protection
-            $stats['focus_keywords_count'] = $wpdb->get_var("
+            $stats['focus_keywords_count'] = $wpdb->get_var($wpdb->prepare("
                 SELECT COUNT(DISTINCT p.ID) 
                 FROM {$wpdb->posts} p 
                 INNER JOIN {$wpdb->postmeta} pm ON p.ID = pm.post_id 
                 WHERE p.post_status = 'publish' 
                 AND p.post_type IN ('post', 'page') 
-                AND pm.meta_key IN ('" . ACECRAWL_META_PREFIX . "focuskw', '_yoast_wpseo_focuskw')
+                AND pm.meta_key IN (%s, '_yoast_wpseo_focuskw')
                 AND pm.meta_value != ''
                 LIMIT 10000
-            ") ?: 0;
+            ", ACECRAWL_META_PREFIX . 'focuskw')) ?: 0;
             
             // Count posts with meta descriptions - with timeout protection
-            $stats['meta_desc_count'] = $wpdb->get_var("
+            $stats['meta_desc_count'] = $wpdb->get_var($wpdb->prepare("
                 SELECT COUNT(DISTINCT p.ID) 
                 FROM {$wpdb->posts} p 
                 INNER JOIN {$wpdb->postmeta} pm ON p.ID = pm.post_id 
                 WHERE p.post_status = 'publish' 
                 AND p.post_type IN ('post', 'page') 
-                AND pm.meta_key IN ('" . ACECRAWL_META_PREFIX . "metadesc', '_yoast_wpseo_metadesc')
+                AND pm.meta_key IN (%s, '_yoast_wpseo_metadesc')
                 AND pm.meta_value != ''
                 LIMIT 10000
-            ") ?: 0;
+            ", ACECRAWL_META_PREFIX . 'metadesc')) ?: 0;
             
             // Get total published posts count (WordPress cache should make this fast)
             $post_counts = wp_count_posts('post');
@@ -176,13 +176,13 @@ class AceCrawl_Dashboard_Cache {
                 WHERE p.post_status = 'publish' 
                 AND p.post_type IN ('post', 'page') 
                 AND pm.meta_key IN (
-                    '" . ACECRAWL_META_PREFIX . "focuskw', '_yoast_wpseo_focuskw',
-                    '" . ACECRAWL_META_PREFIX . "metadesc', '_yoast_wpseo_metadesc'
+                    %s, '_yoast_wpseo_focuskw',
+                    %s, '_yoast_wpseo_metadesc'
                 )
                 AND pm.meta_value != ''
                 ORDER BY p.post_modified DESC 
                 LIMIT %d
-            ", $limit));
+            ", ACECRAWL_META_PREFIX . 'focuskw', ACECRAWL_META_PREFIX . 'metadesc', $limit));
             
             // Convert to simplified array for caching
             $recent_posts = array();

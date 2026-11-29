@@ -733,13 +733,13 @@ class AceCrawlSettings {
             SELECT DISTINCT p.ID, p.post_title, p.post_type 
             FROM {$wpdb->posts} p
             INNER JOIN {$wpdb->postmeta} pm ON p.ID = pm.post_id
-            LEFT JOIN {$wpdb->postmeta} ace_check ON (p.ID = ace_check.post_id AND ace_check.meta_key = '" . ACECRAWL_META_PREFIX . "migration_check')
+            LEFT JOIN {$wpdb->postmeta} ace_check ON (p.ID = ace_check.post_id AND ace_check.meta_key = %s)
             WHERE pm.meta_key LIKE %s
             AND (ace_check.meta_value IS NULL OR ace_check.meta_value < %d)
             AND p.post_status IN ('publish', 'draft', 'private', 'future')
             ORDER BY p.ID ASC
             LIMIT %d
-        ", $wpdb->esc_like('_yoast_wpseo_') . '%', time() - (7 * DAY_IN_SECONDS), $batch_size));
+        ", ACECRAWL_META_PREFIX . 'migration_check', $wpdb->esc_like('_yoast_wpseo_') . '%', time() - (7 * DAY_IN_SECONDS), $batch_size));
         
         $processed = 0;
         $migrated = 0;
@@ -823,11 +823,11 @@ class AceCrawlSettings {
             SELECT COUNT(DISTINCT p.ID)
             FROM {$wpdb->posts} p
             INNER JOIN {$wpdb->postmeta} pm ON p.ID = pm.post_id
-            LEFT JOIN {$wpdb->postmeta} ace_check ON (p.ID = ace_check.post_id AND ace_check.meta_key = '" . ACECRAWL_META_PREFIX . "migration_check')
+            LEFT JOIN {$wpdb->postmeta} ace_check ON (p.ID = ace_check.post_id AND ace_check.meta_key = %s)
             WHERE pm.meta_key LIKE %s
             AND (ace_check.meta_value IS NULL OR ace_check.meta_value < %d)
             AND p.post_status IN ('publish', 'draft', 'private', 'future')
-        ", $wpdb->esc_like('_yoast_wpseo_') . '%', time() - (7 * DAY_IN_SECONDS)));
+        ", ACECRAWL_META_PREFIX . 'migration_check', $wpdb->esc_like('_yoast_wpseo_') . '%', time() - (7 * DAY_IN_SECONDS)));
         
         // Check remaining taxonomies
         $yoast_tax_meta = get_option('wpseo_taxonomy_meta', []);
