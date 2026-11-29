@@ -1074,7 +1074,7 @@ class AceCrawlEnhancer {
             SELECT COUNT(DISTINCT p.ID)
             FROM {$wpdb->posts} p
             INNER JOIN {$wpdb->postmeta} pm ON p.ID = pm.post_id
-            LEFT JOIN {$wpdb->postmeta} ace_check ON (p.ID = ace_check.post_id AND ace_check.meta_key = ACECRAWL_META_PREFIX . 'migration_check')
+            LEFT JOIN {$wpdb->postmeta} ace_check ON (p.ID = ace_check.post_id AND ace_check.meta_key = '" . ACECRAWL_META_PREFIX . "migration_check')
             WHERE pm.meta_key LIKE %s
             AND (ace_check.meta_value IS NULL OR ace_check.meta_value < %d)
             AND p.post_status IN ('publish', 'draft', 'private', 'future')
@@ -1156,7 +1156,7 @@ class AceCrawlEnhancer {
             SELECT DISTINCT p.ID
             FROM {$wpdb->posts} p
             INNER JOIN {$wpdb->postmeta} pm ON p.ID = pm.post_id
-            LEFT JOIN {$wpdb->postmeta} ace_check ON (p.ID = ace_check.post_id AND ace_check.meta_key = ACECRAWL_META_PREFIX . 'migration_check')
+            LEFT JOIN {$wpdb->postmeta} ace_check ON (p.ID = ace_check.post_id AND ace_check.meta_key = '" . ACECRAWL_META_PREFIX . "migration_check')
             WHERE pm.meta_key LIKE %s
             AND (ace_check.meta_value IS NULL OR ace_check.meta_value < %d)
             AND p.post_status IN ('publish', 'draft', 'private', 'future')

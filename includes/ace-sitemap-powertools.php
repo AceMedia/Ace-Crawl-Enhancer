@@ -2950,7 +2950,7 @@ function acecrawl_sitemap_get_noindex_meta_map( $post_ids ) {
         "SELECT post_id, meta_key, meta_value
         FROM {$wpdb->postmeta}
         WHERE post_id IN ({$placeholders})
-            AND meta_key IN (ACECRAWL_META_PREFIX . 'meta-robots-noindex', '_yoast_wpseo_meta-robots-noindex')",
+            AND meta_key IN ('" . ACECRAWL_META_PREFIX . "meta-robots-noindex', '_yoast_wpseo_meta-robots-noindex')",
         $post_ids
     );
     $rows         = $wpdb->get_results( $sql ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- prepared immediately above.
@@ -3065,7 +3065,7 @@ function acecrawl_sitemap_get_visible_post_count( $post_type ) {
                 ON p.ID = pm.post_id
             WHERE p.post_type = %s
                 AND p.post_status = 'publish'
-                AND pm.meta_key IN (ACECRAWL_META_PREFIX . 'meta-robots-noindex', '_yoast_wpseo_meta-robots-noindex')
+                AND pm.meta_key IN ('" . ACECRAWL_META_PREFIX . "meta-robots-noindex', '_yoast_wpseo_meta-robots-noindex')
                 AND pm.meta_value = '1'",
             $post_type
         )
@@ -3092,7 +3092,7 @@ function acecrawl_sitemap_get_visible_post_count( $post_type ) {
                     AND NOT EXISTS (
                         SELECT 1 FROM {$wpdb->postmeta} pm
                         WHERE pm.post_id = p.ID
-                            AND pm.meta_key IN (ACECRAWL_META_PREFIX . 'meta-robots-noindex', '_yoast_wpseo_meta-robots-noindex')
+                            AND pm.meta_key IN ('" . ACECRAWL_META_PREFIX . "meta-robots-noindex', '_yoast_wpseo_meta-robots-noindex')
                             AND pm.meta_value = '1'
                     )",
                 array_merge( $filtered_ids, array( $post_type ) )
@@ -3138,7 +3138,7 @@ function acecrawl_sitemap_visible_ids_in_range( $post_type, $after = 0, $upto = 
             AND NOT EXISTS (
                 SELECT 1 FROM {$wpdb->postmeta} pm
                 WHERE pm.post_id = p.ID
-                    AND pm.meta_key IN (ACECRAWL_META_PREFIX . 'meta-robots-noindex', '_yoast_wpseo_meta-robots-noindex')
+                    AND pm.meta_key IN ('" . ACECRAWL_META_PREFIX . "meta-robots-noindex', '_yoast_wpseo_meta-robots-noindex')
                     AND pm.meta_value = '1'
             )
         ORDER BY p.ID ASC",
@@ -3243,7 +3243,7 @@ function acecrawl_sitemap_page_counts( $post_type, array $map ) {
             AND NOT EXISTS (
                 SELECT 1 FROM {$wpdb->postmeta} pm
                 WHERE pm.post_id = p.ID
-                    AND pm.meta_key IN (ACECRAWL_META_PREFIX . 'meta-robots-noindex', '_yoast_wpseo_meta-robots-noindex')
+                    AND pm.meta_key IN ('" . ACECRAWL_META_PREFIX . "meta-robots-noindex', '_yoast_wpseo_meta-robots-noindex')
                     AND pm.meta_value = '1'
             )
         GROUP BY k",

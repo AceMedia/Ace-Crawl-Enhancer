@@ -87,7 +87,7 @@ class AceCrawl_Dashboard_Cache {
                 INNER JOIN {$wpdb->postmeta} pm ON p.ID = pm.post_id 
                 WHERE p.post_status = 'publish' 
                 AND p.post_type IN ('post', 'page') 
-                AND pm.meta_key IN (ACECRAWL_META_PREFIX . 'focuskw', '_yoast_wpseo_focuskw')
+                AND pm.meta_key IN ('" . ACECRAWL_META_PREFIX . "focuskw', '_yoast_wpseo_focuskw')
                 AND pm.meta_value != ''
                 LIMIT 10000
             ") ?: 0;
@@ -99,7 +99,7 @@ class AceCrawl_Dashboard_Cache {
                 INNER JOIN {$wpdb->postmeta} pm ON p.ID = pm.post_id 
                 WHERE p.post_status = 'publish' 
                 AND p.post_type IN ('post', 'page') 
-                AND pm.meta_key IN (ACECRAWL_META_PREFIX . 'metadesc', '_yoast_wpseo_metadesc')
+                AND pm.meta_key IN ('" . ACECRAWL_META_PREFIX . "metadesc', '_yoast_wpseo_metadesc')
                 AND pm.meta_value != ''
                 LIMIT 10000
             ") ?: 0;
@@ -176,8 +176,8 @@ class AceCrawl_Dashboard_Cache {
                 WHERE p.post_status = 'publish' 
                 AND p.post_type IN ('post', 'page') 
                 AND pm.meta_key IN (
-                    ACECRAWL_META_PREFIX . 'focuskw', '_yoast_wpseo_focuskw',
-                    ACECRAWL_META_PREFIX . 'metadesc', '_yoast_wpseo_metadesc'
+                    '" . ACECRAWL_META_PREFIX . "focuskw', '_yoast_wpseo_focuskw',
+                    '" . ACECRAWL_META_PREFIX . "metadesc', '_yoast_wpseo_metadesc'
                 )
                 AND pm.meta_value != ''
                 ORDER BY p.post_modified DESC 
