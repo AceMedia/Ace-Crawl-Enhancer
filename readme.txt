@@ -89,7 +89,7 @@ Open an issue at https://github.com/AceMedia/Ace-Crawl-Enhancer/issues using a f
 
 = 1.0.103 =
 * Prevent overlapping sitemap cache rebuilds with atomic, owner-checked leases that work with or without a persistent object cache.
-* Give internal asset handles, nonce actions and cache identifiers a distinct plugin prefix while preserving saved settings and established data contracts.
+* Give internal asset handles, security token actions and cache identifiers a distinct plugin prefix while preserving saved settings and established data contracts.
 * Restore the frontend metadata cache lookup after the earlier class rename.
 
 = 1.0.102 =
