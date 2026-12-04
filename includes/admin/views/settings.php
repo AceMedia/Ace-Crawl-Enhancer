@@ -1075,7 +1075,7 @@ $render_template_tokens = static function ($target_id, $context = 'default') use
                             <p id="ace-yoast-ajax-status" class="description" style="display:none;"></p>
                             <p class="description">Counts are current on page load; use refresh if needed.</p>
                             <p>
-                                <button type="button" class="button" id="ace-yoast-refresh" onclick="window.aceYoastRefresh && window.aceYoastRefresh(); return false;">Refresh Counts</button>
+                                <button type="button" class="button" id="ace-yoast-refresh" onclick="window.acecrawlYoastRefresh && window.acecrawlYoastRefresh(); return false;">Refresh Counts</button>
                                 <button type="button" class="button button-secondary" id="ace-yoast-delete">Remove Yoast Keys</button>
                                 <button type="button" class="button button-primary" id="ace-yoast-recreate">Recreate Yoast Keys from ACE</button>
                             </p>
@@ -1116,7 +1116,7 @@ jQuery(document).ready(function($) {
     };
     var migrationInitialized = false;
 
-    window.aceYoastRefresh = fetchYoastCounts;
+    window.acecrawlYoastRefresh = fetchYoastCounts;
 
     // Kick off migration stats when the tab is first visited (or immediately if already visible).
     function initMigrationSection() {
