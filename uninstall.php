@@ -42,9 +42,8 @@ class AceCrawlUninstaller {
     }
 
     private static function remove_site_data() {
-        self::remove_options();
+        self::remove_sitemap_leases();
         self::clean_transients();
-        self::remove_custom_tables();
         foreach ( (array) _get_cron_array() as $events ) {
             foreach ( $events as $hook => $instances ) {
                 if ( 0 === strpos( (string) $hook, 'acecrawl_' ) ) {
@@ -53,7 +52,7 @@ class AceCrawlUninstaller {
             }
         }
         self::remove_sitemap_store();
-        // SEO post metadata and shared AI service settings are deliberately retained.
+        // Retain all settings, SEO metadata, redirects, analytics and retention data for reinstallation.
         delete_option( 'rewrite_rules' );
     }
 
@@ -82,44 +81,18 @@ class AceCrawlUninstaller {
         }
     }
 
-    /**
-     * Remove plugin options from database
-     */
-    private static function remove_options() {
-        $options_to_remove = array(
-            'acecrawl_settings',
-            'acecrawl_social_settings', 
-            'acecrawl_advanced_settings',
-            'acecrawl_compatibility_settings',
-            'acecrawl_version',
-            'acecrawl_activation_date',
-            'acecrawl_options',
-            'acecrawl_db_optimized',
-            'acecrawl_db_optimization_results',
-            'acecrawl_db_optimization_pending',
-            'acecrawl_db_optimization_scheduled',
-            'acecrawl_optimization_progress',
-            'acecrawl_performance_monitoring',
-            'acecrawl_sitemap_options',
-            'acecrawl_hits_db_version',
-            'acecrawl_whitehat_options',
-            'acecrawl_sitemap_purge_notice',
-            'acecrawl_sitemap_large_site_notice',
-            'acecrawl_sitemap_legacy_cache_purged',
-            'acecrawl_sitemap_cache_version'
-        );
-        
+    /** Release only the disposable sitemap coordination keys. */
+    private static function remove_sitemap_leases() {
         global $wpdb;
-        // This includes disposable acecrawl_sitemap_lease_ options on each site.
-        foreach ( array( 'acecrawl_' ) as $prefix ) {
-            $names = $wpdb->get_col( $wpdb->prepare( "SELECT option_name FROM {$wpdb->options} WHERE option_name LIKE %s", $wpdb->esc_like( $prefix ) . '%' ) );
-            $options_to_remove = array_merge( $options_to_remove, $names );
-        }
-        foreach ( array_unique( $options_to_remove ) as $option ) {
-            delete_option( $option );
+        $names = $wpdb->get_col( $wpdb->prepare(
+            "SELECT option_name FROM {$wpdb->options} WHERE option_name LIKE %s",
+            $wpdb->esc_like( 'acecrawl_sitemap_lease_' ) . '%'
+        ) );
+        foreach ( $names as $name ) {
+            delete_option( $name );
         }
     }
-    
+
     /**
      * Clean up transients created by the plugin
      */
@@ -131,35 +104,6 @@ class AceCrawlUninstaller {
             foreach ( $names as $name ) {
                 delete_transient( substr( $name, strlen( '_transient_' ) ) );
             }
-        }
-    }
-    
-    /**
-     * Remove custom database tables
-     */
-    private static function remove_custom_tables() {
-        global $wpdb;
-        
-        // If we had custom tables for analytics, sitemaps, etc.
-        $tables_to_remove = array(
-            $wpdb->prefix . 'acecrawl_analytics',
-            $wpdb->prefix . 'acecrawl_redirects',
-            $wpdb->prefix . 'acecrawl_crawl_errors',
-            $wpdb->prefix . 'acecrawl_post_hits',
-            $wpdb->prefix . 'acecrawl_post_referrers',
-            $wpdb->prefix . 'acecrawl_daily_views',
-            $wpdb->prefix . 'acecrawl_retention_jobs',
-            $wpdb->prefix . 'acecrawl_retention_events'
-        );
-        // acecrawl-source-only:start
-        // A source install that never ran `wp acecrawl convert-names` still has its tables under the old names.
-        foreach ( array( 'ace_seo_analytics', 'ace_seo_redirects', 'ace_seo_crawl_errors', 'ace_seo_post_hits', 'ace_seo_post_referrers', 'ace_seo_daily_views', 'ace_retention_jobs', 'ace_retention_events' ) as $old_table ) {
-            $tables_to_remove[] = $wpdb->prefix . $old_table;
-        }
-        // acecrawl-source-only:end
-        
-        foreach ( $tables_to_remove as $table ) {
-            $wpdb->query( "DROP TABLE IF EXISTS {$table}" );
         }
     }
     

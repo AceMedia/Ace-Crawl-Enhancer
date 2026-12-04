@@ -65,4 +65,27 @@ check( true === $s->save( 'own', 'sk-single', array( 'text' ) ), 'Single-site sh
 check( 'sk-single' === $s->api_key( 'text' ), 'Single-site whole-site use' );
 check( is_wp_error( $s->save( 'bogus', '', array() ) ), 'Unknown mode rejected' );
 check( is_wp_error( $s->save( 'own', "sk-key\r\nInjected", array() ) ), 'Invalid key rejected' );
+
+$saved_site_records    = $GLOBALS['site_records'];
+$saved_network_records = $GLOBALS['network_records'];
+$saved_blog            = $GLOBALS['blog'];
+$saved_multisite       = $GLOBALS['multisite'];
+
+// Disabling or removing a companion must never forget its explicit connection policy.
+$GLOBALS['site_records'][7] = ['ace_ai_connection_v1' => ['mode' => 'disabled']];
+$GLOBALS['blog'] = 7;
+check('disabled' === $s->status()['status'], 'Existing legacy opt-out is respected without the companion');
+$GLOBALS['site_records'][7][Service::OPTION] = ['mode' => 'own', 'provider' => 'wordpress', 'features' => ['text']];
+check('wordpress' === $s->resolve()['record']['provider'], 'An explicit modern connection takes precedence');
+unset($GLOBALS['site_records'][7][Service::OPTION]);
+$GLOBALS['multisite'] = true;
+$GLOBALS['blog'] = 107;
+$GLOBALS['site_records'][107] = [];
+$GLOBALS['network_records'][2] = ['ace_ai_connection_v1' => ['mode' => 'disabled']];
+check('disabled' === $s->status()['status'], 'Legacy lookup uses the switched blog network');
+
+$GLOBALS['site_records']    = $saved_site_records;
+$GLOBALS['network_records'] = $saved_network_records;
+$GLOBALS['blog']            = $saved_blog;
+$GLOBALS['multisite']       = $saved_multisite;
 echo "$count shared AI connection checks passed\n";

@@ -303,7 +303,7 @@ class AceCrawlApiHelper {
     public static function make_openai_request( $prompt, $model = 'gpt-3.5-turbo', $enable_web_search = false ) {
         $shared = function_exists( 'acemedia_ai_connection_service' ) ? acemedia_ai_connection_service() : null;
         if ( $shared && $shared->subscription_selected() ) {
-            if ( $enable_web_search ) { return new WP_Error( 'ace_ai_subscription_web_search', 'Web search is not enabled for the selected text connection.' ); }
+            if ( $enable_web_search ) { return new WP_Error( 'acecrawl_subscription_web_search', 'Web search is not enabled for the selected text connection.' ); }
             $result = $shared->subscription_text( array( array( 'role' => 'user', 'content' => $prompt ) ), $model );
             return is_wp_error( $result ) ? $result : $result['message'];
         }
