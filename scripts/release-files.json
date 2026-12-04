@@ -117,5 +117,6 @@
   "includes/shared-ai/session.php",
   "languages/ace-crawl-enhancer.pot",
   "readme.txt",
-  "uninstall.php"
+  "uninstall.php",
+  "includes/acecrawl-legacy-warning.php"
 ]

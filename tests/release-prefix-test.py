@@ -50,7 +50,12 @@ with ZipFile(archive) as release:
     old_data = re.compile(r'''_ace_seo_|(?<![A-Za-z0-9_$-])ace_seo_|(?<![A-Za-z0-9_$-])ace_retention_|ace-seo/|page=ace-seo|(?<![A-Za-z0-9_$-])ace_ai_bundles|aceSeo[A-Z]|aceSEO''')
     for name, content in entries.items():
         if name.endswith(('.php', '.js', '.json')) and not name.endswith('.asset.php'):
-            for match in old_data.finditer(content.decode()):
+            checked_text = content.decode()
+            if name == 'includes/acecrawl-legacy-warning.php':
+                # The warning only reads these exact legacy identifiers to detect unmigrated data.
+                for literal in ("'ace_seo_version'", "'ace_seo_options'", "'ace_seo_settings'", "'_ace_seo_'", "'ace_seo_redirects'", "'ace_seo_analytics'", "'ace_retention_jobs'"):
+                    checked_text = checked_text.replace(literal, "'legacy-detection-identifier'")
+            for match in old_data.finditer(checked_text):
                 if name == 'includes/shared-ai/bootstrap.php' and match[0] == 'ace_ai_bundles':
                     continue  # The already-loaded external library owns this registry.
                 errors.append(f'{name}: old stored-data or interface name {match[0]}')

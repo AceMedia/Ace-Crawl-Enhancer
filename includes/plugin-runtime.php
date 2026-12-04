@@ -12,6 +12,7 @@ if ( file_exists( ACECRAWL_PATH . 'compat/legacy-names.php' ) ) {
     }
 }
 // acecrawl-source-only:end
+require_once ACECRAWL_PATH . 'includes/acecrawl-legacy-warning.php';
 require_once ACECRAWL_PATH . 'includes/class-ace-seo-assets.php';
 require_once ACECRAWL_PATH . 'includes/class-ace-seo-input.php';
 require_once ACECRAWL_PATH . 'includes/shared-ai/bootstrap.php';
