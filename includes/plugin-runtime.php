@@ -3141,8 +3141,13 @@ class AceCrawlEnhancer {
             }
             $this->print_og_image($og_image, true);
 
-            // OG URL for special pages
-            $current_url = home_url(add_query_arg(null, null));
+            /**
+             * Filter the Open Graph URL for an archive or search page.
+             *
+             * @param string       $current_url Requested archive or search URL.
+             * @param WP_Term|null $og_term     Queried term on taxonomy archives.
+             */
+            $current_url = apply_filters('acecrawl_archive_og_url', home_url(add_query_arg(null, null)), $og_term);
             echo '<meta property="og:url" content="' . esc_url($current_url) . '">' . "\n";
             echo '<meta property="og:type" content="website">' . "\n";
         }
