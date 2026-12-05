@@ -2888,7 +2888,7 @@ class AceCrawlEnhancer {
 
             $robots = self::collect_robots_directives(
                 acecrawl_has_protective_noindex($post->ID, 'post') ? '1' : self::get_meta_value($post->ID, 'meta-robots-noindex'),
-                self::get_meta_value($post->ID, 'meta-robots-nofollow'),
+                acecrawl_has_protective_nofollow($post->ID, 'post') ? '1' : self::get_meta_value($post->ID, 'meta-robots-nofollow'),
                 self::get_meta_value($post->ID, 'meta-robots-adv')
             );
         } elseif (is_category() || is_tag() || is_tax()) {
@@ -2905,7 +2905,7 @@ class AceCrawlEnhancer {
                     $robots[] = 'noindex';
                 }
 
-                if ('1' === self::get_taxonomy_meta($term->term_id, $term->taxonomy, 'meta-robots-nofollow')) {
+                if (acecrawl_has_protective_nofollow($term->term_id, 'term') || '1' === self::get_taxonomy_meta($term->term_id, $term->taxonomy, 'meta-robots-nofollow')) {
                     $robots[] = 'nofollow';
                 }
             }

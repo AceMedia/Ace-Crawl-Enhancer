@@ -52,3 +52,14 @@ function acecrawl_has_protective_noindex( $id, $type, $taxonomy = '' ) {
     }
     return false;
 }
+
+/** A legacy or current explicit nofollow remains protective until reviewed. */
+function acecrawl_has_protective_nofollow( $id, $type ) {
+    global $wpdb;
+    if ( 'post' === $type ) { $table = $wpdb->postmeta; $column = 'post_id'; }
+    elseif ( 'term' === $type ) { $table = $wpdb->termmeta; $column = 'term_id'; }
+    else { return true; }
+    // Table and column are selected from fixed WordPress metadata names; all values are prepared.
+    $found = $wpdb->get_var( $wpdb->prepare( "SELECT meta_id FROM {$table} WHERE {$column} = %d AND meta_key IN (%s,%s) AND meta_value = %s LIMIT 1", (int) $id, '_ace_seo_meta-robots-nofollow', '_acecrawl_meta-robots-nofollow', '1' ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared,PluginCheck.Security.DirectDB.UnescapedDBParameter -- Fixed table/column choice; all values are prepared.
+    return (bool) $found || (bool) $wpdb->last_error;
+}

@@ -95,7 +95,7 @@ with ZipFile(archive) as release:
                     checked_text = checked_text.replace(literal, "'legacy-detection-identifier'")
             if name == 'includes/acecrawl-noindex-safety.php':
                 # These exact stored keys preserve historic noindex instructions.
-                for literal in ("'_ace_seo_meta-robots-noindex'", "'_ace_seo_meta-robots-adv'", "'_ace_seo_noindex'"):
+                for literal in ("'_ace_seo_meta-robots-noindex'", "'_ace_seo_meta-robots-adv'", "'_ace_seo_meta-robots-nofollow'", "'_ace_seo_noindex'"):
                     checked_text = checked_text.replace(literal, "'legacy-noindex-key'")
             if name == 'includes/acecrawl-legacy-restore.php':
                 # Exact pre-rename metadata keys, inspected only by the reviewed offline command.
