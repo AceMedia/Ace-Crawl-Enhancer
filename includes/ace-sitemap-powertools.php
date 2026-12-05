@@ -1674,7 +1674,8 @@ function acecrawl_sitemap_cache_release_lock( $key, $token ) {
 function acecrawl_sitemap_cache_remember( $key, $callback, $fallback = null ) {
     // A background generation build is itself the cache; reading this layer there would
     // hand it the very list it is replacing.
-    if ( function_exists( 'acecrawl_sitemap_gen_is_building' ) && acecrawl_sitemap_gen_is_building() ) {
+    if ( ! acecrawl_sitemap_cache_enabled() || ( function_exists( 'acecrawl_sitemap_gen_is_building' ) && acecrawl_sitemap_gen_is_building() ) ) {
+        // Without a cache, no other request can populate a value for a waiter.
         return is_callable( $callback ) ? call_user_func( $callback ) : $fallback;
     }
 
