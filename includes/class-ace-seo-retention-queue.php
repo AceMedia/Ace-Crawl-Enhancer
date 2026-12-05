@@ -19,10 +19,15 @@ class AceCrawlRetentionQueue {
     public static function install() {
         if ( ! AceCrawlRetentionPrototype::enabled() || ! current_user_can( 'manage_options' ) ) { return; }
         global $wpdb;
-        if ( '1' === (string) AceCrawlRetentionFresh::option( 'acecrawl_retention_queue_schema', '' ) ) { return; }
+        $jobs = self::table( 'jobs' ); $events = self::table( 'events' );
+        // A legacy install may have set the shared version marker for differently named tables.
+        $jobs_found = $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $wpdb->esc_like( $jobs ) ) );
+        if ( $wpdb->last_error ) { return; }
+        $events_found = $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $wpdb->esc_like( $events ) ) );
+        if ( $wpdb->last_error ) { return; }
+        if ( '1' === (string) AceCrawlRetentionFresh::option( 'acecrawl_retention_queue_schema', '' ) && $jobs_found === $jobs && $events_found === $events ) { return; }
         require_once ABSPATH . 'wp-admin/includes/upgrade.php';
         $charset = $wpdb->get_charset_collate();
-        $jobs = self::table( 'jobs' ); $events = self::table( 'events' );
         dbDelta( "CREATE TABLE $jobs (
             plan_id bigint(20) unsigned NOT NULL,
             source_id bigint(20) unsigned NOT NULL,
@@ -45,7 +50,11 @@ class AceCrawlRetentionQueue {
             KEY plan_id (plan_id),
             KEY kind_recorded (kind,recorded)
         ) ENGINE=InnoDB $charset;" );
-        if ( ! $wpdb->last_error ) { update_option( 'acecrawl_retention_queue_schema', '1', false ); }
+        if ( $wpdb->last_error ) { return; }
+        $jobs_found = $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $wpdb->esc_like( $jobs ) ) );
+        if ( $wpdb->last_error ) { return; }
+        $events_found = $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $wpdb->esc_like( $events ) ) );
+        if ( ! $wpdb->last_error && $jobs_found === $jobs && $events_found === $events ) { update_option( 'acecrawl_retention_queue_schema', '1', false ); }
     }
 
     public static function control() {
@@ -187,9 +196,11 @@ class AceCrawlRetentionQueue {
         try {
             global $wpdb;
             $pending = $wpdb->get_results( 'SELECT * FROM ' . self::table( 'jobs' ) . " WHERE state IN ('applied','undone') AND payload LIKE '%\"cache_pending\":true%' ORDER BY updated LIMIT 3", ARRAY_A ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- fixed query template; table() returns the WordPress prefix plus a constant suffix, values are bound by prepare().
+            if ( $wpdb->last_error || ! is_array( $pending ) ) { return; }
             foreach ( $pending as $j ) { self::finish_purge( $j['plan_id'], $j['source_id'], json_decode( $j['payload'], true ) ); }
             // A crash cannot silently retry a possibly half-finished action. Its intent remains auditable.
             $stuck = $wpdb->get_results( "SELECT * FROM " . self::table( 'jobs' ) . " WHERE state='applying' ORDER BY updated LIMIT 10", ARRAY_A ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- fixed query template; table() returns the WordPress prefix plus a constant suffix, values are bound by prepare().
+            if ( $wpdb->last_error || ! is_array( $stuck ) ) { return; }
             foreach ( $stuck as $j ) { self::state( $j['plan_id'], 'review', array_merge( json_decode( $j['payload'], true ), array( 'reason' => 'Interrupted application: inspect the source and create a new assessment.' ) ) ); }
             $c = self::control(); if ( ! $c['enabled'] ) { return; }
             // Exactly one approved pair per run. The hourly schedule cannot sweep an archive.

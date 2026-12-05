@@ -4,7 +4,7 @@ Tags: seo, sitemap, schema, yoast, meta
 Requires at least: 6.0
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 1.0.112
+Stable tag: 1.0.113
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -70,8 +70,12 @@ Use the same offline procedure described above. Apply the reviewed hash with `--
 
 == Changelog ==
 
+= 1.0.113 =
+* Protect legacy noindex instructions in page output and sitemaps. Generate sitemaps on request so a failed cache write cannot leave newly noindexed URLs in a stale sitemap; this may increase server load on larger sites.
+* Offer optional, individually reviewed offline recovery commands for selected legacy metadata, settings, analytics and tracking tables. These commands do not automatically migrate a site. Retention jobs, retention events and legacy cron require separate review.
+* Check renamed tracking and retention queue tables even when an older installation has already set the shared schema marker. Correct term redirect routing for plain and pretty permalinks.
+
 = 1.0.112 =
-* Generate sitemaps on request so a failed cache write cannot leave newly noindexed URLs in a stale sitemap. This may increase server load on larger sites.
 * Retain SEO settings, metadata, redirects, analytics and retention history when WordPress deletes the plugin. Remove disposable sitemap leases, cached files, transients and scheduled jobs.
 * Give the editor meta boxes and shared AI admin identifiers distinct prefixes. Existing shared connection settings keep their stored names. Older companion libraries use one elected bundle in either plugin load order.
 * Limit legacy sitemap cache cleanup to recognised cache hashes and validate malformed editor and export inputs before use.
