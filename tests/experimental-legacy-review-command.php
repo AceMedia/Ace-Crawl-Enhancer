@@ -12,7 +12,14 @@ WP_CLI::add_command('acecrawl-experimental-review', function($args,$assoc) {
   WP_CLI::warning('Review these values; restoring an old value can undo an earlier deletion. The hash authorises only this exact snapshot.');
   return;
  }
+ // These are minimum checks, not proof that all PHP/CLI readers have drained.
+ if (empty($assoc['offline-confirmed'])) { WP_CLI::error('Stop and drain all site readers and writers, then pass --offline-confirmed; clear all external caches before resuming traffic.'); }
+ if (wp_using_ext_object_cache() || file_exists(WP_CONTENT_DIR . '/object-cache.php')) { WP_CLI::error('Persistent object cache or object-cache drop-in detected; restoration refused.'); }
+ $maintenance=@file_get_contents(ABSPATH . '.maintenance');
+ if (!is_string($maintenance) || !preg_match('/^<\?php\s+\$upgrading\s*=\s*(\d+)\s*;\s*(?:\?>)?\s*$/D',$maintenance,$match) || (int)$match[1] > time() || time()-(int)$match[1] >= 600) { WP_CLI::error('Fresh standard WordPress maintenance marker required; restoration refused.'); }
+ // A marker can be bypassed by custom maintenance filters and cannot drain existing readers.
+
  $result=acecrawl_experimental_review_apply($post,$kind,$assoc['apply-hash']);
  if ($result!=='copied') { WP_CLI::error('No data restored: '.$result); }
- WP_CLI::success('Reviewed values restored; original legacy rows retained.');
+ WP_CLI::success('Reviewed values restored; original legacy rows retained. Clear external caches before resuming traffic.');
 });

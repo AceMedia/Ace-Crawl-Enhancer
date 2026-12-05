@@ -24,7 +24,7 @@ function acecrawl_experimental_redirect_copy( $post_id ) {
   elseif (count($values[$keys[0]]) !== 1 || count($values[$keys[1]]) !== 1) { $status = 'unsupported_legacy_pair'; }
   elseif ($values[$keys[2]] || $values[$keys[3]]) { $status = 'conflict'; }
   else {
-   $settings = maybe_unserialize($values[$keys[1]][0]);
+   $settings = @unserialize($values[$keys[1]][0], array('allowed_classes' => false));
    if (!is_array($settings) || !isset($settings['target']) || $settings['target'] !== $values[$keys[0]][0] || !empty($settings['expires']) || !empty($settings['trash'])) { $status = 'unsupported_settings'; }
    else {
     foreach (array($keys[2] => $values[$keys[0]][0], $keys[3] => $values[$keys[1]][0], $marker => 'completed') as $key => $value) {

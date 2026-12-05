@@ -40,7 +40,7 @@ function acecrawl_experimental_review_apply($post_id,$kind,$expected) {
    elseif (count($values[$keys[0]])!==1 || count($values[$keys[1]])!==1) { $status='unsupported_source'; }
    elseif ($values[$keys[2]] || $values[$keys[3]]) { $status='conflict'; }
    else {
-    $s=maybe_unserialize($values[$keys[1]][0]);
+    $s=@unserialize($values[$keys[1]][0], array('allowed_classes' => false));
     if (!is_array($s) || !isset($s['target']) || $s['target']!==$values[$keys[0]][0] || !empty($s['expires']) || !empty($s['trash'])) { $status='unsupported_settings'; }
     else { $copy=array($keys[2]=>$values[$keys[0]][0],$keys[3]=>$values[$keys[1]][0],$keys[4]=>'completed'); $status='copied'; }
    }
