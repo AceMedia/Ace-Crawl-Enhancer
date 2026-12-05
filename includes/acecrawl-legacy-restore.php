@@ -10,6 +10,13 @@ function acecrawl_legacy_review_rows($post_id, $kind, $lock = false) {
   'term-description' => array('_ace_seo_desc','_acecrawl_desc','_acecrawl_desc_restore_v1'),
   'canonical' => array('_ace_seo_canonical','_acecrawl_canonical','_acecrawl_canonical_restore_v1'),
   'nofollow' => array('_ace_seo_meta-robots-nofollow','_acecrawl_meta-robots-nofollow','_acecrawl_nofollow_restore_v1'),
+  'term-nofollow' => array('_ace_seo_meta-robots-nofollow','_acecrawl_meta-robots-nofollow','_acecrawl_term_nofollow_restore_v1'),
+  'advanced-robots' => array('_ace_seo_meta-robots-adv','_acecrawl_meta-robots-adv','_acecrawl_advanced_robots_restore_v1'),
+  'focus-keyword' => array('_ace_seo_focuskw','_acecrawl_focuskw','_acecrawl_focuskw_restore_v1'),
+  'cornerstone' => array('_ace_seo_is_cornerstone','_acecrawl_is_cornerstone','_acecrawl_cornerstone_restore_v1'),
+  'breadcrumb-title' => array('_ace_seo_bctitle','_acecrawl_bctitle','_acecrawl_bctitle_restore_v1'),
+  'faq-schema' => array('_ace_seo_faq-schema','_acecrawl_faq-schema','_acecrawl_faq_schema_restore_v1'),
+  'unavailable-after' => array('_ace_seo_unavailable_after','_acecrawl_unavailable_after','_acecrawl_unavailable_after_restore_v1'),
   'opengraph-title' => array('_ace_seo_opengraph-title','_acecrawl_opengraph-title','_acecrawl_opengraph-title_restore_v1'),
   'opengraph-description' => array('_ace_seo_opengraph-description','_acecrawl_opengraph-description','_acecrawl_opengraph-description_restore_v1'),
   'opengraph-image' => array('_ace_seo_opengraph-image','_acecrawl_opengraph-image','_acecrawl_opengraph-image_restore_v1'),
@@ -19,7 +26,7 @@ function acecrawl_legacy_review_rows($post_id, $kind, $lock = false) {
   'redirect' => array('_ace_seo_redirect_to','_ace_seo_redirect_settings','_acecrawl_redirect_to','_acecrawl_redirect_settings','_acecrawl_redirect_restore_v1'),
  );
  if (!isset($map[$kind]) || (int)$post_id < 1) { throw new RuntimeException('Invalid record'); }
- $is_term = in_array($kind,array('term-title','term-description'),true);
+ $is_term = in_array($kind,array('term-title','term-description','term-nofollow'),true);
  $table = $is_term ? $wpdb->termmeta : $wpdb->postmeta;
  $id_column = $is_term ? 'term_id' : 'post_id';
  $rows=$wpdb->get_results($wpdb->prepare("SELECT meta_key, meta_value FROM {$table} FORCE INDEX ({$id_column}) WHERE {$id_column} = %d ORDER BY meta_id" . ($lock ? ' FOR UPDATE' : ''),(int)$post_id),ARRAY_A); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- table, column and lock clause are fixed internally; the object ID is prepared.
@@ -36,7 +43,7 @@ function acecrawl_legacy_review_hash($post_id, $kind, $values) {
 }
 function acecrawl_legacy_review_apply($post_id,$kind,$expected) {
  global $wpdb;
- $is_term = in_array($kind,array('term-title','term-description'),true);
+ $is_term = in_array($kind,array('term-title','term-description','term-nofollow'),true);
  $object = $is_term ? get_term($post_id) : get_post($post_id);
  if (!preg_match('/^[a-f0-9]{64}$/D',(string)$expected) || !$object || is_wp_error($object)) { return 'invalid'; }
  $table = $is_term ? $wpdb->termmeta : $wpdb->postmeta;
