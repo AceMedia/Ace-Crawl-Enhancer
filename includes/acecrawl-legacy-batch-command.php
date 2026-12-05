@@ -10,7 +10,13 @@ function acecrawl_legacy_batch_private_path($path) {
  $stat=@lstat($resolved);
  if (!is_array($stat) || ($stat['mode'] & 0170000)!==0040000 || ($stat['mode'] & 077)!==0 || (int)$stat['uid']!==posix_geteuid()) { return false; }
  $roots=array(ABSPATH,WP_CONTENT_DIR);
- if (!empty($_SERVER['DOCUMENT_ROOT']) && is_string($_SERVER['DOCUMENT_ROOT'])) { $roots[]=$_SERVER['DOCUMENT_ROOT']; }
+ if (isset($_SERVER['DOCUMENT_ROOT']) && $_SERVER['DOCUMENT_ROOT'] !== '') {
+  if (!is_string($_SERVER['DOCUMENT_ROOT'])) { return false; }
+  // WordPress slashes server values; preserve the actual filesystem name before resolving it.
+  $document_root=wp_unslash($_SERVER['DOCUMENT_ROOT']);
+  if (strpos($document_root,"\0")!==false || !is_string($webroot=realpath($document_root)) || !is_dir($webroot)) { return false; }
+  $roots[]=$webroot;
+ }
  foreach ($roots as $root) {
   $webroot=realpath($root);
   if (is_string($webroot) && ($resolved===$webroot || strpos($resolved.'/',rtrim($webroot,'/').'/')===0)) { return false; }
