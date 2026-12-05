@@ -18,6 +18,10 @@ cases = [
     ('includes/acecrawl-legacy-redirect-materialize.php', "\n$fixture = '_ace_seo_redirect_to_extra';\n", '_ace_seo_'),
     ('includes/acecrawl-legacy-redirect-worker.php', "\n$fixture = '_ace_seo_redirect_settings_extra';\n", '_ace_seo_'),
     ('includes/acecrawl-legacy-redirect-scheduler.php', "\n$fixture = '_ace_seo_unrelated';\n", '_ace_seo_'),
+    ('includes/acecrawl-legacy-scalar-auto.php', "\n$fixture = '_ace_seo_unrelated';\n", '_ace_seo_'),
+    ('includes/acecrawl-legacy-scalar-auto.php', "\n$fixture = '_ace_seo_title_extra';\n", '_ace_seo_'),
+    ('includes/acecrawl-legacy-scalar-auto.php', "\n$fixture = '_ace_seo_metadesc_extra';\n", '_ace_seo_'),
+    ('includes/acecrawl-legacy-scalar-auto.php', "\n$fixture = '_ace_seo_opengraph-image_extra';\n", '_ace_seo_'),
     ('includes/acecrawl-noindex-safety.php', "\n$fixture = '_ace_seo_title';\n", '_ace_seo_'),
 ]
 with ZipFile(archive) as source, tempfile.TemporaryDirectory() as tmp:
@@ -32,4 +36,4 @@ with ZipFile(archive) as source, tempfile.TemporaryDirectory() as tmp:
         result = subprocess.run([sys.executable, str(scanner), str(target)], capture_output=True, text=True)
         if result.returncode == 0 or name not in result.stderr or expected not in result.stderr:
             raise SystemExit(f'Negative case unexpectedly accepted: {name}: {result.stdout} {result.stderr}')
-print('PASS legacy title and redirect exceptions reject unrelated keys and other files.')
+print('PASS legacy title, redirect and scalar exceptions reject unrelated keys and other files.')

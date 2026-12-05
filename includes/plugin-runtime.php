@@ -16,6 +16,10 @@ require_once ACECRAWL_PATH . 'includes/acecrawl-legacy-warning.php';
 require_once ACECRAWL_PATH . 'includes/acecrawl-legacy-title-auto.php';
 require_once ACECRAWL_PATH . 'includes/acecrawl-legacy-title-worker.php';
 require_once ACECRAWL_PATH . 'includes/acecrawl-legacy-title-scheduler.php';
+require_once ACECRAWL_PATH . 'includes/acecrawl-legacy-scalar-auto.php';
+require_once ACECRAWL_PATH . 'includes/acecrawl-legacy-scalar-worker.php';
+require_once ACECRAWL_PATH . 'includes/acecrawl-legacy-scalar-scheduler.php';
+AceCrawlLegacyScalarAuto::register();
 require_once ACECRAWL_PATH . 'includes/acecrawl-legacy-redirect-auto.php';
 require_once ACECRAWL_PATH . 'includes/acecrawl-legacy-redirect-materialize.php';
 require_once ACECRAWL_PATH . 'includes/acecrawl-legacy-redirect-worker.php';
@@ -953,10 +957,13 @@ class AceCrawlEnhancer {
     }
 
     public static function get_meta_value($post_id, $key) {
-        // Trigger the transactional title copy before consulting the per-request SQL cache.
+        // Materialize supported legacy values before consulting the per-request SQL cache.
         if ('title' === $key) {
-            $logical_title = get_post_meta($post_id, ACECRAWL_META_PREFIX . 'title', true);
-            if (!empty($logical_title)) { return self::maybe_expand($post_id, $key, $logical_title, 'post'); }
+            $logical_value = get_post_meta($post_id, ACECRAWL_META_PREFIX . $key, true);
+            if (!empty($logical_value)) { return self::maybe_expand($post_id, $key, $logical_value, 'post'); }
+        } elseif (in_array($key, array('metadesc','canonical','opengraph-title','opengraph-description','opengraph-image','twitter-title','twitter-description','twitter-image'), true)) {
+            $logical_value = get_post_meta($post_id, ACECRAWL_META_PREFIX . $key, true);
+            if (is_string($logical_value) && !empty($logical_value)) { return self::maybe_expand($post_id, $key, $logical_value, 'post'); }
         }
         // On frontend, try to use cached data first for better performance
         if (!is_admin() && class_exists('AceCrawl_Frontend_Performance')) {
