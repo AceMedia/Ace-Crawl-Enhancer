@@ -1,15 +1,20 @@
 <?php
 /** Manually reviewed offline legacy restoration command. */
+defined( 'ABSPATH' ) || exit;
 if (!defined('WP_CLI') || !WP_CLI) { throw new RuntimeException('WP-CLI required'); }
-require_once __DIR__ . '/acecrawl-legacy-restore.php';
 WP_CLI::add_command('acecrawl legacy-restore', function($args,$assoc) {
- $raw_post=$assoc['post'] ?? ''; $kind=$assoc['kind'] ?? '';
- if (!is_string($raw_post) || !preg_match('/^[1-9][0-9]*$/D',$raw_post) || (string)(int)$raw_post !== $raw_post || !is_string($kind) || !in_array($kind,array('title','redirect'),true)) { WP_CLI::error('Specify an existing --post and --kind=title or redirect.'); }
- $post=(int)$raw_post;
- if (!get_post($post) || (isset($assoc['apply-hash']) && !is_string($assoc['apply-hash']))) { WP_CLI::error('Invalid post or review hash.'); }
+ require_once __DIR__ . '/acecrawl-legacy-restore.php';
+ $kind=$assoc['kind'] ?? '';
+ if (!is_string($kind) || !in_array($kind,array('title','term-title','redirect'),true)) { WP_CLI::error('Specify --kind=title, term-title or redirect.'); }
+ $term='term-title' === $kind;
+ if (($term && isset($assoc['post'])) || (!$term && isset($assoc['term']))) { WP_CLI::error('Specify the matching post or term identifier only.'); }
+ $raw_post=$term ? ($assoc['term'] ?? '') : ($assoc['post'] ?? '');
+ if (!is_string($raw_post) || !preg_match('/^[1-9][0-9]*$/D',$raw_post) || (string)(int)$raw_post !== $raw_post) { WP_CLI::error('Specify an existing --post or --term.'); }
+ $post=(int)$raw_post; $object=$term ? get_term($post) : get_post($post);
+ if (!$object || is_wp_error($object) || (isset($assoc['apply-hash']) && !is_string($assoc['apply-hash']))) { WP_CLI::error('Invalid object or review hash.'); }
  if (!isset($assoc['apply-hash'])) {
   $values=acecrawl_legacy_review_rows($post,$kind);
-  WP_CLI::line(wp_json_encode(array('site'=>get_current_blog_id(),'post'=>$post,'kind'=>$kind,'values'=>$values,'review_hash'=>acecrawl_legacy_review_hash($post,$kind,$values)),JSON_PRETTY_PRINT|JSON_UNESCAPED_SLASHES));
+  WP_CLI::line(wp_json_encode(array('site'=>get_current_blog_id(),($term ? 'term' : 'post')=>$post,'kind'=>$kind,'values'=>$values,'review_hash'=>acecrawl_legacy_review_hash($post,$kind,$values)),JSON_PRETTY_PRINT|JSON_UNESCAPED_SLASHES));
   WP_CLI::warning('Review these values; restoring an old value can undo an earlier deletion. The hash authorises only this exact snapshot.');
   return;
  }

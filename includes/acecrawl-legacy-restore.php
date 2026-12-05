@@ -1,27 +1,37 @@
 <?php
 /** Reviewed, offline restoration of individual legacy metadata records. */
+defined( 'ABSPATH' ) || exit;
 function acecrawl_legacy_review_rows($post_id, $kind, $lock = false) {
  global $wpdb;
  $map = array(
   'title' => array('_ace_seo_title','_acecrawl_title','_acecrawl_title_restore_v1'),
+  'term-title' => array('_ace_seo_title','_acecrawl_title','_acecrawl_title_restore_v1'),
   'redirect' => array('_ace_seo_redirect_to','_ace_seo_redirect_settings','_acecrawl_redirect_to','_acecrawl_redirect_settings','_acecrawl_redirect_restore_v1'),
  );
  if (!isset($map[$kind]) || (int)$post_id < 1) { throw new RuntimeException('Invalid record'); }
- $rows=$wpdb->get_results($wpdb->prepare("SELECT meta_key, meta_value FROM {$wpdb->postmeta} FORCE INDEX (post_id) WHERE post_id = %d ORDER BY meta_id" . ($lock ? ' FOR UPDATE' : ''),(int)$post_id),ARRAY_A);
+ $is_term = 'term-title' === $kind;
+ $table = $is_term ? $wpdb->termmeta : $wpdb->postmeta;
+ $id_column = $is_term ? 'term_id' : 'post_id';
+ $rows=$wpdb->get_results($wpdb->prepare("SELECT meta_key, meta_value FROM {$table} FORCE INDEX ({$id_column}) WHERE {$id_column} = %d ORDER BY meta_id" . ($lock ? ' FOR UPDATE' : ''),(int)$post_id),ARRAY_A); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- table, column and lock clause are fixed internally; the object ID is prepared.
  if ($wpdb->last_error) { throw new RuntimeException('Metadata query failed'); }
  $values=array_fill_keys($map[$kind],array());
  foreach ($rows as $row) { if (isset($values[$row['meta_key']])) { $values[$row['meta_key']][]=$row['meta_value']; } }
  return $values;
 }
 function acecrawl_legacy_review_hash($post_id, $kind, $values) {
+ foreach ($values as &$entries) { foreach ($entries as &$entry) { $entry=base64_encode($entry); } unset($entry); } unset($entries);
  $encoded=wp_json_encode(array('site'=>get_current_blog_id(),'post'=>(int)$post_id,'kind'=>$kind,'values'=>$values),JSON_UNESCAPED_SLASHES);
  if (!is_string($encoded)) { throw new RuntimeException('Cannot encode review data'); }
  return hash('sha256',$encoded);
 }
 function acecrawl_legacy_review_apply($post_id,$kind,$expected) {
  global $wpdb;
- if (!preg_match('/^[a-f0-9]{64}$/D',(string)$expected) || !get_post($post_id)) { return 'invalid'; }
- $engine=$wpdb->get_var($wpdb->prepare('SELECT ENGINE FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = %s',$wpdb->postmeta));
+ $is_term = 'term-title' === $kind;
+ $object = $is_term ? get_term($post_id) : get_post($post_id);
+ if (!preg_match('/^[a-f0-9]{64}$/D',(string)$expected) || !$object || is_wp_error($object)) { return 'invalid'; }
+ $table = $is_term ? $wpdb->termmeta : $wpdb->postmeta;
+ $id_column = $is_term ? 'term_id' : 'post_id';
+ $engine=$wpdb->get_var($wpdb->prepare('SELECT ENGINE FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = %s',$table));
  if (strtoupper((string)$engine)!=='INNODB') { return 'unsupported_engine'; }
  $transaction=$wpdb->get_var('SELECT @@in_transaction');
  if ($wpdb->last_error || (string)$transaction!=='0') { return 'unsupported_transaction_state'; }
@@ -33,7 +43,7 @@ function acecrawl_legacy_review_apply($post_id,$kind,$expected) {
 
   $values=acecrawl_legacy_review_rows($post_id,$kind,true); $keys=array_keys($values);
   if (!hash_equals(acecrawl_legacy_review_hash($post_id,$kind,$values),$expected)) { $status='changed'; }
-  elseif ($kind==='title') {
+  elseif ($kind==='title' || $kind==='term-title') {
    if ($values[$keys[2]]) { $status='seen'; }
    elseif (count($values[$keys[0]])!==1 || is_serialized($values[$keys[0]][0])) { $status='unsupported_source'; }
    elseif ($values[$keys[1]]) { $status='conflict'; }
@@ -49,10 +59,10 @@ function acecrawl_legacy_review_apply($post_id,$kind,$expected) {
    }
   }
   if ($status==='copied') foreach ($copy as $key=>$value) {
-   if (false===$wpdb->insert($wpdb->postmeta,array('post_id'=>(int)$post_id,'meta_key'=>$key,'meta_value'=>$value),array('%d','%s','%s'))) { throw new RuntimeException('insert failed'); }
+   if (false===$wpdb->insert($table,array($id_column=>(int)$post_id,'meta_key'=>$key,'meta_value'=>$value),array('%d','%s','%s'))) { throw new RuntimeException('insert failed'); }
   }
   if (false===$wpdb->query('COMMIT')) { throw new RuntimeException('commit failed'); }
- } catch (Throwable $e) { $wpdb->query('ROLLBACK'); return 'failed'; } finally { $wpdb->query('SET SESSION innodb_lock_wait_timeout = ' . (int)$timeout); }
- if ($status==='copied') { wp_cache_delete((int)$post_id,'post_meta'); }
+ } catch (Throwable $e) { $wpdb->query('ROLLBACK'); return 'failed'; } finally { $wpdb->query($wpdb->prepare('SET SESSION innodb_lock_wait_timeout = %d', (int)$timeout)); }
+ if ($status==='copied') { wp_cache_delete((int)$post_id,$is_term ? 'term_meta' : 'post_meta'); }
  return $status;
 }
