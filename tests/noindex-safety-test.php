@@ -27,6 +27,11 @@ $GLOBALS['wpdb'] = new AceCrawlNoindexFixtureDB();
 require dirname( __DIR__ ) . '/includes/acecrawl-noindex-safety.php';
 function check_noindex_safety( $condition, $message ) { if ( ! $condition ) { throw new RuntimeException( $message ); } echo "PASS $message\n"; }
 $db = $GLOBALS['wpdb'];
+$bare = acecrawl_noindex_post_sql_predicate( '' );
+$aliased = acecrawl_noindex_post_sql_predicate( 'pm' );
+check_noindex_safety( substr_count( $bare, '%s' ) === count( acecrawl_noindex_post_sql_values() ), 'Bare noindex predicate has one placeholder per value' );
+check_noindex_safety( substr_count( $aliased, '%s' ) === count( acecrawl_noindex_post_sql_values() ) && strpos( $aliased, 'pm.meta_key' ) !== false, 'Aliased noindex predicate has fixed columns and matching placeholders' );
+check_noindex_safety( acecrawl_noindex_post_sql_predicate( 'pm; DROP TABLE wp_posts' ) === $bare, 'An arbitrary alias cannot enter the predicate' );
 check_noindex_safety( ! acecrawl_has_protective_noindex( 7, 'post' ), 'Unmarked post remains indexable' );
 foreach ( array( '_ace_seo_meta-robots-noindex', '_acecrawl_meta-robots-noindex', '_yoast_wpseo_meta-robots-noindex' ) as $key ) {
     $db->rows = array( array( 'post', 7, $key, '1' ) );

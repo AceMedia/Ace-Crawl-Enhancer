@@ -38,7 +38,8 @@ function acecrawl_legacy_data_status() {
     $args = array_merge( $args, array_keys( $option_names ) );
     $case_sql = implode( ' ', $cases );
     $sql = "SELECT legacy_row.option_id FROM {$wpdb->options} legacy_row LEFT JOIN {$wpdb->options} new_row ON new_row.option_name = CASE legacy_row.option_name {$case_sql} END WHERE legacy_row.option_name IN ({$placeholders}) AND (new_row.option_id IS NULL OR BINARY legacy_row.option_value <> BINARY new_row.option_value) LIMIT 1";
-    $status['settings'] = (bool) $wpdb->get_var( $wpdb->prepare( $sql, $args ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+    // CASE and IN fragments are made exclusively from %s placeholders; the known option names are all prepared.
+    $status['settings'] = (bool) $wpdb->get_var( $wpdb->prepare( $sql, $args ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.NotPrepared,PluginCheck.Security.DirectDB.UnescapedDBParameter -- All option names are prepared placeholders.
     if ( $wpdb->last_error ) { $status['inspection_error'] = true; }
     $prefix = $wpdb->esc_like( '_ace_seo_' ) . '%';
     foreach ( array( $wpdb->postmeta, $wpdb->termmeta ) as $table ) {

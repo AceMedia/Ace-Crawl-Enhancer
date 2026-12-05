@@ -42,7 +42,8 @@ function acecrawl_has_protective_noindex( $id, $type, $taxonomy = '' ) {
     } else {
         return true;
     }
-    $found = $wpdb->get_var( $wpdb->prepare( $sql, $args ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+    // The table is a WordPress-owned postmeta or termmeta name; the predicate contains only fixed SQL and every value is passed to prepare.
+    $found = $wpdb->get_var( $wpdb->prepare( $sql, $args ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.NotPrepared,PluginCheck.Security.DirectDB.UnescapedDBParameter -- Fixed table choice and predicate; all values are prepared.
     if ( $wpdb->last_error || $found ) { return true; }
     if ( 'term' === $type && '' !== $taxonomy ) {
         $yoast = get_option( 'wpseo_taxonomy_meta', array() );

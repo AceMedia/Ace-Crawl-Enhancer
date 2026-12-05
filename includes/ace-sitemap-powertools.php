@@ -3139,6 +3139,8 @@ function acecrawl_sitemap_get_visible_post_count( $post_type ) {
         return 0;
     }
 
+    // The predicate is a fixed helper fragment with a fixed pm alias; its values are prepared below.
+    // phpcs:ignore PluginCheck.Security.DirectDB.UnescapedDBParameter -- The predicate contains fixed SQL and placeholders only.
     $excluded_count = (int) $wpdb->get_var(
         $wpdb->prepare(
             "SELECT COUNT(DISTINCT pm.post_id)
@@ -3167,6 +3169,8 @@ function acecrawl_sitemap_get_visible_post_count( $post_type ) {
     if ( $filtered_ids ) {
         $filtered_ids = array_values( $filtered_ids );
         $placeholders = implode( ', ', array_fill( 0, count( $filtered_ids ), '%d' ) );
+        // The ID list contains only %d placeholders; the predicate is fixed SQL with prepared values.
+        // phpcs:ignore PluginCheck.Security.DirectDB.UnescapedDBParameter -- No user-supplied SQL is interpolated.
         $extra = (int) $wpdb->get_var(
             $wpdb->prepare(
                 "SELECT COUNT(p.ID) FROM {$wpdb->posts} p
@@ -3213,6 +3217,8 @@ function acecrawl_sitemap_visible_ids_in_range( $post_type, $after = 0, $upto = 
     $noindex_predicate = acecrawl_noindex_post_sql_predicate( 'pm' );
 
     $upper = null === $upto ? '' : $wpdb->prepare( ' AND p.ID <= %d', (int) $upto );
+    // The optional upper bound is prepared as an integer; the predicate is fixed SQL with prepared values.
+    // phpcs:ignore PluginCheck.Security.DirectDB.UnescapedDBParameter -- Both interpolated fragments are trusted.
     $ids   = array_map( 'intval', (array) $wpdb->get_col( $wpdb->prepare(
         "SELECT p.ID
         FROM {$wpdb->posts} p
@@ -3318,6 +3324,8 @@ function acecrawl_sitemap_page_counts( $post_type, array $map ) {
         $bounds = array( PHP_INT_MAX ); // No boundaries: every ID falls in page 0.
     }
     $placeholders = implode( ', ', array_fill( 0, count( $bounds ), '%d' ) );
+    // Page bounds are %d placeholders and the noindex predicate is fixed SQL with prepared values.
+    // phpcs:ignore PluginCheck.Security.DirectDB.UnescapedDBParameter -- Both interpolated fragments are trusted.
     $rows         = $wpdb->get_results( $wpdb->prepare(
         "SELECT INTERVAL(p.ID, {$placeholders}) AS k, COUNT(*) AS c, MAX(p.post_modified_gmt) AS m
         FROM {$wpdb->posts} p
