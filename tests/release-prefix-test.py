@@ -115,6 +115,9 @@ with ZipFile(archive) as release:
                 # Exact keys enumerated for explicitly reviewed, bounded batches.
                 for literal in ("'_ace_seo_title'", "'_ace_seo_metadesc'", "'_ace_seo_desc'", "'_ace_seo_'"):
                     checked_text = checked_text.replace(literal, "'legacy-batch-key'")
+            if name in ('includes/acecrawl-legacy-title-auto.php', 'includes/acecrawl-legacy-title-worker.php', 'includes/acecrawl-legacy-title-scheduler.php'):
+                # Only this exact historic title key is used for automatic title recovery.
+                checked_text = checked_text.replace("'_ace_seo_title'", "'legacy-title-key'")
             if name == 'includes/class-ace-seo-activator.php':
                 # Detect the exact historic analytics table before preparing an empty destination.
                 checked_text = checked_text.replace("'ace_seo_analytics'", "'legacy-analytics-table'")
