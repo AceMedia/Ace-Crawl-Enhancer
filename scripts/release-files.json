@@ -47,6 +47,7 @@
   "includes/acecrawl-legacy-restore-option.php",
   "includes/acecrawl-legacy-restore-table-command.php",
   "includes/acecrawl-legacy-restore-table.php",
+  "includes/acecrawl-legacy-restore-tracker-command.php",
   "includes/acecrawl-legacy-restore.php",
   "includes/acecrawl-legacy-warning.php",
   "includes/acecrawl-names.php",

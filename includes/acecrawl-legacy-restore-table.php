@@ -1,6 +1,6 @@
 <?php
 /**
- * Explicitly reviewed, offline legacy analytics and daily-view recovery.
+ * Explicitly reviewed, offline legacy analytics and tracking table recovery.
  * This takes table locks and can block site traffic; require a drained maintenance window.
  * Nonempty targets, schema differences, triggers and foreign keys are refused.
  * Old and new data are never merged. A seen marker with an empty destination
@@ -9,7 +9,7 @@
  */
 defined( 'ABSPATH' ) || exit;
 final class AceCrawlLegacyAnalyticsRestore {
-    const TABLES = array( 'ace_seo_analytics' => 'acecrawl_analytics', 'ace_seo_daily_views' => 'acecrawl_daily_views' );
+    const TABLES = array( 'ace_seo_analytics' => 'acecrawl_analytics', 'ace_seo_daily_views' => 'acecrawl_daily_views', 'ace_seo_post_hits' => 'acecrawl_post_hits', 'ace_seo_post_referrers' => 'acecrawl_post_referrers' );
     private static function checked_table( $name ) {
         if ( ! preg_match( '/^[A-Za-z0-9_]+$/D', $name ) ) { throw new RuntimeException( 'Unsafe table name.' ); }
         return $name;
@@ -53,18 +53,32 @@ final class AceCrawlLegacyAnalyticsRestore {
         $columns = self::read_columns($old);
         $names = array_column($columns, 'Field');
         $daily = $old === $wpdb->prefix . 'ace_seo_daily_views';
-        $expected_names = $daily ? array('day','views') : array('id','post_id','date_recorded','seo_score','readability_score','focus_keyword','title_length','description_length');
+        $hits = $old === $wpdb->prefix . 'ace_seo_post_hits';
+        $refs = $old === $wpdb->prefix . 'ace_seo_post_referrers';
+        $expected_names = $daily ? array('day','views') : ($hits ? array('post_id','day','humans','bots') : ($refs ? array('post_id','day','source','host','hits') : array('id','post_id','date_recorded','seo_score','readability_score','focus_keyword','title_length','description_length')));
         if ($names !== $expected_names) { throw new RuntimeException('Unsupported table schema.'); }
         $ctx=hash_init('sha256');
         hash_update($ctx,wp_json_encode(array('blog'=>get_current_blog_id(),'database'=>$wpdb->dbname,'source'=>$old,'target'=>$new,'columns'=>$columns,'indexes'=>self::index_shapes($old),'target_count'=>(int)$target,'source_count'=>(int)$count)));
-        $last_id=$daily ? '0000-00-00' : '0'; $processed=0; $sample=array();
+        $last_id=$daily ? '0000-00-00' : '0'; $last_day='0000-00-00'; $last_host=''; $processed=0; $sample=array();
         while ($processed<(int)$count) {
-            $rows=$daily ? $wpdb->get_results($wpdb->prepare("SELECT * FROM `$old` WHERE day > %s ORDER BY day ASC LIMIT 50",$last_id),ARRAY_A) : $wpdb->get_results($wpdb->prepare("SELECT * FROM `$old` WHERE id > %d ORDER BY id ASC LIMIT 50",(int)$last_id),ARRAY_A);
+            if ($daily) {
+                $rows=$wpdb->get_results($wpdb->prepare("SELECT * FROM `$old` WHERE day > %s ORDER BY day ASC LIMIT 50",$last_id),ARRAY_A);
+            } elseif ($hits) {
+                $rows=$wpdb->get_results($wpdb->prepare("SELECT * FROM `$old` WHERE post_id > %d OR (post_id = %d AND day > %s) ORDER BY post_id ASC, day ASC LIMIT 50",(int)$last_id,(int)$last_id,$last_day),ARRAY_A);
+            } elseif ($refs) {
+                $rows=$wpdb->get_results($wpdb->prepare("SELECT * FROM `$old` WHERE post_id > %d OR (post_id = %d AND day > %s) OR (post_id = %d AND day = %s AND host > %s) ORDER BY post_id ASC, day ASC, host ASC LIMIT 50",(int)$last_id,(int)$last_id,$last_day,(int)$last_id,$last_day,$last_host),ARRAY_A);
+            } else {
+                $rows=$wpdb->get_results($wpdb->prepare("SELECT * FROM `$old` WHERE id > %d ORDER BY id ASC LIMIT 50",(int)$last_id),ARRAY_A);
+            }
             if ($wpdb->last_error || !is_array($rows) || !$rows) { throw new RuntimeException('Cannot read source rows.'); }
             foreach ($rows as $row) {
                 if ($daily) {
                     if (!isset($row['day']) || !preg_match('/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/D',(string)$row['day']) || $row['day']==='0000-00-00') { throw new RuntimeException('Unsupported daily view date.'); }
                     $last_id=(string)$row['day'];
+                } elseif ($hits || $refs) {
+                    if (!isset($row['post_id'],$row['day']) || !preg_match('/^[1-9][0-9]*$/D',(string)$row['post_id']) || strlen((string)$row['post_id'])>strlen((string)PHP_INT_MAX) || (strlen((string)$row['post_id'])===strlen((string)PHP_INT_MAX) && strcmp((string)$row['post_id'],(string)PHP_INT_MAX)>0) || !preg_match('/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/D',(string)$row['day']) || $row['day']==='0000-00-00') { throw new RuntimeException('Unsupported tracker key.'); }
+                    $last_id=(string)$row['post_id']; $last_day=(string)$row['day'];
+                    if ($refs) { if (!isset($row['host']) || 1!==preg_match('//u',(string)$row['host']) || false!==strpos((string)$row['host'],"\0")) { throw new RuntimeException('Unsupported tracker host.'); } $last_host=(string)$row['host']; }
                 } else {
                     if (!isset($row['id']) || !preg_match('/^[1-9][0-9]*$/D',(string)$row['id']) || strlen((string)$row['id'])>strlen((string)PHP_INT_MAX) || (strlen((string)$row['id'])===strlen((string)PHP_INT_MAX) && strcmp((string)$row['id'],(string)PHP_INT_MAX)>0)) { throw new RuntimeException('Unsupported analytics ID.'); }
                     $last_id=(string)$row['id'];
