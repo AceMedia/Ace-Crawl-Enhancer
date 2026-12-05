@@ -7,7 +7,7 @@ function acecrawl_auto_scalar_worker($limit=25) {
  try {
   $connection=$wpdb->get_var('SELECT CONNECTION_ID()');if($wpdb->last_error||!ctype_digit((string)$connection))return array('status'=>'failed');$out=array();$started=microtime(true);
   foreach(array('post','term') as $type){
-   $map=AceCrawlLegacyScalarAuto::old_map($type);$table=$type==='post'?$wpdb->postmeta:$wpdb->termmeta;$column=$type==='post'?'post_id':'term_id';$key='acecrawl_auto_scalar_'.$type.'_cursor_v1';$cursor=$wpdb->get_var($wpdb->prepare("SELECT option_value FROM {$wpdb->options} WHERE option_name=%s",$key));
+   $map=AceCrawlLegacyScalarAuto::old_map($type);$table=$type==='post'?$wpdb->postmeta:$wpdb->termmeta;$column=$type==='post'?'post_id':'term_id';$key='acecrawl_auto_scalar_'.$type.($type==='term'?'_cursor_v2':'_cursor_v1');$cursor=$wpdb->get_var($wpdb->prepare("SELECT option_value FROM {$wpdb->options} WHERE option_name=%s",$key));
    if($wpdb->last_error||(null!==$cursor&&(!ctype_digit((string)$cursor)||(string)(int)$cursor!==(string)$cursor)))return array('status'=>'invalid_cursor','records'=>$out);$cursor=null===$cursor?0:(int)$cursor;
    $remaining=$limit-count($out);if($remaining<1)return array('status'=>'more','records'=>$out);$old=array_keys($map);$placeholders=implode(',',array_fill(0,count($old),'%s'));$args=array_merge($old,array($cursor,$remaining));$sql=$wpdb->prepare("SELECT meta_id,{$column} AS object_id,meta_key FROM {$table} WHERE meta_key IN ($placeholders) AND meta_id>%d ORDER BY meta_id ASC LIMIT %d",$args);
    // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter -- Fixed WordPress post/term table and ID column, generated placeholders and bound values.

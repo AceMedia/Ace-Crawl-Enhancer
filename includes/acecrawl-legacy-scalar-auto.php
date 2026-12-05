@@ -14,7 +14,7 @@ final class AceCrawlLegacyScalarAuto {
    '_acecrawl_twitter-description'=>array('_ace_seo_twitter-description','_acecrawl_twitter-description_restore_v1'),
    '_acecrawl_twitter-image'=>array('_ace_seo_twitter-image','_acecrawl_twitter-image_restore_v1'),
   ),
-  'term'=>array('_acecrawl_title'=>array('_ace_seo_title','_acecrawl_title_restore_v1'),'_acecrawl_desc'=>array('_ace_seo_desc','_acecrawl_desc_restore_v1')),
+  'term'=>array('_acecrawl_title'=>array('_ace_seo_title','_acecrawl_title_restore_v1'),'_acecrawl_desc'=>array('_ace_seo_desc','_acecrawl_desc_restore_v1'),'_acecrawl_redirect'=>array('_ace_seo_redirect','_acecrawl_term_redirect_restore_v1')),
  ); }
  public static function old_map($type) { $all=self::map();if(!isset($all[$type]))return array();$out=array();foreach($all[$type] as $current=>$pair)$out[$pair[0]]=$current;return $out; }
  private static function tables($type) { global $wpdb; return $type==='post'?array($wpdb->posts,$wpdb->postmeta,'ID','post_id','post_meta'):array($wpdb->terms,$wpdb->termmeta,'term_id','term_id','term_meta'); }

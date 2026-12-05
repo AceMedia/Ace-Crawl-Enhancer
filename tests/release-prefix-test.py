@@ -128,9 +128,12 @@ with ZipFile(archive) as release:
                 # Only these exact historic metadata keys are used for redirect recovery.
                 for literal in ("'_ace_seo_redirect_to'", "'_ace_seo_redirect_settings'"):
                     checked_text = checked_text.replace(literal, "'legacy-redirect-key'")
+            if name == 'includes/frontend/class-ace-seo-term-redirect.php':
+                # Historical key is used only to withhold unresolved legacy redirects.
+                checked_text = checked_text.replace("'_ace_seo_redirect'", "'legacy-term-redirect-key'")
             if name == 'includes/acecrawl-legacy-scalar-auto.php':
                 # Only these exact historic metadata keys are used for scalar recovery.
-                for literal in ("'_ace_seo_title'", "'_ace_seo_metadesc'", "'_ace_seo_desc'", "'_ace_seo_canonical'", "'_ace_seo_opengraph-title'", "'_ace_seo_opengraph-description'", "'_ace_seo_opengraph-image'", "'_ace_seo_twitter-title'", "'_ace_seo_twitter-description'", "'_ace_seo_twitter-image'"):
+                for literal in ("'_ace_seo_title'", "'_ace_seo_metadesc'", "'_ace_seo_desc'", "'_ace_seo_redirect'", "'_ace_seo_canonical'", "'_ace_seo_opengraph-title'", "'_ace_seo_opengraph-description'", "'_ace_seo_opengraph-image'", "'_ace_seo_twitter-title'", "'_ace_seo_twitter-description'", "'_ace_seo_twitter-image'"):
                     checked_text = checked_text.replace(literal, "'legacy-scalar-key'")
             if name == 'includes/class-ace-seo-activator.php':
                 # Detect the exact historic analytics table before preparing an empty destination.

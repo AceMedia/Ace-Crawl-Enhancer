@@ -29,6 +29,7 @@ class AceCrawl_Term_Redirect {
     public function init() {
         add_action( 'template_redirect', array( $this, 'maybe_redirect' ), 1 );
         add_filter( 'wp_sitemaps_taxonomies_query_args', array( $this, 'exclude_from_sitemap' ) );
+        add_filter( 'terms_clauses', array( $this, 'exclude_redirect_clauses' ), 10, 3 );
     }
 
     /**
@@ -44,35 +45,24 @@ class AceCrawl_Term_Redirect {
      * @return array
      */
     public function exclude_from_sitemap( $args ) {
-        $clause = array(
-            'relation' => 'OR',
-            array(
-                'key'     => self::META_KEY,
-                'compare' => 'NOT EXISTS',
-            ),
-            // A term whose target was cleared keeps an empty row on some
-            // sites; it is not redirecting, so it still belongs in the sitemap.
-            array(
-                'key'     => self::META_KEY,
-                'value'   => '',
-                'compare' => '=',
-            ),
-        );
-
-        if ( empty( $args['meta_query'] ) ) {
-            $args['meta_query'] = array( $clause );
-
-            return $args;
-        }
-
-        // Preserve whatever another filter already asked for.
-        $args['meta_query'] = array(
-            'relation' => 'AND',
-            $args['meta_query'],
-            $clause,
-        );
-
+        $args['acecrawl_exclude_redirects'] = true;
         return $args;
+    }
+
+    /** Restrict only sitemap queries, including their counts. */
+    public function exclude_redirect_clauses( $clauses, $taxonomies, $args ) {
+        if ( empty( $args['acecrawl_exclude_redirects'] ) ) {
+            return $clauses;
+        }
+        global $wpdb;
+        $clauses['where'] .= $wpdb->prepare(
+            " AND NOT EXISTS (SELECT 1 FROM {$wpdb->termmeta} ac_redirect WHERE ac_redirect.term_id = t.term_id AND ac_redirect.meta_key = %s AND ac_redirect.meta_value <> '')"
+            . " AND (EXISTS (SELECT 1 FROM {$wpdb->termmeta} ac_owned WHERE ac_owned.term_id = t.term_id AND ac_owned.meta_key = %s)"
+            . " OR EXISTS (SELECT 1 FROM {$wpdb->termmeta} ac_current WHERE ac_current.term_id = t.term_id AND ac_current.meta_key = %s)"
+            . " OR NOT EXISTS (SELECT 1 FROM {$wpdb->termmeta} ac_old WHERE ac_old.term_id = t.term_id AND ac_old.meta_key = %s))",
+            self::META_KEY, '_acecrawl_term_redirect_restore_v1', self::META_KEY, '_ace_seo_redirect'
+        );
+        return $clauses;
     }
 
     /**
