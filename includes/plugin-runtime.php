@@ -16,6 +16,11 @@ require_once ACECRAWL_PATH . 'includes/acecrawl-legacy-warning.php';
 require_once ACECRAWL_PATH . 'includes/acecrawl-legacy-title-auto.php';
 require_once ACECRAWL_PATH . 'includes/acecrawl-legacy-title-worker.php';
 require_once ACECRAWL_PATH . 'includes/acecrawl-legacy-title-scheduler.php';
+require_once ACECRAWL_PATH . 'includes/acecrawl-legacy-redirect-auto.php';
+require_once ACECRAWL_PATH . 'includes/acecrawl-legacy-redirect-materialize.php';
+require_once ACECRAWL_PATH . 'includes/acecrawl-legacy-redirect-worker.php';
+require_once ACECRAWL_PATH . 'includes/acecrawl-legacy-redirect-scheduler.php';
+AceCrawlLegacyRedirectMaterialize::register();
 AceCrawlLegacyTitleAutoCopy::register();
 if ( defined( 'WP_CLI' ) && WP_CLI ) {
     require_once ACECRAWL_PATH . 'includes/acecrawl-legacy-restore-command.php';

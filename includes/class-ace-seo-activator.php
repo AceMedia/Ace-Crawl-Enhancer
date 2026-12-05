@@ -372,6 +372,13 @@ class AceCrawlDeactivator {
             }
         }
         
+        // Stop bounded legacy-recovery workers; keep cursors and ownership markers for reactivation.
+        foreach ( array( 'acecrawl_auto_title_batch', 'acecrawl_auto_redirect_batch' ) as $hook ) {
+            wp_clear_scheduled_hook( $hook );
+        }
+        delete_transient( 'acecrawl_auto_title_schedule_check_v1' );
+        delete_transient( 'acecrawl_auto_redirect_schedule_check_v1' );
+
         // Clear optimization flags
         delete_option( 'acecrawl_db_optimization_pending' );
     }

@@ -124,6 +124,10 @@ with ZipFile(archive) as release:
             if name in ('includes/acecrawl-legacy-title-auto.php', 'includes/acecrawl-legacy-title-worker.php', 'includes/acecrawl-legacy-title-scheduler.php'):
                 # Only this exact historic title key is used for automatic title recovery.
                 checked_text = checked_text.replace("'_ace_seo_title'", "'legacy-title-key'")
+            if name in ('includes/acecrawl-legacy-redirect-auto.php', 'includes/acecrawl-legacy-redirect-materialize.php', 'includes/acecrawl-legacy-redirect-worker.php', 'includes/acecrawl-legacy-redirect-scheduler.php'):
+                # Only these exact historic metadata keys are used for redirect recovery.
+                for literal in ("'_ace_seo_redirect_to'", "'_ace_seo_redirect_settings'"):
+                    checked_text = checked_text.replace(literal, "'legacy-redirect-key'")
             if name == 'includes/class-ace-seo-activator.php':
                 # Detect the exact historic analytics table before preparing an empty destination.
                 checked_text = checked_text.replace("'ace_seo_analytics'", "'legacy-analytics-table'")
