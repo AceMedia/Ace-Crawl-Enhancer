@@ -37,8 +37,10 @@ function acecrawl_legacy_review_rows($post_id, $kind, $lock = false) {
  return $values;
 }
 function acecrawl_legacy_review_hash($post_id, $kind, $values) {
+ global $wpdb;
+ $site_identity=hash('sha256',serialize(array(home_url('/'),$wpdb->dbname,$wpdb->prefix)));
  foreach ($values as &$entries) { foreach ($entries as &$entry) { $entry=base64_encode($entry); } unset($entry); } unset($entries);
- $encoded=wp_json_encode(array('site'=>get_current_blog_id(),'post'=>(int)$post_id,'kind'=>$kind,'values'=>$values),JSON_UNESCAPED_SLASHES);
+ $encoded=wp_json_encode(array('site'=>get_current_blog_id(),'site_identity'=>$site_identity,'post'=>(int)$post_id,'kind'=>$kind,'values'=>$values),JSON_UNESCAPED_SLASHES);
  if (!is_string($encoded)) { throw new RuntimeException('Cannot encode review data'); }
  return hash('sha256',$encoded);
 }

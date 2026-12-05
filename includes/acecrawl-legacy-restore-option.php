@@ -19,8 +19,10 @@ function acecrawl_legacy_option_rows($legacy,$lock=false) {
  $result=array_fill_keys($names,null); foreach ($rows as $row) { $result[$row['option_name']]=array('value'=>$row['option_value'],'autoload'=>$row['autoload']); } return $result;
 }
 function acecrawl_legacy_option_hash($legacy,$values) {
+ global $wpdb;
+ $site_identity=hash('sha256',serialize(array(home_url('/'),$wpdb->dbname,$wpdb->prefix)));
  foreach ($values as &$record) { if (is_array($record)) { $record['value']=base64_encode($record['value']); } } unset($record);
- $json=wp_json_encode(array('site'=>get_current_blog_id(),'legacy'=>$legacy,'values'=>$values),JSON_UNESCAPED_SLASHES);
+ $json=wp_json_encode(array('site'=>get_current_blog_id(),'site_identity'=>$site_identity,'legacy'=>$legacy,'values'=>$values),JSON_UNESCAPED_SLASHES);
  if (!is_string($json)) { throw new RuntimeException('Cannot encode review'); } return hash('sha256',$json);
 }
 function acecrawl_legacy_option_apply($legacy,$expected,$replace=false) {

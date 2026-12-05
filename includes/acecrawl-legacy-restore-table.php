@@ -58,7 +58,7 @@ final class AceCrawlLegacyAnalyticsRestore {
         $expected_names = $daily ? array('day','views') : ($hits ? array('post_id','day','humans','bots') : ($refs ? array('post_id','day','source','host','hits') : array('id','post_id','date_recorded','seo_score','readability_score','focus_keyword','title_length','description_length')));
         if ($names !== $expected_names) { throw new RuntimeException('Unsupported table schema.'); }
         $ctx=hash_init('sha256');
-        hash_update($ctx,wp_json_encode(array('blog'=>get_current_blog_id(),'database'=>$wpdb->dbname,'source'=>$old,'target'=>$new,'columns'=>$columns,'indexes'=>self::index_shapes($old),'target_count'=>(int)$target,'source_count'=>(int)$count)));
+        hash_update($ctx,wp_json_encode(array('blog'=>get_current_blog_id(),'site_identity'=>hash('sha256',serialize(array(home_url('/'),$wpdb->dbname,$wpdb->prefix))),'database'=>$wpdb->dbname,'source'=>$old,'target'=>$new,'columns'=>$columns,'indexes'=>self::index_shapes($old),'target_count'=>(int)$target,'source_count'=>(int)$count)));
         $last_id=$daily ? '0000-00-00' : '0'; $last_day='0000-00-00'; $last_host=''; $processed=0; $sample=array();
         while ($processed<(int)$count) {
             if ($daily) {
