@@ -3,7 +3,7 @@
 defined('ABSPATH') || exit;
 final class AceCrawlLegacyRedirectAuto {
  const OLD_TARGET='_ace_seo_redirect_to', OLD_SETTINGS='_ace_seo_redirect_settings', TARGET='_acecrawl_redirect_to', SETTINGS='_acecrawl_redirect_settings', MARKER='_acecrawl_redirect_restore_v1';
- private static $reading=false; private static $site_gate=array(); private static $empty_objects=array();
+ private static $cleaning=array(); private static $reading=false; private static $site_gate=array(); private static $empty_objects=array();
  public static function clear_read_cache($meta_id=null,$id=null,$key=null,$value=null) {
   if ($key===null || in_array($key,array(self::OLD_TARGET,self::OLD_SETTINGS,self::MARKER),true)) { self::$site_gate=array(); self::$empty_objects=array(); }
  }
@@ -55,6 +55,7 @@ final class AceCrawlLegacyRedirectAuto {
  }
  public static function copy($id,$before_write=false) {
   global $wpdb; $id=(int)$id; if ($id<1) return 'invalid';
+  $cleanup_key=$wpdb->dbname.':'.$wpdb->prefix.':'.$id; if(isset(self::$cleaning[$cleanup_key])) return 'busy';
   $pre=$wpdb->get_results($wpdb->prepare("SELECT meta_key,meta_value FROM {$wpdb->postmeta} WHERE post_id=%d AND meta_key IN (%s,%s,%s)",$id,self::OLD_TARGET,self::OLD_SETTINGS,self::MARKER),ARRAY_A);
   if ($wpdb->last_error || !is_array($pre)) return 'failed';
   $old=false; $pre_targets=array(); $pre_settings=array();
@@ -70,26 +71,25 @@ final class AceCrawlLegacyRedirectAuto {
    $engine=$wpdb->get_var($wpdb->prepare('SELECT ENGINE FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME=%s',$table));
    if ($wpdb->last_error || strtoupper((string)$engine)!=='INNODB') return 'unsupported';
   }
-  $tx=$wpdb->get_var('SELECT @@in_transaction'); if ($wpdb->last_error || (string)$tx!=='0') return 'unsupported';
-  $timeout=$wpdb->get_var('SELECT @@SESSION.innodb_lock_wait_timeout');
-  if ($wpdb->last_error || !ctype_digit((string)$timeout) || (int)$timeout<1) return 'unsupported';
-  $lock=self::lockname($id); if ('1'!==(string)$wpdb->get_var($wpdb->prepare('SELECT GET_LOCK(%s, 2)',$lock))) return 'busy';
+  $db=AceCrawlLegacyDedicatedDB::open();if(!$db)return 'unsupported';$committing=false;
+  $lock=self::lockname($id); if ('1'!==(string)$db->get_var($db->prepare('SELECT GET_LOCK(%s, 2)',$lock))) { $db->close();return 'busy'; }
   try {
-   if (false===$wpdb->query('SET SESSION innodb_lock_wait_timeout=3')) return 'failed';
-   $connection=$wpdb->get_var('SELECT CONNECTION_ID()');
-   if ($wpdb->last_error || !ctype_digit((string)$connection)) return 'failed';
-   if (false===$wpdb->query('SET TRANSACTION ISOLATION LEVEL SERIALIZABLE') || false===$wpdb->query('START TRANSACTION')) return 'failed';
+   if (false===$db->query('SET SESSION innodb_lock_wait_timeout=3')) return 'failed';
+   $connection=$db->get_var('SELECT CONNECTION_ID()');
+   if ($db->last_error || !ctype_digit((string)$connection)) return 'failed';
+   if (false===$db->query('SET TRANSACTION ISOLATION LEVEL SERIALIZABLE') || false===$db->query('START TRANSACTION')) return 'failed';
    // Lock cron before object rows when a future event must be verified.
    $cron=null;
    if ($needs_cron) {
-    $cron=$wpdb->get_var($wpdb->prepare("SELECT option_value FROM {$wpdb->options} WHERE option_name=%s FOR UPDATE",'cron'));
-    if ($wpdb->last_error) throw new RuntimeException('cron');
+    $cron=$db->get_var($db->prepare("SELECT option_value FROM {$db->options} WHERE option_name=%s FOR UPDATE",'cron'));
+    if ($db->last_error) throw new RuntimeException('cron');
    }
-   $post=$wpdb->get_var($wpdb->prepare("SELECT ID FROM {$wpdb->posts} WHERE ID=%d FOR UPDATE",$id));
-   if ($wpdb->last_error) throw new RuntimeException('post');
+   $post=$db->get_var($db->prepare("SELECT ID FROM {$db->posts} WHERE ID=%d FOR UPDATE",$id));
+   if ($db->last_error) throw new RuntimeException('post');
    if ($post===null) { $status='orphan'; $v=array(self::OLD_TARGET=>array(),self::OLD_SETTINGS=>array()); } else {
-   $rows=$wpdb->get_results($wpdb->prepare("SELECT meta_key,meta_value FROM {$wpdb->postmeta} FORCE INDEX (post_id) WHERE post_id=%d FOR UPDATE",$id),ARRAY_A);
-   if ($wpdb->last_error || !is_array($rows)) throw new RuntimeException('query');
+   $rows=$db->get_results($db->prepare("SELECT meta_key,meta_value FROM {$db->postmeta} FORCE INDEX (post_id) WHERE post_id=%d FOR UPDATE",$id),ARRAY_A);
+   if ($db->last_error || !is_array($rows)) throw new RuntimeException('query');
+   foreach ($tables as $table) { $engine=$db->get_var($db->prepare('SELECT ENGINE FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME=%s',$table)); if ($db->last_error || strtoupper((string)$engine)!=='INNODB') throw new RuntimeException('engine changed'); }
    $v=array_fill_keys(array(self::OLD_TARGET,self::OLD_SETTINGS,self::TARGET,self::SETTINGS,self::MARKER),array());
    foreach ($rows as $row) if (isset($v[$row['meta_key']])) $v[$row['meta_key']][]=$row['meta_value'];
    if ($v[self::MARKER]) $status='seen';
@@ -111,25 +111,26 @@ final class AceCrawlLegacyRedirectAuto {
     else { $copy=array(self::TARGET=>$v[self::OLD_TARGET][0],self::SETTINGS=>$v[self::OLD_SETTINGS][0],self::MARKER=>'completed'); $status='copied'; }
    }
    if ($status==='copied') foreach ($copy as $key=>$value) {
-    $sql=$wpdb->prepare("INSERT INTO {$wpdb->postmeta} (post_id,meta_key,meta_value) SELECT %d,%s,%s WHERE CONNECTION_ID()=%d AND IS_USED_LOCK(%s)=CONNECTION_ID() AND @@in_transaction=1",$id,$key,$value,(int)$connection,$lock);
+    $sql=$db->prepare("INSERT INTO {$db->postmeta} (post_id,meta_key,meta_value) SELECT %d,%s,%s WHERE CONNECTION_ID()=%d AND IS_USED_LOCK(%s)=CONNECTION_ID()",$id,$key,$value,(int)$connection,$lock);
     // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- Prepared immediately above against the fixed WordPress postmeta table with bound values.
-    if (1!==$wpdb->query($sql)) throw new RuntimeException('insert');
+    if (1!==$db->query($sql)) throw new RuntimeException('insert');
    }
    }
    if ($before_write && in_array($status,array('unsupported_source','unsupported_settings','conflict'),true) && ($v[self::OLD_TARGET] || $v[self::OLD_SETTINGS])) {
-    $sql=$wpdb->prepare("INSERT INTO {$wpdb->postmeta} (post_id,meta_key,meta_value) SELECT %d,%s,%s WHERE CONNECTION_ID()=%d AND IS_USED_LOCK(%s)=CONNECTION_ID() AND @@in_transaction=1",$id,self::MARKER,'completed',(int)$connection,$lock);
+    $sql=$db->prepare("INSERT INTO {$db->postmeta} (post_id,meta_key,meta_value) SELECT %d,%s,%s WHERE CONNECTION_ID()=%d AND IS_USED_LOCK(%s)=CONNECTION_ID()",$id,self::MARKER,'completed',(int)$connection,$lock);
     // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- Prepared immediately above against the fixed WordPress postmeta table with bound values.
-    if (1!==$wpdb->query($sql)) throw new RuntimeException('marker');
+    if (1!==$db->query($sql)) throw new RuntimeException('marker');
     $status='owned_current';
    }
-   if (false===$wpdb->query('COMMIT')) throw new RuntimeException('commit');
-   $postcommit=$wpdb->get_row($wpdb->prepare('SELECT CONNECTION_ID() AS connection_id, IS_USED_LOCK(%s) AS lock_owner',$lock),ARRAY_A);
-   if ($wpdb->last_error || !is_array($postcommit) || (string)$postcommit['connection_id']!==(string)$connection || (string)$postcommit['lock_owner']!==(string)$connection) $status='commit_uncertain';
-  } catch (Throwable $e) { $wpdb->query('ROLLBACK'); return 'failed'; }
-  finally { $wpdb->query($wpdb->prepare('SET SESSION innodb_lock_wait_timeout=%d',(int)$timeout)); $wpdb->get_var($wpdb->prepare('SELECT RELEASE_LOCK(%s)',$lock)); }
-  if (in_array($status,array('copied','owned_current'),true)) { self::clear_read_cache(); wp_cache_delete($id,'post_meta'); }
-  // This is after commit; never invalidate for a skipped or failed copy.
-  if ($status==='copied') {
+   $committing=true;if (false===$db->query('COMMIT')) throw new RuntimeException('commit');
+   $postcommit=$db->get_row($db->prepare('SELECT CONNECTION_ID() AS connection_id, IS_USED_LOCK(%s) AS lock_owner',$lock),ARRAY_A);
+   if ($db->last_error || !is_array($postcommit) || (string)$postcommit['connection_id']!==(string)$connection || (string)$postcommit['lock_owner']!==(string)$connection || !$db->verify_peer()) $status='commit_uncertain';
+  } catch (Throwable $e) { if(!$committing) { $db->query('ROLLBACK'); return 'failed'; } $status='commit_uncertain'; }
+  finally { $db->get_var($db->prepare('SELECT RELEASE_LOCK(%s)',$lock)); $db->close(); }
+  if (in_array($status,array('copied','owned_current','commit_uncertain'),true)) { try { self::clear_read_cache(); wp_cache_delete($id,'post_meta'); } catch (Throwable $e) { return 'verification_failed'; } }
+  // A failed acknowledgement can still mean the commit succeeded.
+  if (in_array($status,array('copied','commit_uncertain'),true)) {
+   self::$cleaning[$cleanup_key]=true; try {
    if (class_exists('AceCrawlRedirects',false)) AceCrawlRedirects::purge($id);
    else {
     clean_post_cache($id);
@@ -140,6 +141,7 @@ final class AceCrawlLegacyRedirectAuto {
      if (!empty($s['source_url']) && is_string($s['source_url']) && $s['source_url']!==$url) acecrawl_purge_cached_url($s['source_url']);
     }
    }
+   } catch (Throwable $e) { return 'verification_failed'; } finally { unset(self::$cleaning[$cleanup_key]); }
   }
   return $status;
  }

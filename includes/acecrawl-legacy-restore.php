@@ -39,7 +39,7 @@ function acecrawl_legacy_review_rows($post_id, $kind, $lock = false) {
 function acecrawl_legacy_review_hash($post_id, $kind, $values) {
  global $wpdb;
  $site_url=home_url('/');
- if (!isset($wpdb->dbname,$wpdb->prefix) || !is_string($wpdb->dbname) || $wpdb->dbname==='' || !is_string($wpdb->prefix) || $wpdb->prefix==='' || !is_string($site_url) || $site_url==='') { throw new RuntimeException('Cannot establish site identity'); }
+ if (!isset($wpdb->dbname,$wpdb->prefix) || !is_string($wpdb->dbname) || $wpdb->dbname==='' || !is_string($wpdb->prefix) || !is_string($site_url) || $site_url==='') { throw new RuntimeException('Cannot establish site identity'); }
  $site_identity=hash('sha256',serialize(array($site_url,$wpdb->dbname,$wpdb->prefix)));
  foreach ($values as &$entries) { foreach ($entries as &$entry) { $entry=base64_encode($entry); } unset($entry); } unset($entries);
  $encoded=wp_json_encode(array('site'=>get_current_blog_id(),'site_identity'=>$site_identity,'post'=>(int)$post_id,'kind'=>$kind,'values'=>$values),JSON_UNESCAPED_SLASHES);

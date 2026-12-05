@@ -33,7 +33,7 @@ final class AceCrawlLegacyTitleOwnership {
   // Fresh records without a legacy value need no marker or advisory lock.
   $old=$wpdb->get_var($wpdb->prepare("SELECT meta_id FROM {$wpdb->postmeta} WHERE post_id = %d AND meta_key = %s LIMIT 1",(int)$id,self::OLD));
   if ($wpdb->last_error) { return false; } if (null===$old) { return true; }
-  if (!isset($wpdb->dbname,$wpdb->prefix) || !is_string($wpdb->dbname) || $wpdb->dbname==='' || !is_string($wpdb->prefix) || $wpdb->prefix==='') { return false; }
+  if (!isset($wpdb->dbname,$wpdb->prefix) || !is_string($wpdb->dbname) || $wpdb->dbname==='' || !is_string($wpdb->prefix)) { return false; }
   $lock='acecrawl-title-'.substr(hash('sha256',serialize(array($wpdb->dbname,$wpdb->prefix,(int)$id))),0,32);
   if ('1'!==(string)$wpdb->get_var($wpdb->prepare('SELECT GET_LOCK(%s, 2)',$lock))) { return false; }
   try {
@@ -103,6 +103,7 @@ final class AceCrawlLegacyTitleOwnership {
 }
 
 final class AceCrawlLegacyTitleAutoCopy {
+ private static $cleaning=array();
  const OLD='_ace_seo_title'; const CURRENT='_acecrawl_title'; const MARKER='_acecrawl_title_restore_v1'; const GLOBAL_MARKER='acecrawl_title_global_delete_v1';
  private static $busy=false;
  public static function register() {
@@ -132,7 +133,8 @@ final class AceCrawlLegacyTitleAutoCopy {
  }
  public static function copy($id) {
   global $wpdb; $id=(int)$id;
-  if ($id<1 || !isset($wpdb->dbname,$wpdb->prefix) || !is_string($wpdb->dbname) || $wpdb->dbname==='' || !is_string($wpdb->prefix) || $wpdb->prefix==='') { return 'unsupported'; }
+  $cleanup_key=$wpdb->dbname.':'.$wpdb->prefix.':'.$id; if(isset(self::$cleaning[$cleanup_key])) return 'busy';
+  if ($id<1 || !isset($wpdb->dbname,$wpdb->prefix) || !is_string($wpdb->dbname) || $wpdb->dbname==='' || !is_string($wpdb->prefix)) { return 'unsupported'; }
   // Fast read-only preflight keeps fresh records out of transaction/lock paths.
   $pre=$wpdb->get_results($wpdb->prepare("SELECT meta_key FROM {$wpdb->postmeta} WHERE post_id=%d AND meta_key IN (%s,%s)",$id,self::OLD,self::MARKER),ARRAY_A);
   if ($wpdb->last_error || !is_array($pre)) { return 'failed'; }
@@ -142,26 +144,27 @@ final class AceCrawlLegacyTitleAutoCopy {
    $engine=$wpdb->get_var($wpdb->prepare('SELECT ENGINE FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME=%s',$table));
    if ($wpdb->last_error || strtoupper((string)$engine)!=='INNODB') { return 'unsupported'; }
   }
-  $tx=$wpdb->get_var('SELECT @@in_transaction'); if ($wpdb->last_error || (string)$tx!=='0') { return 'unsupported'; }
-  $timeout=$wpdb->get_var('SELECT @@SESSION.innodb_lock_wait_timeout');
-  if ($wpdb->last_error || !ctype_digit((string)$timeout) || (int)$timeout<1) { return 'unsupported'; }
+  $db=AceCrawlLegacyDedicatedDB::open();
+  if (!$db) return 'unsupported';
+  $committing=false;
   $lock='acecrawl-title-'.substr(hash('sha256',serialize(array($wpdb->dbname,$wpdb->prefix,$id))),0,32);
-  if ('1'!==(string)$wpdb->get_var($wpdb->prepare('SELECT GET_LOCK(%s, 1)',$lock))) { return 'busy'; }
+  if ('1'!==(string)$db->get_var($db->prepare('SELECT GET_LOCK(%s, 1)',$lock))) { $db->close(); return 'busy'; }
   try {
-   $connection=$wpdb->get_var('SELECT CONNECTION_ID()');
-   if ($wpdb->last_error || !ctype_digit((string)$connection) || false===$wpdb->query('SET SESSION innodb_lock_wait_timeout=3')) { return 'failed'; }
-   if (false===$wpdb->query('SET TRANSACTION ISOLATION LEVEL SERIALIZABLE') || false===$wpdb->query('START TRANSACTION')) { return 'failed'; }
+   $connection=$db->get_var('SELECT CONNECTION_ID()');
+   if ($db->last_error || !ctype_digit((string)$connection) || false===$db->query('SET SESSION innodb_lock_wait_timeout=3')) { return 'failed'; }
+   if (false===$db->query('SET TRANSACTION ISOLATION LEVEL SERIALIZABLE') || false===$db->query('START TRANSACTION')) { return 'failed'; }
    // Global delete and per-object copy lock the option gap/row before postmeta range.
-   $global=$wpdb->get_var($wpdb->prepare("SELECT option_id FROM {$wpdb->options} WHERE option_name=%s FOR UPDATE",self::GLOBAL_MARKER));
-   if ($wpdb->last_error) { throw new RuntimeException('Cannot lock global marker'); }
+   $global=$db->get_var($db->prepare("SELECT option_id FROM {$db->options} WHERE option_name=%s FOR UPDATE",self::GLOBAL_MARKER));
+   if ($db->last_error) { throw new RuntimeException('Cannot lock global marker'); }
    if (null!==$global) { $status='globally_disabled'; }
    else {
-    $post=$wpdb->get_var($wpdb->prepare("SELECT ID FROM {$wpdb->posts} WHERE ID=%d FOR UPDATE",$id));
-    if ($wpdb->last_error) { throw new RuntimeException('Cannot lock post'); }
+    $post=$db->get_var($db->prepare("SELECT ID FROM {$db->posts} WHERE ID=%d FOR UPDATE",$id));
+    if ($db->last_error) { throw new RuntimeException('Cannot lock post'); }
     if (null===$post) { $status='orphan'; }
     else {
-    $rows=$wpdb->get_results($wpdb->prepare("SELECT meta_key,meta_value FROM {$wpdb->postmeta} FORCE INDEX (post_id) WHERE post_id=%d ORDER BY meta_id FOR UPDATE",$id),ARRAY_A);
-    if ($wpdb->last_error || !is_array($rows)) { throw new RuntimeException('Cannot lock metadata'); }
+    $rows=$db->get_results($db->prepare("SELECT meta_key,meta_value FROM {$db->postmeta} FORCE INDEX (post_id) WHERE post_id=%d ORDER BY meta_id FOR UPDATE",$id),ARRAY_A);
+    if ($db->last_error || !is_array($rows)) { throw new RuntimeException('Cannot lock metadata'); }
+    foreach (array($db->options,$db->posts,$db->postmeta) as $table) { $engine=$db->get_var($db->prepare('SELECT ENGINE FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME=%s',$table)); if ($db->last_error || strtoupper((string)$engine)!=='INNODB') throw new RuntimeException('engine changed'); }
     $values=array(self::OLD=>array(),self::CURRENT=>array(),self::MARKER=>array());
     foreach ($rows as $row) { if (isset($values[$row['meta_key']])) { $values[$row['meta_key']][]=$row['meta_value']; } }
     if ($values[self::MARKER]) { $status='seen'; }
@@ -170,20 +173,22 @@ final class AceCrawlLegacyTitleAutoCopy {
     elseif (count($values[self::OLD])!==1 || is_serialized($values[self::OLD][0])) { $status='unsupported_source'; }
     else { $status='copied'; $copy=array(self::CURRENT=>$values[self::OLD][0],self::MARKER=>'completed'); }
     if (isset($copy)) foreach ($copy as $key=>$value) {
-     $sql=$wpdb->prepare("INSERT INTO {$wpdb->postmeta} (post_id,meta_key,meta_value) SELECT %d,%s,%s WHERE CONNECTION_ID()=%d AND IS_USED_LOCK(%s)=CONNECTION_ID() AND @@in_transaction=1",$id,$key,$value,(int)$connection,$lock);
+     $sql=$db->prepare("INSERT INTO {$db->postmeta} (post_id,meta_key,meta_value) SELECT %d,%s,%s WHERE CONNECTION_ID()=%d AND IS_USED_LOCK(%s)=CONNECTION_ID()",$id,$key,$value,(int)$connection,$lock);
      // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- Prepared immediately above with the WordPress postmeta table and bound values.
-     if (1!==$wpdb->query($sql)) { throw new RuntimeException('Guarded insert failed'); }
+     if (1!==$db->query($sql)) { throw new RuntimeException('Guarded insert failed'); }
     }
     }
    }
-   if (false===$wpdb->query('COMMIT')) { throw new RuntimeException('Commit failed'); }
+   $committing=true; if (false===$db->query('COMMIT')) { throw new RuntimeException('Commit failed'); }
    // WordPress may reconnect and retry COMMIT after the transaction was lost.
-   $postcommit=$wpdb->get_row($wpdb->prepare('SELECT CONNECTION_ID() AS connection_id, IS_USED_LOCK(%s) AS lock_owner',$lock),ARRAY_A);
-   if ($wpdb->last_error || !is_array($postcommit) || (string)$postcommit['connection_id']!==(string)$connection || (string)$postcommit['lock_owner']!==(string)$connection) { $status='verification_failed'; }
-  } catch (Throwable $e) { $wpdb->query('ROLLBACK'); return 'failed'; }
-  finally { $wpdb->query($wpdb->prepare('SET SESSION innodb_lock_wait_timeout=%d',(int)$timeout)); $wpdb->get_var($wpdb->prepare('SELECT RELEASE_LOCK(%s)',$lock)); }
-  if (in_array($status,array('copied','owned_current'),true)) {
-   wp_cache_delete($id,'post_meta');
+   $postcommit=$db->get_row($db->prepare('SELECT CONNECTION_ID() AS connection_id, IS_USED_LOCK(%s) AS lock_owner',$lock),ARRAY_A);
+   if ($db->last_error || !is_array($postcommit) || (string)$postcommit['connection_id']!==(string)$connection || (string)$postcommit['lock_owner']!==(string)$connection || !$db->verify_peer()) { $status='verification_failed'; }
+  } catch (Throwable $e) { if (!$committing) { $db->query('ROLLBACK'); return 'failed'; } $status='commit_uncertain'; }
+  finally { $db->get_var($db->prepare('SELECT RELEASE_LOCK(%s)',$lock)); $db->close(); }
+  if (in_array($status,array('copied','owned_current','commit_uncertain','verification_failed'),true)) {
+   try { wp_cache_delete($id,'post_meta'); } catch (Throwable $e) { return 'verification_failed'; }
+   if ($status==='copied') { self::$cleaning[$cleanup_key]=true; try { clean_post_cache($id); if (class_exists('AceCrawl_Frontend_Performance',false)) AceCrawl_Frontend_Performance::clear_post_cache($id); $url=get_permalink($id); if (is_string($url) && $url!=='' && function_exists('acecrawl_purge_cached_url')) acecrawl_purge_cached_url($url); } catch (Throwable $e) { return 'verification_failed'; } finally { unset(self::$cleaning[$cleanup_key]); } }
+   if (in_array($status,array('commit_uncertain','verification_failed'),true)) { self::$cleaning[$cleanup_key]=true; try { clean_post_cache($id); if (class_exists('AceCrawl_Frontend_Performance',false)) AceCrawl_Frontend_Performance::clear_post_cache($id); $url=get_permalink($id); if (is_string($url) && $url!=='' && function_exists('acecrawl_purge_cached_url')) acecrawl_purge_cached_url($url); } catch (Throwable $e) { return 'verification_failed'; } finally { unset(self::$cleaning[$cleanup_key]); } return $status; }
    $marker=$wpdb->get_var($wpdb->prepare("SELECT meta_id FROM {$wpdb->postmeta} WHERE post_id=%d AND meta_key=%s LIMIT 1",$id,self::MARKER));
    if ($wpdb->last_error || null===$marker) { return 'verification_failed'; }
   }
@@ -203,7 +208,7 @@ function acecrawl_auto_title_admin_notice() {
    $engine=$wpdb->get_var($wpdb->prepare('SELECT ENGINE FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME=%s',$table));
    if ($wpdb->last_error || strtoupper((string)$engine)!=='INNODB') { $supported=false; break; }
   }
-  if ($supported) { $tx=$wpdb->get_var('SELECT @@in_transaction'); if ($wpdb->last_error || (string)$tx!=='0') { $supported=false; } }
+  if ($supported) { $probe=AceCrawlLegacyDedicatedDB::open(); if (!$probe) { $supported=false; } else { $probe->close(); } }
   if ($supported) { $wpdb->get_var($wpdb->prepare('SELECT IS_USED_LOCK(%s)','acecrawl-title-diagnostic')); if ($wpdb->last_error) { $supported=false; } }
   if (!$supported || get_transient('acecrawl_auto_title_issue_v1')) {
    echo '<div class="notice notice-warning"><p>'.esc_html__('Automatic legacy title recovery is unavailable or an ownership marker could not be saved. Existing data is retained; review database support and retry before relying on recovered titles.','ace-crawl-enhancer').'</p></div>';

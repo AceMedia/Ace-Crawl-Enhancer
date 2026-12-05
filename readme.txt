@@ -4,7 +4,7 @@ Tags: seo, sitemap, schema, yoast, meta
 Requires at least: 6.0
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 1.0.113
+Stable tag: 1.0.114
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -56,7 +56,7 @@ On supported databases, old-only post SEO titles are copied on access and in sma
 
 = What happens to older SEO descriptions and social fields? =
 
-On supported databases, old-only post descriptions, canonical URLs and Open Graph and Twitter title, description and image fields, plus taxonomy titles, descriptions and redirects, are copied on access and in small background batches. Existing current values are retained, and later deletions do not restore older values again. A value deleted before this version first sees it may be recovered. Older plugins that continue writing legacy fields do not update copied values; direct database changes and nonstandard metadata filters can bypass these protections. Duplicate, serialized or orphaned source values are left for review and reported to administrators. Bulk deletion of a current field is blocked while matching legacy data exists. Recovery can occur independently before another plugin vetoes a requested edit. Copies do not fire WordPress metadata actions; WordPress caches and supported Ace Redis Cache URLs are cleared, but other page caches may need clearing. Legacy sites may see additional database queries while fields are checked.
+On supported databases, old-only post descriptions, canonical URLs and Open Graph and Twitter title, description and image fields, plus taxonomy titles, descriptions and redirects, are copied on access and in small background batches. Existing current values are retained, and later deletions do not restore older values again. A value deleted before this version first sees it may be recovered. Older plugins that continue writing legacy fields do not update copied values; direct database changes and nonstandard metadata filters can bypass these protections. Duplicate, serialized or orphaned source values are left for review and reported to administrators. Bulk deletion of a current field is blocked while matching legacy data exists. Recovery can occur independently before another plugin vetoes a requested edit. Copies do not fire WordPress metadata actions. Recovery requests cache invalidation; clear site and CDN caches after recovery as needed because cache plugins do not report purge success. Recovery database queries bypass WordPress query filters to preserve their transaction; other queries continue through those filters. During those queries, code that directly type-checks the global query hook as a WP_Hook object may observe a temporary wrapper instead. Legacy sites may see additional database queries while fields are checked.
 
 = What happens to older redirects? =
 
@@ -87,6 +87,11 @@ The optional `wp acecrawl legacy-restore-analytics` command inspects up to 100,0
 Use the same offline procedure described above. Apply the reviewed hash with `--apply-hash=<review-hash> --offline-confirmed`. The command copies only to an empty, compatible analytics table, rechecks the reviewed snapshot under table locks and retains the original table. A changed source, nonempty destination, unsupported schema, trigger, constraint, lost lock, previous restore or oversized table is refused. Table locks can block other database work, and the operator must ensure readers and writers are drained. If a failure occurs after the ownership marker is recorded, inspect both tables and backups before taking any further action. Other legacy tables and scheduled jobs are not migrated by this command. To review the separate daily-view table, use `wp acecrawl legacy-restore-daily-views` with the same procedure. This copies data only and does not enable tracking. For per-post tracking tables, use `wp acecrawl legacy-restore-tracker --table=hits` or `--table=referrers`; review and restore each table separately. The destination tables must already exist. These commands do not enable tracking or create feature tables.
 
 == Changelog ==
+
+= 1.0.114 =
+
+* Improve automatic legacy recovery compatibility with MySQL and empty database prefixes.
+* Preserve recovery transaction isolation, with explicit notices and cache limitations.
 
 = 1.0.113 =
 * Automatically recover supported old-only post descriptions, canonical and social fields and taxonomy titles/descriptions in bounded batches without replacing current values.
@@ -205,3 +210,7 @@ Use the same offline procedure described above. Apply the reviewed hash with `--
 
 = 1.0.62 =
 * Initial public release.
+
+Legacy recovery on MySQL: interrupted recovery may leave page or object caches stale. Clear site and CDN caches after recovery as needed, particularly after interruption, an uncertain result, or a surrounding transaction that changed URLs; cache purge hooks do not report success. Automatic general-settings recovery defers while an object-cache drop-in is active. Reviewed offline recovery commands may remain unavailable on MySQL and retain legacy data for review.
+
+On database connection failure in debug mode, custom PHP error handlers may receive the native WordPress database connection warning.

@@ -2,7 +2,7 @@
 /** Automatic recovery of supported legacy scalar SEO metadata. */
 defined('ABSPATH') || exit;
 final class AceCrawlLegacyScalarAuto {
- private static $reading=array(); private static $site_gate=array(); private static $empty=array();
+ private static $cleaning=array(); private static $reading=array(); private static $site_gate=array(); private static $empty=array();
  private static function map() { return array(
   'post'=>array(
    '_acecrawl_metadesc'=>array('_ace_seo_metadesc','_acecrawl_metadesc_restore_v1'),
@@ -52,27 +52,28 @@ final class AceCrawlLegacyScalarAuto {
   $old=$wpdb->get_var($wpdb->prepare("SELECT meta_id FROM {$table[1]} WHERE {$table[3]}=%d AND meta_key=%s LIMIT 1",$id,$pair[0]));if($wpdb->last_error)return false;if($old===null)return null;self::clear();$status=self::copy($type,$id,$key,true);return in_array($status,array('copied','owned_current','seen'),true)?null:false;
  }
  public static function copy($type,$id,$key,$before_write=false) {
-  global $wpdb;$id=(int)$id;$map=self::map();if($id<1||!isset($map[$type][$key])||empty($wpdb->dbname)||empty($wpdb->prefix))return 'unsupported';$pair=$map[$type][$key];$t=self::tables($type);
+  global $wpdb; $cleanup_key=$wpdb->dbname.':'.$wpdb->prefix.':'.$type.':'.(int)$id.':'.$key; if(isset(self::$cleaning[$cleanup_key])) return 'busy';
+  global $wpdb;$id=(int)$id;$map=self::map();if($id<1||!isset($map[$type][$key])||empty($wpdb->dbname)||(!isset($wpdb->prefix)||!is_string($wpdb->prefix)))return 'unsupported';$pair=$map[$type][$key];$t=self::tables($type);
   $pre=$wpdb->get_results($wpdb->prepare("SELECT meta_key FROM {$t[1]} WHERE {$t[3]}=%d AND meta_key IN (%s,%s)",$id,$pair[0],$pair[1]),ARRAY_A);if($wpdb->last_error||!is_array($pre))return 'failed';$old=false;foreach($pre as $row){if($row['meta_key']===$pair[1])return 'seen';$old=true;}if(!$old)return 'no_legacy';
   foreach(array($t[0],$t[1]) as $table){$engine=$wpdb->get_var($wpdb->prepare('SELECT ENGINE FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME=%s',$table));if($wpdb->last_error||strtoupper((string)$engine)!=='INNODB')return 'unsupported';}
-  $tx=$wpdb->get_var('SELECT @@in_transaction');if($wpdb->last_error||(string)$tx!=='0')return 'unsupported';$timeout=$wpdb->get_var('SELECT @@SESSION.innodb_lock_wait_timeout');if($wpdb->last_error||!ctype_digit((string)$timeout)||(int)$timeout<1)return 'unsupported';
-  $lock='acecrawl-scalar-'.substr(hash('sha256',serialize(array($wpdb->dbname,$wpdb->prefix,$type,$id,$key))),0,32);if('1'!==(string)$wpdb->get_var($wpdb->prepare('SELECT GET_LOCK(%s, 1)',$lock)))return 'busy';
-  try {if(false===$wpdb->query('SET SESSION innodb_lock_wait_timeout=3'))return 'failed';$connection=$wpdb->get_var('SELECT CONNECTION_ID()');if($wpdb->last_error||!ctype_digit((string)$connection))return 'failed';if(false===$wpdb->query('SET TRANSACTION ISOLATION LEVEL SERIALIZABLE')||false===$wpdb->query('START TRANSACTION'))return 'failed';
+  $db=AceCrawlLegacyDedicatedDB::open();if(!$db)return 'unsupported';$committing=false;
+  $lock='acecrawl-scalar-'.substr(hash('sha256',serialize(array($wpdb->dbname,$wpdb->prefix,$type,$id,$key))),0,32);if('1'!==(string)$db->get_var($db->prepare('SELECT GET_LOCK(%s, 1)',$lock))){$db->close();return 'busy';}
+  try {if(false===$db->query('SET SESSION innodb_lock_wait_timeout=3'))return 'failed';$connection=$db->get_var('SELECT CONNECTION_ID()');if($db->last_error||!ctype_digit((string)$connection))return 'failed';if(false===$db->query('SET TRANSACTION ISOLATION LEVEL SERIALIZABLE')||false===$db->query('START TRANSACTION'))return 'failed';
    // phpcs:ignore PluginCheck.Security.DirectDB.UnescapedDBParameter -- Fixed WordPress posts/terms table and its matching ID column; object ID is prepared.
-   $object=$wpdb->get_var($wpdb->prepare("SELECT {$t[2]} FROM {$t[0]} WHERE {$t[2]}=%d FOR UPDATE",$id));if($wpdb->last_error)throw new RuntimeException('object');
-   if($object===null)$status='orphan';else{$rows=$wpdb->get_results($wpdb->prepare("SELECT meta_key,meta_value FROM {$t[1]} FORCE INDEX ({$t[3]}) WHERE {$t[3]}=%d ORDER BY meta_id FOR UPDATE",$id),ARRAY_A);if($wpdb->last_error||!is_array($rows))throw new RuntimeException('metadata');$v=array_fill_keys(array($pair[0],$key,$pair[1]),array());foreach($rows as $row)if(isset($v[$row['meta_key']]))$v[$row['meta_key']][]=$row['meta_value'];
+   $object=$db->get_var($db->prepare("SELECT {$t[2]} FROM {$t[0]} WHERE {$t[2]}=%d FOR UPDATE",$id));if($db->last_error)throw new RuntimeException('object');
+   if($object===null)$status='orphan';else{$rows=$db->get_results($db->prepare("SELECT meta_key,meta_value FROM {$t[1]} FORCE INDEX ({$t[3]}) WHERE {$t[3]}=%d ORDER BY meta_id FOR UPDATE",$id),ARRAY_A);if($db->last_error||!is_array($rows))throw new RuntimeException('metadata');foreach(array($t[0],$t[1]) as $table){$engine=$db->get_var($db->prepare('SELECT ENGINE FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME=%s',$table));if($db->last_error||strtoupper((string)$engine)!=='INNODB')throw new RuntimeException('engine changed');}$v=array_fill_keys(array($pair[0],$key,$pair[1]),array());foreach($rows as $row)if(isset($v[$row['meta_key']]))$v[$row['meta_key']][]=$row['meta_value'];
     if($v[$pair[1]])$status='seen';elseif(!$v[$pair[0]])$status='no_legacy';elseif($v[$key]){$status='owned_current';$write=array($pair[1]=>'completed');}elseif(count($v[$pair[0]])!==1||is_serialized($v[$pair[0]][0]))$status='unsupported_source';else{$status='copied';$write=array($key=>$v[$pair[0]][0],$pair[1]=>'completed');}
     if($before_write&&$status==='unsupported_source'){$status='owned_current';$write=array($pair[1]=>'completed');}
     if(isset($write))foreach($write as $name=>$value){
-     $sql=$wpdb->prepare("INSERT INTO {$t[1]} ({$t[3]},meta_key,meta_value) SELECT %d,%s,%s WHERE CONNECTION_ID()=%d AND IS_USED_LOCK(%s)=CONNECTION_ID() AND @@in_transaction=1",$id,$name,$value,(int)$connection,$lock);
+     $sql=$db->prepare("INSERT INTO {$t[1]} ({$t[3]},meta_key,meta_value) SELECT %d,%s,%s WHERE CONNECTION_ID()=%d AND IS_USED_LOCK(%s)=CONNECTION_ID()",$id,$name,$value,(int)$connection,$lock);
      // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter -- Fixed WordPress post/term table and ID column; values were bound immediately above.
-     if(1!==$wpdb->query($sql))throw new RuntimeException('insert');
+     if(1!==$db->query($sql))throw new RuntimeException('insert');
     }
    }
-   if(false===$wpdb->query('COMMIT'))throw new RuntimeException('commit');$after=$wpdb->get_row($wpdb->prepare('SELECT CONNECTION_ID() AS connection_id, IS_USED_LOCK(%s) AS lock_owner',$lock),ARRAY_A);if($wpdb->last_error||!is_array($after)||(string)$after['connection_id']!==(string)$connection||(string)$after['lock_owner']!==(string)$connection)$status='commit_uncertain';
-  }catch(Throwable $e){$wpdb->query('ROLLBACK');return 'failed';}finally{$wpdb->query($wpdb->prepare('SET SESSION innodb_lock_wait_timeout=%d',(int)$timeout));$wpdb->get_var($wpdb->prepare('SELECT RELEASE_LOCK(%s)',$lock));}
-  if(in_array($status,array('copied','owned_current'),true)){self::clear();wp_cache_delete($id,$t[4]);}
-  if($status==='copied') {if($type==='post'){clean_post_cache($id);if(class_exists('AceCrawl_Frontend_Performance',false))AceCrawl_Frontend_Performance::clear_post_cache($id);$url=get_permalink($id);}else{clean_term_cache($id);$url=get_term_link($id);}if(is_string($url)&&$url!==''&&!is_wp_error($url)&&function_exists('acecrawl_purge_cached_url'))acecrawl_purge_cached_url($url);}
+   $committing=true;if(false===$db->query('COMMIT'))throw new RuntimeException('commit');$after=$db->get_row($db->prepare('SELECT CONNECTION_ID() AS connection_id, IS_USED_LOCK(%s) AS lock_owner',$lock),ARRAY_A);if($db->last_error||!is_array($after)||(string)$after['connection_id']!==(string)$connection||(string)$after['lock_owner']!==(string)$connection||!$db->verify_peer())$status='commit_uncertain';
+  }catch(Throwable $e){if(!$committing){$db->query('ROLLBACK');return 'failed';}$status='commit_uncertain';}finally{$db->get_var($db->prepare('SELECT RELEASE_LOCK(%s)',$lock));$db->close();}
+  if(in_array($status,array('copied','owned_current','commit_uncertain'),true)){try{self::clear();wp_cache_delete($id,$t[4]);}catch(Throwable $e){return 'verification_failed';}}
+  if(in_array($status,array('copied','commit_uncertain'),true)) {self::$cleaning[$cleanup_key]=true;try {if($type==='post'){clean_post_cache($id);if(class_exists('AceCrawl_Frontend_Performance',false))AceCrawl_Frontend_Performance::clear_post_cache($id);$url=get_permalink($id);}else{clean_term_cache($id);$url=get_term_link($id);}if(is_string($url)&&$url!==''&&!is_wp_error($url)&&function_exists('acecrawl_purge_cached_url'))acecrawl_purge_cached_url($url);}catch(Throwable $e){return 'verification_failed';}finally{unset(self::$cleaning[$cleanup_key]);}}
   return $status;
  }
 }

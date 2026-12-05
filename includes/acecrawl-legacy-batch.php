@@ -3,7 +3,7 @@
 defined('ABSPATH') || exit;
 function acecrawl_legacy_batch_identity() {
  global $wpdb; $site_url=home_url('/');
- if (!isset($wpdb->dbname,$wpdb->prefix) || !is_string($wpdb->dbname) || $wpdb->dbname==='' || !is_string($wpdb->prefix) || $wpdb->prefix==='' || !is_string($site_url) || $site_url==='') { throw new RuntimeException('Cannot establish site identity'); }
+ if (!isset($wpdb->dbname,$wpdb->prefix) || !is_string($wpdb->dbname) || $wpdb->dbname==='' || !is_string($wpdb->prefix) || !is_string($site_url) || $site_url==='') { throw new RuntimeException('Cannot establish site identity'); }
  return hash('sha256',serialize(array($site_url,$wpdb->dbname,$wpdb->prefix)));
 }
 function acecrawl_legacy_batch_digest($plan) {

@@ -2,7 +2,7 @@
 /** Bounded per-site scalar metadata recovery worker. */
 defined('ABSPATH') || exit;
 function acecrawl_auto_scalar_worker($limit=25) {
- global $wpdb;if(!is_int($limit)||$limit<1||$limit>25||empty($wpdb->dbname)||empty($wpdb->prefix))return array('status'=>'unsupported');
+ global $wpdb;if(!is_int($limit)||$limit<1||$limit>25||empty($wpdb->dbname)||(!isset($wpdb->prefix)||!is_string($wpdb->prefix)))return array('status'=>'unsupported');
  $lock='acecrawl-scalar-scan-'.substr(hash('sha256',serialize(array($wpdb->dbname,$wpdb->prefix))),0,32);if('1'!==(string)$wpdb->get_var($wpdb->prepare('SELECT GET_LOCK(%s, 0)',$lock)))return array('status'=>'busy');
  try {
   $connection=$wpdb->get_var('SELECT CONNECTION_ID()');if($wpdb->last_error||!ctype_digit((string)$connection))return array('status'=>'failed');$out=array();$started=microtime(true);

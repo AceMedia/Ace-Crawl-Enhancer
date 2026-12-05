@@ -3,7 +3,7 @@
 defined('ABSPATH') || exit;
 function acecrawl_auto_title_worker($limit=25) {
  global $wpdb;
- if (!is_int($limit) || $limit<1 || $limit>25 || !isset($wpdb->dbname,$wpdb->prefix) || !is_string($wpdb->dbname) || $wpdb->dbname==='' || !is_string($wpdb->prefix) || $wpdb->prefix==='') { return array('status'=>'unsupported'); }
+ if (!is_int($limit) || $limit<1 || $limit>25 || !isset($wpdb->dbname,$wpdb->prefix) || !is_string($wpdb->dbname) || $wpdb->dbname==='' || !is_string($wpdb->prefix)) { return array('status'=>'unsupported'); }
  $lock='acecrawl-title-scan-'.substr(hash('sha256',serialize(array($wpdb->dbname,$wpdb->prefix))),0,32);
  if ('1'!==(string)$wpdb->get_var($wpdb->prepare('SELECT GET_LOCK(%s, 0)',$lock))) { return array('status'=>'busy'); }
  try {
