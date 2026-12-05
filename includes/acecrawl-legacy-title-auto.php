@@ -118,7 +118,7 @@ final class AceCrawlLegacyTitleAutoCopy {
   try {
    $status=self::copy($id);
    if (in_array($status,array('copied','owned_current','seen','unsupported_source'),true) && function_exists('acecrawl_auto_title_maybe_schedule')) { acecrawl_auto_title_maybe_schedule(); }
-   if (in_array($status,array('no_legacy','globally_disabled','unsupported','busy','failed'),true)) { return null; }
+   if (in_array($status,array('no_legacy','globally_disabled','unsupported','busy','failed','verification_failed'),true)) { return null; }
    // Read current and marker from DB rather than trusting a late stale Redis cache fill.
    global $wpdb;
    $rows=$wpdb->get_results($wpdb->prepare("SELECT meta_key,meta_value FROM {$wpdb->postmeta} WHERE post_id=%d AND meta_key IN (%s,%s) ORDER BY meta_id",(int)$id,self::CURRENT,self::MARKER),ARRAY_A);
@@ -177,6 +177,9 @@ final class AceCrawlLegacyTitleAutoCopy {
     }
    }
    if (false===$wpdb->query('COMMIT')) { throw new RuntimeException('Commit failed'); }
+   // WordPress may reconnect and retry COMMIT after the transaction was lost.
+   $postcommit=$wpdb->get_row($wpdb->prepare('SELECT CONNECTION_ID() AS connection_id, IS_USED_LOCK(%s) AS lock_owner',$lock),ARRAY_A);
+   if ($wpdb->last_error || !is_array($postcommit) || (string)$postcommit['connection_id']!==(string)$connection || (string)$postcommit['lock_owner']!==(string)$connection) { $status='verification_failed'; }
   } catch (Throwable $e) { $wpdb->query('ROLLBACK'); return 'failed'; }
   finally { $wpdb->query($wpdb->prepare('SET SESSION innodb_lock_wait_timeout=%d',(int)$timeout)); $wpdb->get_var($wpdb->prepare('SELECT RELEASE_LOCK(%s)',$lock)); }
   if (in_array($status,array('copied','owned_current'),true)) {
