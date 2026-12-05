@@ -62,6 +62,12 @@ The optional `wp acecrawl legacy-restore-option --option=ace_seo_settings` comma
 
 Use the same offline procedure described above. Apply the reviewed hash with `--apply-hash=<review-hash> --offline-confirmed`. If a current setting exists, the command refuses to replace it unless you also provide `--replace-current`. Review both values carefully; replacing a setting can change site behaviour. The old setting remains, and the exact previous current value and autoload state are retained in a non-autoloaded restoration marker. The command does not fire WordPress option hooks, so clear external caches before resuming traffic. Other legacy data still requires separate review.
 
+= How can I review legacy analytics? =
+
+The optional `wp acecrawl legacy-restore-analytics` command inspects up to 100,000 rows of the old analytics table and prints a review hash, schema and a small sample. The output may contain sensitive data. Inspect the data and verify a database backup before proceeding. This reads the full table and may take time on larger sites.
+
+Use the same offline procedure described above. Apply the reviewed hash with `--apply-hash=<review-hash> --offline-confirmed`. The command copies only to an empty, compatible analytics table, rechecks the reviewed snapshot under table locks and retains the original table. A changed source, nonempty destination, unsupported schema, trigger, constraint, lost lock, previous restore or oversized table is refused. Table locks can block other database work, and the operator must ensure readers and writers are drained. If a failure occurs after the ownership marker is recorded, inspect both tables and backups before taking any further action. Other legacy tables and scheduled jobs are not migrated by this command.
+
 == Changelog ==
 
 = 1.0.112 =

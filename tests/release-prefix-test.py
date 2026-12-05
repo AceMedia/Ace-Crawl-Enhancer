@@ -105,6 +105,9 @@ with ZipFile(archive) as release:
                 # Exact legacy settings keys inspected by the optional offline command.
                 for literal in ("'ace_seo_options'", "'ace_seo_settings'", "'ace_seo_social_settings'", "'ace_seo_advanced_settings'", "'ace_seo_retention_options'"):
                     checked_text = checked_text.replace(literal, "'legacy-setting-key'")
+            if name in ('includes/acecrawl-legacy-restore-table.php', 'includes/acecrawl-legacy-restore-table-command.php'):
+                # Historic analytics table suffix, used only for explicitly reviewed recovery.
+                checked_text = checked_text.replace("'ace_seo_analytics'", "'legacy-analytics-table'")
             for match in old_data.finditer(checked_text):
                 if name == 'includes/shared-ai/bootstrap.php' and match[0] == 'ace_ai_bundles':
                     continue  # The already-loaded external library owns this registry.

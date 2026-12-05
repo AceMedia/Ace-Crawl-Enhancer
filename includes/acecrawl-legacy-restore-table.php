@@ -1,0 +1,156 @@
+<?php
+/**
+ * Explicitly reviewed, offline legacy analytics recovery.
+ * This takes table locks and can block site traffic; require a drained maintenance window.
+ * Nonempty targets, schema differences, triggers and foreign keys are refused.
+ * Old and new data are never merged. A seen marker with an empty destination
+ * requires manual review instead of restoring potentially deleted target data.
+ * A source write after the locked copy is not synchronised. Do not use alongside old writers.
+ */
+defined( 'ABSPATH' ) || exit;
+final class AceCrawlLegacyAnalyticsRestore {
+    const TABLES = array( 'ace_seo_analytics' => 'acecrawl_analytics' );
+    private static function checked_table( $name ) {
+        if ( ! preg_match( '/^[A-Za-z0-9_]+$/D', $name ) ) { throw new RuntimeException( 'Unsafe table name.' ); }
+        return $name;
+    }
+    private static function read_columns( $table ) {
+        global $wpdb;
+        $rows = $wpdb->get_results( "SHOW FULL COLUMNS FROM `$table`", ARRAY_A );
+        if ( $wpdb->last_error || ! is_array( $rows ) || ! $rows ) { throw new RuntimeException( 'Could not inspect table columns.' ); }
+        return array_map( static function ( $row ) {
+            return array_intersect_key( $row, array_flip( array( 'Field', 'Type', 'Collation', 'Null', 'Default', 'Extra' ) ) );
+        }, $rows );
+    }
+    private static function index_shapes( $table ) {
+        global $wpdb;
+        $rows = $wpdb->get_results( "SHOW INDEX FROM `$table`", ARRAY_A );
+        if ( $wpdb->last_error || ! is_array( $rows ) ) { throw new RuntimeException( 'Could not inspect table indexes.' ); }
+        $groups = array();
+        foreach ( $rows as $row ) {
+            if ( empty( $row['Column_name'] ) ) { throw new RuntimeException( 'Functional indexes require manual review.' ); }
+            $name = $row['Key_name'];
+            $groups[$name][(int) $row['Seq_in_index']] = array( 'primary' => 'PRIMARY' === $name, 'unique' => (int) $row['Non_unique'] === 0, 'column' => $row['Column_name'], 'sub_part' => $row['Sub_part'], 'sort' => $row['Collation'], 'type' => $row['Index_type'] );
+        }
+        $shapes = array();
+        foreach ( $groups as $group ) { ksort( $group ); $shapes[] = wp_json_encode( array_values( $group ) ); }
+        sort( $shapes, SORT_STRING );
+        return $shapes;
+    }
+    private static function table_info( $name ) {
+        global $wpdb;
+        $row = $wpdb->get_row( $wpdb->prepare( 'SHOW TABLE STATUS LIKE %s', $wpdb->esc_like( $name ) ), ARRAY_A );
+        if ( $wpdb->last_error ) { throw new RuntimeException( 'Could not inspect table status.' ); }
+        return is_array( $row ) && $row['Name'] === $name ? $row : null;
+    }
+    /** Binary-safe, bounded digest of rows in ID order, for reviewed snapshots. */
+    private static function snapshot( $old, $new ) {
+        global $wpdb;
+        $count = $wpdb->get_var( "SELECT COUNT(*) FROM `$old`" );
+        if ( $wpdb->last_error || ! is_numeric($count) || (int)$count > 100000 ) { throw new RuntimeException('Source count unavailable or above 100000 rows.'); }
+        $target = $wpdb->get_var( "SELECT COUNT(*) FROM `$new`" );
+        if ( $wpdb->last_error || ! is_numeric($target) ) { throw new RuntimeException('Target count unavailable.'); }
+        $columns = self::read_columns($old);
+        $names = array_column($columns, 'Field');
+        if ($names !== array('id','post_id','date_recorded','seo_score','readability_score','focus_keyword','title_length','description_length')) { throw new RuntimeException('Unsupported analytics schema.'); }
+        $ctx=hash_init('sha256');
+        hash_update($ctx,wp_json_encode(array('blog'=>get_current_blog_id(),'database'=>$wpdb->dbname,'source'=>$old,'target'=>$new,'columns'=>$columns,'indexes'=>self::index_shapes($old),'target_count'=>(int)$target,'source_count'=>(int)$count)));
+        $last_id='0'; $processed=0; $sample=array();
+        while ($processed<(int)$count) {
+            $rows=$wpdb->get_results($wpdb->prepare("SELECT * FROM `$old` WHERE id > %d ORDER BY id ASC LIMIT 50",(int)$last_id),ARRAY_A);
+            if ($wpdb->last_error || !is_array($rows) || !$rows) { throw new RuntimeException('Cannot read source rows.'); }
+            foreach ($rows as $row) {
+                if (!isset($row['id']) || !preg_match('/^[1-9][0-9]*$/D',(string)$row['id']) || strlen((string)$row['id'])>strlen((string)PHP_INT_MAX) || (strlen((string)$row['id'])===strlen((string)PHP_INT_MAX) && strcmp((string)$row['id'],(string)PHP_INT_MAX)>0)) { throw new RuntimeException('Unsupported analytics ID.'); }
+                $last_id=(string)$row['id']; ++$processed;
+                $encoded=array(); foreach ($names as $name) { $value=$row[$name]; if (null!==$value && strlen((string)$value)>4096) { throw new RuntimeException('Source field exceeds size limit.'); } $encoded[]=null===$value ? null : base64_encode((string)$value); }
+                if (count($sample)<5) {
+                    $preview=array(); foreach ($names as $name) { $value=$row[$name]; $preview[$name]=null===$value ? null : (1===preg_match('//u',(string)$value) ? (string)$value : array('base64'=>base64_encode((string)$value))); } $sample[]=$preview;
+                }
+                hash_update($ctx,wp_json_encode($encoded,JSON_UNESCAPED_SLASHES) . "\n");
+            }
+        }
+        if ($processed !== (int)$count) { throw new RuntimeException('Source changed during inspection.'); }
+        return array('hash'=>hash_final($ctx),'source_count'=>(int)$count,'target_count'=>(int)$target,'columns'=>$columns,'sample'=>$sample);
+    }
+    public static function inspect( $suffix ) {
+        global $wpdb;
+        if ('ace_seo_analytics' !== $suffix) { throw new InvalidArgumentException('Only analytics is supported.'); }
+        $old=self::checked_table($wpdb->prefix.$suffix); $new=self::checked_table($wpdb->prefix.self::TABLES[$suffix]);
+        if (!self::table_info($old) || !self::table_info($new) || self::read_columns($old)!==self::read_columns($new) || self::index_shapes($old)!==self::index_shapes($new)) { throw new RuntimeException('Missing or incompatible table.'); }
+        return self::snapshot($old,$new);
+    }
+    /** Copy only after review and a drained offline maintenance window. */
+    public static function copy( $suffix, $expected = '' ) {
+        global $wpdb;
+        if ( 'ace_seo_analytics' !== $suffix || ! preg_match('/^[a-f0-9]{64}$/D',(string)$expected) ) { throw new InvalidArgumentException( 'Invalid table or review hash.' ); }
+        $transaction=$wpdb->get_var('SELECT @@in_transaction');
+        if ($wpdb->last_error || (string)$transaction !== '0') { return array('status'=>'unsupported_transaction_state'); }
+        $old = self::checked_table( $wpdb->prefix . $suffix );
+        $new = self::checked_table( $wpdb->prefix . self::TABLES[$suffix] );
+        $old_info = self::table_info( $old ); $new_info = self::table_info( $new );
+        if ( ! $old_info ) { return array( 'status' => 'missing_source' ); }
+        if ( ! $new_info ) { return array( 'status' => 'missing_target' ); }
+        if ( strcasecmp( $old_info['Engine'], 'InnoDB' ) || strcasecmp( $new_info['Engine'], 'InnoDB' ) ) { return array( 'status' => 'unsupported_engine' ); }
+        foreach ( array( $old, $new ) as $table ) {
+            $create = $wpdb->get_row( "SHOW CREATE TABLE `$table`", ARRAY_N );
+            if ( $wpdb->last_error || ! isset( $create[1] ) ) { throw new RuntimeException( 'Could not inspect table creation.' ); }
+            if ( stripos( $create[1], 'FOREIGN KEY' ) !== false ) { return array( 'status' => 'foreign_keys' ); }
+            if ( preg_match( '/\bCHECK\s*\(/i', $create[1] ) ) { return array( 'status' => 'check_constraints' ); }
+            $triggers = $wpdb->get_results( $wpdb->prepare( 'SHOW TRIGGERS LIKE %s', $wpdb->esc_like( $table ) ) );
+            if ( $wpdb->last_error || ! is_array( $triggers ) ) { throw new RuntimeException( 'Could not inspect triggers.' ); }
+            if ( $triggers ) { return array( 'status' => 'triggers' ); }
+        }
+        if ( self::read_columns( $old ) !== self::read_columns( $new ) || self::index_shapes( $old ) !== self::index_shapes( $new ) ) { return array( 'status' => 'schema_mismatch' ); }
+        $advisory = 'acecrawl-table-' . substr( hash( 'sha256', $wpdb->dbname . ':' . $old ), 0, 40 );
+        if ( '1' !== (string) $wpdb->get_var( $wpdb->prepare( 'SELECT GET_LOCK(%s, 0)', $advisory ) ) ) { return array( 'status' => 'busy' ); }
+        $locked = false;
+        $owner_connection = $wpdb->get_var('SELECT CONNECTION_ID()');
+        if ($wpdb->last_error || !ctype_digit((string)$owner_connection) || (int)$owner_connection < 1) { $wpdb->get_var($wpdb->prepare('SELECT RELEASE_LOCK(%s)',$advisory)); throw new RuntimeException('Cannot identify lock connection.'); }
+        $old_wait = $wpdb->get_var( 'SELECT @@SESSION.lock_wait_timeout' );
+        if ( $wpdb->last_error || ! is_numeric( $old_wait ) ) {
+            $wpdb->get_var( $wpdb->prepare( 'SELECT RELEASE_LOCK(%s)', $advisory ) );
+            throw new RuntimeException( 'Could not read session lock timeout.' );
+        }
+        try {
+            if ( false === $wpdb->query( 'SET SESSION lock_wait_timeout = 3' ) ) { throw new RuntimeException( 'Could not set a bounded lock timeout.' ); }
+            $marker = 'acecrawl_legacy_table_seen_' . hash( 'sha256', $suffix );
+            $options = self::checked_table($wpdb->options);
+            if ( false === $wpdb->query( "LOCK TABLES `$old` READ, `$new` WRITE, `$options` WRITE" ) ) { return array( 'status' => 'lock_failed' ); }
+            $locked = true;
+            // Verify engine and schema again after acquiring metadata/table locks.
+            $locked_old=self::table_info($old); $locked_new=self::table_info($new);
+            if (!$locked_old || !$locked_new || strcasecmp($locked_old['Engine'],'InnoDB') || strcasecmp($locked_new['Engine'],'InnoDB')) { return array('status'=>'unsupported_engine'); }
+            if ( self::read_columns( $old ) !== self::read_columns( $new ) || self::index_shapes( $old ) !== self::index_shapes( $new ) ) { return array( 'status' => 'schema_mismatch' ); }
+            foreach (array($old,$new) as $table) {
+                $create=$wpdb->get_row("SHOW CREATE TABLE `$table`",ARRAY_N);
+                if ($wpdb->last_error || !isset($create[1])) { throw new RuntimeException('Cannot recheck table definition.'); }
+                if (stripos($create[1],'FOREIGN KEY')!==false || preg_match('/\bCHECK\s*\(/i',$create[1])) { return array('status'=>'unsupported_constraints'); }
+                $triggers=$wpdb->get_results($wpdb->prepare('SHOW TRIGGERS LIKE %s',$wpdb->esc_like($table)));
+                if ($wpdb->last_error || !is_array($triggers)) { throw new RuntimeException('Cannot recheck triggers.'); }
+                if ($triggers) { return array('status'=>'triggers'); }
+            }
+            $snapshot=self::snapshot($old,$new);
+            if (!hash_equals($snapshot['hash'],$expected)) { return array('status'=>'changed'); }
+            $source = $wpdb->get_var( "SELECT COUNT(*) FROM `$old`" );
+            if ( $wpdb->last_error ) { throw new RuntimeException( 'Could not count source rows.' ); }
+            $target = $wpdb->get_var( "SELECT COUNT(*) FROM `$new`" );
+            if ( $wpdb->last_error ) { throw new RuntimeException( 'Could not count target rows.' ); }
+            if ( (int) $target > 0 ) { return array( 'status' => 'nonempty_target', 'source_count' => (int) $source, 'target_count' => (int) $target ); }
+            $seen=$wpdb->get_var($wpdb->prepare("SELECT option_id FROM `$options` WHERE option_name = %s",$marker));
+            if ($wpdb->last_error) { throw new RuntimeException('Cannot inspect ownership marker.'); }
+            if (null!==$seen) { return array( 'status' => 'missing_after_seen', 'source_count' => (int) $source ); }
+            if ( ! (int) $source ) { return array( 'status' => 'empty_source' ); }
+            if (false===$wpdb->insert($options,array('option_name'=>$marker,'option_value'=>'1','autoload'=>'no'),array('%s','%s','%s'))) { throw new RuntimeException('Cannot record ownership.'); }
+            // A lost connection releases both table and advisory locks. Guard the INSERT itself
+            // against wpdb silently reconnecting after the reviewed snapshot was taken.
+            $sql=$wpdb->prepare("INSERT INTO `$new` SELECT * FROM `$old` WHERE CONNECTION_ID() = %d AND IS_USED_LOCK(%s) = CONNECTION_ID()",(int)$owner_connection,$advisory);
+            $copied = $wpdb->query($sql); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter -- prepared immediately above; both table names pass checked_table and connection/lock values use placeholders.
+            if ( false === $copied || (int)$copied !== (int)$source ) { throw new RuntimeException( 'Table copy failed or its lock connection was lost; the source remains untouched.' ); }
+            return array( 'status' => 'copied', 'source_count' => (int) $source, 'copied_count' => (int) $copied );
+        } finally {
+            if ( $locked ) { $wpdb->query( 'UNLOCK TABLES' ); }
+            $wpdb->query( $wpdb->prepare( 'SET SESSION lock_wait_timeout = %d', (int) $old_wait ) );
+            $wpdb->get_var( $wpdb->prepare( 'SELECT RELEASE_LOCK(%s)', $advisory ) );
+        }
+    }
+}

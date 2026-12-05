@@ -16,6 +16,7 @@ require_once ACECRAWL_PATH . 'includes/acecrawl-legacy-warning.php';
 if ( defined( 'WP_CLI' ) && WP_CLI ) {
     require_once ACECRAWL_PATH . 'includes/acecrawl-legacy-restore-command.php';
     require_once ACECRAWL_PATH . 'includes/acecrawl-legacy-restore-option-command.php';
+    require_once ACECRAWL_PATH . 'includes/acecrawl-legacy-restore-table-command.php';
 }
 require_once ACECRAWL_PATH . 'includes/acecrawl-noindex-safety.php';
 require_once ACECRAWL_PATH . 'includes/class-ace-seo-assets.php';
