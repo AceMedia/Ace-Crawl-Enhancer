@@ -9,6 +9,7 @@ function acecrawl_legacy_review_rows($post_id, $kind, $lock = false) {
   'description' => array('_ace_seo_metadesc','_acecrawl_metadesc','_acecrawl_metadesc_restore_v1'),
   'term-description' => array('_ace_seo_desc','_acecrawl_desc','_acecrawl_desc_restore_v1'),
   'canonical' => array('_ace_seo_canonical','_acecrawl_canonical','_acecrawl_canonical_restore_v1'),
+  'nofollow' => array('_ace_seo_meta-robots-nofollow','_acecrawl_meta-robots-nofollow','_acecrawl_nofollow_restore_v1'),
   'opengraph-title' => array('_ace_seo_opengraph-title','_acecrawl_opengraph-title','_acecrawl_opengraph-title_restore_v1'),
   'opengraph-description' => array('_ace_seo_opengraph-description','_acecrawl_opengraph-description','_acecrawl_opengraph-description_restore_v1'),
   'opengraph-image' => array('_ace_seo_opengraph-image','_acecrawl_opengraph-image','_acecrawl_opengraph-image_restore_v1'),

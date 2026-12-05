@@ -5,7 +5,7 @@ if (!defined('WP_CLI') || !WP_CLI) { throw new RuntimeException('WP-CLI required
 WP_CLI::add_command('acecrawl legacy-restore', function($args,$assoc) {
  require_once __DIR__ . '/acecrawl-legacy-restore.php';
  $kind=$assoc['kind'] ?? '';
- if (!is_string($kind) || !in_array($kind,array('title','term-title','description','term-description','canonical','opengraph-title','opengraph-description','opengraph-image','twitter-title','twitter-description','twitter-image','redirect'),true)) { WP_CLI::error('Specify a supported --kind; see the plugin readme for the complete list.'); }
+ if (!is_string($kind) || !in_array($kind,array('title','term-title','description','term-description','canonical','nofollow','opengraph-title','opengraph-description','opengraph-image','twitter-title','twitter-description','twitter-image','redirect'),true)) { WP_CLI::error('Specify a supported --kind; see the plugin readme for the complete list.'); }
  $term=in_array($kind,array('term-title','term-description'),true);
  if (($term && isset($assoc['post'])) || (!$term && isset($assoc['term']))) { WP_CLI::error('Specify the matching post or term identifier only.'); }
  $raw_post=$term ? ($assoc['term'] ?? '') : ($assoc['post'] ?? '');
