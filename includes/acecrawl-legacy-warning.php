@@ -28,7 +28,6 @@ function acecrawl_legacy_data_status() {
         'ace_seo_timing_suggestions' => 'acecrawl_timing_suggestions',
         'ace_seo_tracking_alerts' => 'acecrawl_tracking_alerts',
         'ace_seo_trending_latest' => 'acecrawl_trending_latest',
-        'ace_seo_version' => 'acecrawl_version',
         'ace_sitemap_cache_version' => 'acecrawl_sitemap_cache_version',
         'ace_sitemap_powertools_legacy_cache_purged' => 'acecrawl_sitemap_legacy_cache_purged',
         'ace_sitemap_powertools_options' => 'acecrawl_sitemap_options',
@@ -89,6 +88,7 @@ function acecrawl_legacy_data_admin_notice() {
         /* translators: %s: categories of old plugin data detected. */
         echo '<p>' . esc_html( sprintf( __( 'Detected: %s.', 'ace-crawl-enhancer' ), implode( ', ', $found ) ) ) . '</p>';
     }
+    if ( $status['metadata'] ) { echo '<p>' . esc_html__( 'For safety, a noindex instruction in either version remains effective until the older metadata is reviewed.', 'ace-crawl-enhancer' ) . '</p>'; }
     if ( $status['inspection_error'] ) { echo '<p>' . esc_html__( 'The compatibility check could not inspect all data. Check the database logs.', 'ace-crawl-enhancer' ) . '</p>'; }
     echo '</div>';
 }

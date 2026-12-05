@@ -7,6 +7,8 @@ if ( ! defined( 'ABSPATH' ) ) {
     exit;
 }
 
+require_once __DIR__ . '/acecrawl-noindex-safety.php';
+
 if ( ! defined( 'ACECRAWL_SITEMAP_POWERTOOLS_VERSION' ) ) {
     define( 'ACECRAWL_SITEMAP_POWERTOOLS_VERSION', '1.0.4' );
 }
@@ -210,7 +212,18 @@ function acecrawl_sitemap_taxonomy_query_args( $args, $taxonomy ) {
     if ( $min > 1 ) {
         $args['acecrawl_sitemap_min_posts'] = $min;
     }
-
+    // Core uses these same arguments for URL lists and page counts.
+    $args['acecrawl_sitemap_noindex_guard'] = true;
+    $yoast = get_option( 'wpseo_taxonomy_meta', array() );
+    $terms = is_array( $yoast ) && isset( $yoast[$taxonomy] ) && is_array( $yoast[$taxonomy] ) ? $yoast[$taxonomy] : array();
+    $excluded = array();
+    foreach ( $terms as $term_id => $metadata ) {
+        $value = is_array( $metadata ) ? ( $metadata['wpseo_noindex'] ?? '' ) : '';
+        if ( is_scalar( $value ) && 'noindex' === strtolower( trim( (string) $value ) ) && (int) $term_id > 0 ) { $excluded[] = (int) $term_id; }
+    }
+    if ( $excluded ) {
+        $args['exclude'] = array_values( array_unique( array_merge( wp_parse_id_list( $args['exclude'] ?? array() ), $excluded ) ) );
+    }
     return $args;
 }
 add_filter( 'wp_sitemaps_taxonomies_query_args', 'acecrawl_sitemap_taxonomy_query_args', 10, 2 );
@@ -232,6 +245,20 @@ function acecrawl_sitemap_taxonomy_min_posts_clause( $pieces, $taxonomies, $args
     return $pieces;
 }
 add_filter( 'terms_clauses', 'acecrawl_sitemap_taxonomy_min_posts_clause', 10, 3 );
+
+/** Exclude a term if any current or legacy metadata row explicitly says noindex. */
+function acecrawl_sitemap_taxonomy_noindex_clause( $pieces, $taxonomies, $args ) {
+    global $wpdb;
+    if ( ! empty( $args['acecrawl_sitemap_noindex_guard'] ) ) {
+        $keys = acecrawl_noindex_term_keys();
+        $pieces['where'] .= $wpdb->prepare(
+            " AND NOT EXISTS (SELECT 1 FROM {$wpdb->termmeta} acecrawl_visibility WHERE acecrawl_visibility.term_id = t.term_id AND acecrawl_visibility.meta_key IN (%s, %s, %s) AND acecrawl_visibility.meta_value = %s)",
+            array_merge( $keys, array( 'noindex' ) )
+        );
+    }
+    return $pieces;
+}
+add_filter( 'terms_clauses', 'acecrawl_sitemap_taxonomy_noindex_clause', 10, 3 );
 
 /**
  * With a minimum in place a term enters or leaves the sitemap when its post
@@ -1403,6 +1430,56 @@ function acecrawl_sitemap_bump_cache_version() {
     update_option( 'acecrawl_sitemap_cache_version', $version + 1 );
 }
 
+/** Noindex changes invalidate object-cache lists immediately, including direct metadata edits. */
+function acecrawl_sitemap_on_noindex_meta_change( $meta_id, $post_id, $meta_key, $meta_value ) {
+    if ( in_array( $meta_key, array_merge( acecrawl_noindex_post_keys(), acecrawl_noindex_post_advanced_keys() ), true ) ) {
+        acecrawl_sitemap_bump_cache_version();
+    }
+}
+add_action( 'added_post_meta', 'acecrawl_sitemap_on_noindex_meta_change', 10, 4 );
+add_action( 'updated_post_meta', 'acecrawl_sitemap_on_noindex_meta_change', 10, 4 );
+add_action( 'deleted_post_meta', 'acecrawl_sitemap_on_noindex_meta_change', 10, 4 );
+
+/** Term visibility changes also invalidate object-cached taxonomy lists. */
+function acecrawl_sitemap_on_term_noindex_meta_change( $meta_id, $term_id, $meta_key, $meta_value ) {
+    if ( in_array( $meta_key, acecrawl_noindex_term_keys(), true ) ) { acecrawl_sitemap_bump_cache_version(); }
+}
+add_action( 'added_term_meta', 'acecrawl_sitemap_on_term_noindex_meta_change', 10, 4 );
+add_action( 'updated_term_meta', 'acecrawl_sitemap_on_term_noindex_meta_change', 10, 4 );
+add_action( 'deleted_term_meta', 'acecrawl_sitemap_on_term_noindex_meta_change', 10, 4 );
+
+/** Identify only the Yoast taxonomy settings that suppress indexing. */
+function acecrawl_sitemap_yoast_noindex_set( $value ) {
+    $found = array();
+    foreach ( is_array( $value ) ? $value : array() as $taxonomy => $terms ) {
+        if ( ! is_string( $taxonomy ) || ! is_array( $terms ) ) { continue; }
+        foreach ( $terms as $term_id => $metadata ) {
+            $flag = is_array( $metadata ) ? ( $metadata['wpseo_noindex'] ?? '' ) : '';
+            if ( (int) $term_id > 0 && is_scalar( $flag ) && 'noindex' === strtolower( trim( (string) $flag ) ) ) {
+                $found[$taxonomy . ':' . (int) $term_id] = true;
+            }
+        }
+    }
+    ksort( $found );
+    return $found;
+}
+
+/** Yoast stores taxonomy settings as one option, so an addition can affect many URLs. */
+function acecrawl_sitemap_yoast_taxonomy_option_changed( $old, $new ) {
+    $before = acecrawl_sitemap_yoast_noindex_set( $old );
+    $after = acecrawl_sitemap_yoast_noindex_set( $new );
+    if ( $before === $after ) { return; }
+    acecrawl_sitemap_bump_cache_version();
+    if ( array_diff_key( $after, $before ) && function_exists( 'acecrawl_sitemap_gen_hold_all' ) ) {
+        acecrawl_sitemap_gen_hold_all();
+    } elseif ( function_exists( 'acecrawl_sitemap_gen_mark_dirty' ) ) {
+        acecrawl_sitemap_gen_mark_dirty( 'all' );
+    }
+}
+add_action( 'update_option_wpseo_taxonomy_meta', 'acecrawl_sitemap_yoast_taxonomy_option_changed', 10, 2 );
+add_action( 'add_option_wpseo_taxonomy_meta', function ( $option, $value ) { acecrawl_sitemap_yoast_taxonomy_option_changed( array(), $value ); }, 10, 2 );
+add_action( 'delete_option_wpseo_taxonomy_meta', function () { acecrawl_sitemap_bump_cache_version(); if ( function_exists( 'acecrawl_sitemap_gen_mark_dirty' ) ) { acecrawl_sitemap_gen_mark_dirty( 'all' ); } } );
+
 function acecrawl_sitemap_bump_cache_version_debounced( $scope ) {
     $scope = sanitize_key( (string) $scope );
     if ( '' === $scope ) {
@@ -1491,6 +1568,7 @@ function acecrawl_sitemap_maybe_bump_cache_version_on_delete( $post_id, $post ) 
 }
 
 function acecrawl_sitemap_cache_get_stale( $key ) {
+    $key = 'visibility-v3:' . $key;
     if ( ! acecrawl_sitemap_cache_enabled() ) {
         return null;
     }
@@ -1739,6 +1817,7 @@ function acecrawl_sitemap_cache_option_key( $key ) {
 }
 
 function acecrawl_sitemap_cache_get( $key ) {
+    $key = 'visibility-v3:' . $key;
     if ( ! acecrawl_sitemap_cache_enabled() ) {
         return null;
     }
@@ -1768,6 +1847,7 @@ function acecrawl_sitemap_cache_get( $key ) {
 }
 
 function acecrawl_sitemap_cache_set( $key, $value ) {
+    $key = 'visibility-v3:' . $key;
     if ( ! acecrawl_sitemap_cache_enabled() ) {
         return;
     }
@@ -2948,6 +3028,7 @@ function acecrawl_sitemap_posts_order_sql( $post_type ) {
 
 function acecrawl_sitemap_get_noindex_meta_map( $post_ids ) {
     global $wpdb;
+    $noindex_predicate = acecrawl_noindex_post_sql_predicate( '' );
 
     $post_ids = array_values( array_filter( array_map( 'intval', (array) $post_ids ) ) );
     if ( empty( $post_ids ) ) {
@@ -2959,17 +3040,18 @@ function acecrawl_sitemap_get_noindex_meta_map( $post_ids ) {
         "SELECT post_id, meta_key, meta_value
         FROM {$wpdb->postmeta}
         WHERE post_id IN ({$placeholders})
-            AND meta_key IN (%s, '_yoast_wpseo_meta-robots-noindex')",
-        array_merge( $post_ids, array( ACECRAWL_META_PREFIX . 'meta-robots-noindex' ) )
+            AND {$noindex_predicate}",
+        array_merge( $post_ids, acecrawl_noindex_post_sql_values() )
     );
     $rows         = $wpdb->get_results( $sql ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- prepared immediately above.
+    if ( $wpdb->last_error ) {
+        throw new RuntimeException( 'Cannot verify sitemap noindex metadata.' );
+    }
     $excluded_ids = array();
 
     if ( $rows ) {
         foreach ( $rows as $row ) {
-            if ( isset( $row->meta_value ) && '1' === (string) $row->meta_value ) {
-                $excluded_ids[ (int) $row->post_id ] = true;
-            }
+            $excluded_ids[ (int) $row->post_id ] = true;
         }
     }
 
@@ -3051,6 +3133,7 @@ function acecrawl_sitemap_get_visible_post_ids_for_page( $post_type, $page_num, 
 
 function acecrawl_sitemap_get_visible_post_count( $post_type ) {
     global $wpdb;
+    $noindex_predicate = acecrawl_noindex_post_sql_predicate( 'pm' );
 
     $published_count = (int) $wpdb->get_var(
         $wpdb->prepare(
@@ -3074,13 +3157,14 @@ function acecrawl_sitemap_get_visible_post_count( $post_type ) {
                 ON p.ID = pm.post_id
             WHERE p.post_type = %s
                 AND p.post_status = 'publish'
-                AND pm.meta_key IN (%s, '_yoast_wpseo_meta-robots-noindex')
-                AND pm.meta_value = '1'",
-            $post_type,
-            ACECRAWL_META_PREFIX . 'meta-robots-noindex'
+                AND {$noindex_predicate}",
+            array_merge( array( $post_type ), acecrawl_noindex_post_sql_values() )
         )
     );
 
+    if ( $wpdb->last_error ) {
+        throw new RuntimeException( 'Cannot verify sitemap noindex count.' );
+    }
     $filtered_out = apply_filters( 'acecrawl_sitemap_excluded_post_ids', array(), $post_type );
 
     // Only subtract per-site excluded ids that are actually published posts of this type and are
@@ -3102,10 +3186,9 @@ function acecrawl_sitemap_get_visible_post_count( $post_type ) {
                     AND NOT EXISTS (
                         SELECT 1 FROM {$wpdb->postmeta} pm
                         WHERE pm.post_id = p.ID
-                            AND pm.meta_key IN (%s, '_yoast_wpseo_meta-robots-noindex')
-                            AND pm.meta_value = '1'
+                            AND {$noindex_predicate}
                     )",
-                array_merge( $filtered_ids, array( $post_type, ACECRAWL_META_PREFIX . 'meta-robots-noindex' ) )
+                array_merge( $filtered_ids, array( $post_type ), acecrawl_noindex_post_sql_values() )
             )
         );
     }
@@ -3137,6 +3220,7 @@ function acecrawl_sitemap_stable_pages_supported( $post_type ) {
 /** Published, not noindexed, not excluded by filter: IDs after $after up to $upto (null = open). */
 function acecrawl_sitemap_visible_ids_in_range( $post_type, $after = 0, $upto = null ) {
     global $wpdb;
+    $noindex_predicate = acecrawl_noindex_post_sql_predicate( 'pm' );
 
     $upper = null === $upto ? '' : $wpdb->prepare( ' AND p.ID <= %d', (int) $upto );
     $ids   = array_map( 'intval', (array) $wpdb->get_col( $wpdb->prepare(
@@ -3148,13 +3232,10 @@ function acecrawl_sitemap_visible_ids_in_range( $post_type, $after = 0, $upto = 
             AND NOT EXISTS (
                 SELECT 1 FROM {$wpdb->postmeta} pm
                 WHERE pm.post_id = p.ID
-                    AND pm.meta_key IN (%s, '_yoast_wpseo_meta-robots-noindex')
-                    AND pm.meta_value = '1'
+                    AND {$noindex_predicate}
             )
         ORDER BY p.ID ASC",
-        $post_type,
-        (int) $after,
-        ACECRAWL_META_PREFIX . 'meta-robots-noindex'
+        array_merge( array( $post_type, (int) $after ), acecrawl_noindex_post_sql_values() )
     ) ) );
 
     $filtered = (array) apply_filters( 'acecrawl_sitemap_excluded_post_ids', array(), $post_type );
@@ -3236,6 +3317,7 @@ function acecrawl_sitemap_page_for_id( array $map, $id ) {
 /** Visible posts per page in one grouped query (index = page - 1). */
 function acecrawl_sitemap_page_counts( $post_type, array $map ) {
     global $wpdb;
+    $noindex_predicate = acecrawl_noindex_post_sql_predicate( 'pm' );
     $n = (int) $map['n'];
     if ( $n < 1 ) {
         return array();
@@ -3254,11 +3336,10 @@ function acecrawl_sitemap_page_counts( $post_type, array $map ) {
             AND NOT EXISTS (
                 SELECT 1 FROM {$wpdb->postmeta} pm
                 WHERE pm.post_id = p.ID
-                    AND pm.meta_key IN (%s, '_yoast_wpseo_meta-robots-noindex')
-                    AND pm.meta_value = '1'
+                    AND {$noindex_predicate}
             )
         GROUP BY k",
-        array_merge( $bounds, array( $post_type, ACECRAWL_META_PREFIX . 'meta-robots-noindex' ) )
+        array_merge( $bounds, array( $post_type ), acecrawl_noindex_post_sql_values() )
     ) );
     $out = array_fill( 0, $n, array( 'c' => 0, 'm' => '' ) );
     foreach ( (array) $rows as $row ) {
@@ -3671,6 +3752,13 @@ function acecrawl_sitemap_route_lookup() {
 
 function acecrawl_sitemap_custom_loc_for_entry( $entry, $object_type, $object_subtype, $page ) {
     if ( ! acecrawl_sitemap_is_enabled( 'enable_custom_routes' ) ) {
+        return $entry;
+    }
+
+    // Custom .xml routes need rewrite rules. With plain permalinks retain core's
+    // query-string URL, which also keeps the current multisite subdirectory.
+    global $wp_rewrite;
+    if ( $wp_rewrite && ! $wp_rewrite->using_permalinks() ) {
         return $entry;
     }
 

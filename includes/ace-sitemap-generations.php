@@ -35,13 +35,16 @@ if ( ! defined( 'ABSPATH' ) ) {
     exit;
 }
 
+require_once __DIR__ . '/acecrawl-noindex-safety.php';
+
 require_once __DIR__ . '/ace-json.php';
 
 const ACECRAWL_SITEMAP_GEN_HOOK        = 'acecrawl_sitemap_regenerate';
 const ACECRAWL_SITEMAP_GEN_SEQ_OPTION  = 'seq';
 const ACECRAWL_SITEMAP_GEN_STATE       = 'state';
 const ACECRAWL_SITEMAP_GEN_WITHHELD    = 'withheld';
-const ACECRAWL_SITEMAP_GEN_FORMAT      = 1;
+const ACECRAWL_SITEMAP_GEN_OVERFLOW    = '__acecrawl_visibility_overflow__';
+const ACECRAWL_SITEMAP_GEN_FORMAT      = 3;
 
 /* ------------------------------------------------------------------ Store */
 
@@ -621,6 +624,17 @@ function acecrawl_sitemap_gen_mark_post_dirty( $post ) {
 
 /* --------------------------------------------------------- Urgent removals */
 
+/** Block stale lists until a full rebuild when the affected URLs are unknown. */
+function acecrawl_sitemap_gen_hold_all() {
+    if ( ! acecrawl_sitemap_gen_enabled() ) { return; }
+    acecrawl_sitemap_gen_meta_update( ACECRAWL_SITEMAP_GEN_WITHHELD, function ( $withheld ) {
+        $seq = acecrawl_sitemap_gen_seqs()['seq'] + 1;
+        $withheld[ ACECRAWL_SITEMAP_GEN_OVERFLOW ] = max( (int) ( $withheld[ ACECRAWL_SITEMAP_GEN_OVERFLOW ] ?? 0 ), $seq );
+        return $withheld;
+    } );
+    acecrawl_sitemap_gen_mark_dirty( 'all' );
+}
+
 /** Remove a URL from every served list straight away, stale or not. */
 function acecrawl_sitemap_gen_withhold( $url ) {
     $url = acecrawl_sitemap_gen_normalise_loc( $url );
@@ -628,14 +642,23 @@ function acecrawl_sitemap_gen_withhold( $url ) {
         return;
     }
 
-    acecrawl_sitemap_gen_meta_update( ACECRAWL_SITEMAP_GEN_WITHHELD, function ( $withheld ) use ( $url ) {
-        $withheld[ $url ] = acecrawl_sitemap_gen_seqs()['seq'] + 1;
+    $withheld = acecrawl_sitemap_gen_meta_update( ACECRAWL_SITEMAP_GEN_WITHHELD, function ( $withheld ) use ( $url ) {
+        $seq = acecrawl_sitemap_gen_seqs()['seq'] + 1;
+        if ( isset( $withheld[ ACECRAWL_SITEMAP_GEN_OVERFLOW ] ) ) {
+            // Once individual URLs cannot all be retained, no stale list is safe to serve.
+            $withheld[ ACECRAWL_SITEMAP_GEN_OVERFLOW ] = max( (int) $withheld[ ACECRAWL_SITEMAP_GEN_OVERFLOW ], $seq );
+            return $withheld;
+        }
+        $withheld[ $url ] = $seq;
         if ( count( $withheld ) > 2000 ) {
-            asort( $withheld );
-            $withheld = array_slice( $withheld, -2000, null, true );
+            return array( ACECRAWL_SITEMAP_GEN_OVERFLOW => $seq );
         }
         return $withheld;
     } );
+    if ( isset( $withheld[ ACECRAWL_SITEMAP_GEN_OVERFLOW ] ) ) {
+        // Every stored list must be rebuilt before the global safety hold can clear.
+        acecrawl_sitemap_gen_mark_dirty( 'all' );
+    }
 }
 
 function acecrawl_sitemap_gen_release( $url ) {
@@ -657,6 +680,10 @@ function acecrawl_sitemap_gen_filter_withheld( array $list ) {
     $withheld = acecrawl_sitemap_gen_meta_get( ACECRAWL_SITEMAP_GEN_WITHHELD );
     if ( empty( $withheld ) ) {
         return $list;
+    }
+    // Returning null makes the caller send 503 instead of exposing an untracked URL.
+    if ( isset( $withheld[ ACECRAWL_SITEMAP_GEN_OVERFLOW ] ) ) {
+        return null;
     }
 
     return array_values( array_filter( $list, function ( $entry ) use ( $withheld ) {
@@ -696,7 +723,7 @@ add_action( 'before_delete_post', 'acecrawl_sitemap_gen_on_before_delete', 5 );
 add_action( 'wp_trash_post', 'acecrawl_sitemap_gen_on_before_delete', 5 );
 
 function acecrawl_sitemap_gen_on_noindex_meta( $meta_id, $post_id, $meta_key, $meta_value ) {
-    if ( ! in_array( $meta_key, array( ACECRAWL_META_PREFIX . 'meta-robots-noindex', '_yoast_wpseo_meta-robots-noindex' ), true ) ) {
+    if ( ! in_array( $meta_key, array_merge( acecrawl_noindex_post_keys(), acecrawl_noindex_post_advanced_keys() ), true ) ) {
         return;
     }
 
@@ -705,7 +732,8 @@ function acecrawl_sitemap_gen_on_noindex_meta( $meta_id, $post_id, $meta_key, $m
         return;
     }
 
-    $noindex = 'deleted_post_meta' !== current_action() && '1' === (string) $meta_value;
+    // Re-read all keys: deleting one flag must not release another active flag.
+    $noindex = acecrawl_has_protective_noindex( $post_id, 'post' );
     if ( $noindex ) {
         acecrawl_sitemap_gen_withhold( get_permalink( $post ) );
     } else {
@@ -716,6 +744,24 @@ function acecrawl_sitemap_gen_on_noindex_meta( $meta_id, $post_id, $meta_key, $m
 add_action( 'added_post_meta', 'acecrawl_sitemap_gen_on_noindex_meta', 10, 4 );
 add_action( 'updated_post_meta', 'acecrawl_sitemap_gen_on_noindex_meta', 10, 4 );
 add_action( 'deleted_post_meta', 'acecrawl_sitemap_gen_on_noindex_meta', 10, 4 );
+
+/** Keep taxonomy artifacts in sync when either Crawl noindex key changes. */
+function acecrawl_sitemap_gen_on_term_noindex_meta( $meta_id, $term_id, $meta_key, $meta_value ) {
+    if ( ! in_array( $meta_key, acecrawl_noindex_term_keys(), true ) ) { return; }
+    $term = (int) $term_id > 0 ? get_term( $term_id ) : null;
+    if ( ! ( $term instanceof WP_Term ) ) { acecrawl_sitemap_gen_hold_all(); return; }
+    $link = get_term_link( $term );
+    if ( is_wp_error( $link ) || ! is_string( $link ) || '' === $link ) { acecrawl_sitemap_gen_hold_all(); return; }
+    if ( acecrawl_has_protective_noindex( $term->term_id, 'term', $term->taxonomy ) ) {
+        acecrawl_sitemap_gen_withhold( $link );
+    } else {
+        acecrawl_sitemap_gen_release( $link );
+    }
+    acecrawl_sitemap_gen_mark_dirty( 'taxonomies:' . $term->taxonomy );
+}
+add_action( 'added_term_meta', 'acecrawl_sitemap_gen_on_term_noindex_meta', 10, 4 );
+add_action( 'updated_term_meta', 'acecrawl_sitemap_gen_on_term_noindex_meta', 10, 4 );
+add_action( 'deleted_term_meta', 'acecrawl_sitemap_gen_on_term_noindex_meta', 10, 4 );
 
 function acecrawl_sitemap_gen_on_pre_delete_term( $term_id, $taxonomy ) {
     $link = get_term_link( (int) $term_id, $taxonomy );
@@ -1224,9 +1270,10 @@ function acecrawl_sitemap_gen_run( $args = array() ) {
         if ( acecrawl_sitemap_gen_meta_get( ACECRAWL_SITEMAP_GEN_WITHHELD ) && 0 === $summary['remaining'] && 0 === $summary['failed'] && empty( $summary['deferred'] ) ) {
             $min_seq = acecrawl_sitemap_gen_scan()['min_seq'];
             acecrawl_sitemap_gen_meta_update( ACECRAWL_SITEMAP_GEN_WITHHELD, function ( $withheld ) use ( $min_seq ) {
-                return array_filter( $withheld, function ( $seq ) use ( $min_seq ) {
-                    return (int) $seq >= $min_seq;
-                } );
+                return array_filter( $withheld, function ( $seq, $key ) use ( $min_seq ) {
+                    // A full rebuild at the overflow sequence is sufficient to lift the hold.
+                    return ACECRAWL_SITEMAP_GEN_OVERFLOW === $key ? (int) $seq > $min_seq : (int) $seq >= $min_seq;
+                }, ARRAY_FILTER_USE_BOTH );
             } );
         }
 

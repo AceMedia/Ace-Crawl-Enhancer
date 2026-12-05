@@ -54,7 +54,6 @@ with ZipFile(archive) as release:
             if name == 'includes/acecrawl-legacy-warning.php':
                 # The warning only reads these exact legacy identifiers to detect unmigrated data.
                 for literal in (
-                    "'ace_seo_version'",
                     "'ace_seo_options'",
                     "'ace_seo_settings'",
                     "'_ace_seo_'",
@@ -94,6 +93,10 @@ with ZipFile(archive) as release:
                     "'ace_seo_trending_weekly'",
                 ):
                     checked_text = checked_text.replace(literal, "'legacy-detection-identifier'")
+            if name == 'includes/acecrawl-noindex-safety.php':
+                # These exact stored keys preserve historic noindex instructions.
+                for literal in ("'_ace_seo_meta-robots-noindex'", "'_ace_seo_meta-robots-adv'", "'_ace_seo_noindex'"):
+                    checked_text = checked_text.replace(literal, "'legacy-noindex-key'")
             for match in old_data.finditer(checked_text):
                 if name == 'includes/shared-ai/bootstrap.php' and match[0] == 'ace_ai_bundles':
                     continue  # The already-loaded external library owns this registry.

@@ -1,0 +1,53 @@
+<?php
+/** Preserve explicit legacy and current noindex instructions during upgrades. */
+defined( 'ABSPATH' ) || exit;
+
+/** Keys checked together for sitemap visibility. Duplicate names are harmless. */
+function acecrawl_noindex_post_keys() {
+    return array( ACECRAWL_META_PREFIX . 'meta-robots-noindex', '_ace_seo_meta-robots-noindex', '_acecrawl_meta-robots-noindex', '_yoast_wpseo_meta-robots-noindex' );
+}
+
+/** Advanced robots can contain comma-separated directives. */
+function acecrawl_noindex_post_advanced_keys() {
+    return array( ACECRAWL_META_PREFIX . 'meta-robots-adv', '_ace_seo_meta-robots-adv', '_acecrawl_meta-robots-adv', '_yoast_wpseo_meta-robots-adv' );
+}
+
+/** Placeholder values for a post noindex predicate. */
+function acecrawl_noindex_post_sql_values() {
+    return array_merge( acecrawl_noindex_post_keys(), acecrawl_noindex_post_advanced_keys(), array( '(^|,)[[:space:]]*noindex[[:space:]]*(,|$)' ) );
+}
+
+/** SQL fragment only for trusted, fixed column names; values are prepared separately. */
+function acecrawl_noindex_post_sql_predicate( $alias = '' ) {
+    $prefix = 'pm' === $alias ? 'pm.' : '';
+    return "(({$prefix}meta_key IN (%s, %s, %s, %s) AND {$prefix}meta_value = '1') OR ({$prefix}meta_key IN (%s, %s, %s, %s) AND {$prefix}meta_value REGEXP %s))";
+}
+
+/** Keys used by the two versions for taxonomy visibility. */
+function acecrawl_noindex_term_keys() {
+    return array( ACECRAWL_META_PREFIX . 'noindex', '_ace_seo_noindex', '_acecrawl_noindex' );
+}
+
+/** A stored noindex from either Crawl namespace is protective, including on DB error. */
+function acecrawl_has_protective_noindex( $id, $type, $taxonomy = '' ) {
+    global $wpdb;
+    if ( 'post' === $type ) {
+        $table = $wpdb->postmeta;
+        $sql = "SELECT meta_id FROM {$table} WHERE post_id = %d AND " . acecrawl_noindex_post_sql_predicate() . ' LIMIT 1';
+        $args = array_merge( array( (int) $id ), acecrawl_noindex_post_sql_values() );
+    } elseif ( 'term' === $type ) {
+        $table = $wpdb->termmeta;
+        $sql = "SELECT meta_id FROM {$table} WHERE term_id = %d AND meta_key IN (%s, %s, %s) AND meta_value = %s LIMIT 1";
+        $args = array_merge( array( (int) $id ), acecrawl_noindex_term_keys(), array( 'noindex' ) );
+    } else {
+        return true;
+    }
+    $found = $wpdb->get_var( $wpdb->prepare( $sql, $args ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+    if ( $wpdb->last_error || $found ) { return true; }
+    if ( 'term' === $type && '' !== $taxonomy ) {
+        $yoast = get_option( 'wpseo_taxonomy_meta', array() );
+        $value = is_array( $yoast ) ? ( $yoast[$taxonomy][(int) $id]['wpseo_noindex'] ?? '' ) : '';
+        return is_scalar( $value ) && 'noindex' === strtolower( trim( (string) $value ) );
+    }
+    return false;
+}

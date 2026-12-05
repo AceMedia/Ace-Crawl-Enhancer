@@ -13,6 +13,7 @@ if ( file_exists( ACECRAWL_PATH . 'compat/legacy-names.php' ) ) {
 }
 // acecrawl-source-only:end
 require_once ACECRAWL_PATH . 'includes/acecrawl-legacy-warning.php';
+require_once ACECRAWL_PATH . 'includes/acecrawl-noindex-safety.php';
 require_once ACECRAWL_PATH . 'includes/class-ace-seo-assets.php';
 require_once ACECRAWL_PATH . 'includes/class-ace-seo-input.php';
 require_once ACECRAWL_PATH . 'includes/shared-ai/bootstrap.php';
@@ -2878,7 +2879,7 @@ class AceCrawlEnhancer {
             global $post;
 
             $robots = self::collect_robots_directives(
-                self::get_meta_value($post->ID, 'meta-robots-noindex'),
+                acecrawl_has_protective_noindex($post->ID, 'post') ? '1' : self::get_meta_value($post->ID, 'meta-robots-noindex'),
                 self::get_meta_value($post->ID, 'meta-robots-nofollow'),
                 self::get_meta_value($post->ID, 'meta-robots-adv')
             );
@@ -2892,7 +2893,7 @@ class AceCrawlEnhancer {
             if ($term instanceof WP_Term) {
                 $visibility = self::get_taxonomy_meta($term->term_id, $term->taxonomy, 'noindex');
 
-                if ('noindex' === $visibility) {
+                if ('noindex' === $visibility || acecrawl_has_protective_noindex($term->term_id, 'term', $term->taxonomy)) {
                     $robots[] = 'noindex';
                 }
 

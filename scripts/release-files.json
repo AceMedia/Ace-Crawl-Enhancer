@@ -118,5 +118,6 @@
   "languages/ace-crawl-enhancer.pot",
   "readme.txt",
   "uninstall.php",
-  "includes/acecrawl-legacy-warning.php"
+  "includes/acecrawl-legacy-warning.php",
+  "includes/acecrawl-noindex-safety.php"
 ]

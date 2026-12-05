@@ -17,12 +17,15 @@ class LegacyWarningFixtureDB {
  public $legacy_meta = false; public $legacy_table = false; public $last_error = ''; public $queries = array();
  function esc_like( $s ) { return addcslashes( $s, '_%\\' ); }
  function prepare( $q, $arg ) { return array( $q, $arg ); }
- function get_var( $q ) { $this->queries[] = $q; if ( strpos( $q[0], 'SELECT legacy_row.option_id' ) === 0 ) { $pairs = array_slice( $q[1], 0, 46 ); for ( $i = 0; $i < count( $pairs ); $i += 2 ) { $old = $pairs[$i]; $new = $pairs[$i+1]; if ( array_key_exists( $old, $GLOBALS['legacy_fixture_options'] ) && ( ! array_key_exists( $new, $GLOBALS['legacy_fixture_options'] ) || serialize( $GLOBALS['legacy_fixture_options'][$old] ) !== serialize( $GLOBALS['legacy_fixture_options'][$new] ) ) ) { return 1; } } return null; } if ( strpos( $q[0], 'SELECT meta_id' ) === 0 ) { return $this->legacy_meta ? 1 : null; } return $this->legacy_table ? str_replace( '\\_', '_', $q[1] ) : null; }
+ function get_var( $q ) { $this->queries[] = $q; if ( strpos( $q[0], 'SELECT legacy_row.option_id' ) === 0 ) { $pairs = array_slice( $q[1], 0, (int) ( count( $q[1] ) * 2 / 3 ) ); for ( $i = 0; $i < count( $pairs ); $i += 2 ) { $old = $pairs[$i]; $new = $pairs[$i+1]; if ( array_key_exists( $old, $GLOBALS['legacy_fixture_options'] ) && ( ! array_key_exists( $new, $GLOBALS['legacy_fixture_options'] ) || serialize( $GLOBALS['legacy_fixture_options'][$old] ) !== serialize( $GLOBALS['legacy_fixture_options'][$new] ) ) ) { return 1; } } return null; } if ( strpos( $q[0], 'SELECT meta_id' ) === 0 ) { return $this->legacy_meta ? 1 : null; } return $this->legacy_table ? str_replace( '\\_', '_', $q[1] ) : null; }
 }
 $GLOBALS['wpdb'] = new LegacyWarningFixtureDB();
 require dirname( __DIR__ ) . '/includes/acecrawl-legacy-warning.php';
 function check_legacy_warning( $ok, $message ) { if ( ! $ok ) throw new RuntimeException( $message ); echo "PASS $message\n"; }
 check_legacy_warning( ! acecrawl_has_unconverted_legacy_data(), 'Fresh site does not warn' );
+$GLOBALS['legacy_fixture_options'] = array( 'ace_seo_version' => '1.0.98', 'acecrawl_version' => '1.0.112' );
+check_legacy_warning( ! acecrawl_legacy_data_status()['settings'], 'Expected old and current version difference does not warn' );
+$GLOBALS['legacy_fixture_options'] = array();
 $GLOBALS['legacy_fixture_options']['ace_seo_options'] = array( 'example' => 'saved' );
 check_legacy_warning( acecrawl_has_unconverted_legacy_data(), 'Old settings trigger warning' );
 $GLOBALS['legacy_fixture_options']['ace_seo_options'] = false;
