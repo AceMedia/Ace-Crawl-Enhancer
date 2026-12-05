@@ -43,6 +43,7 @@ final class AceCrawlLegacyTitleOwnership {
    $old=$wpdb->get_var($wpdb->prepare("SELECT meta_id FROM {$wpdb->postmeta} WHERE post_id = %d AND meta_key = %s LIMIT 1",(int)$id,self::OLD));
    if ($wpdb->last_error) { return false; } if (null===$old) { return true; }
    $sql=$wpdb->prepare("INSERT INTO {$wpdb->postmeta} (post_id,meta_key,meta_value) SELECT %d,%s,%s WHERE CONNECTION_ID() = %d AND IS_USED_LOCK(%s) = CONNECTION_ID()",(int)$id,self::MARKER,'completed',(int)$connection,$lock);
+   // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- Prepared immediately above with the WordPress postmeta table and bound values.
    if (false===$wpdb->query($sql) || $wpdb->last_error) { return false; }
    $exists=$wpdb->get_var($wpdb->prepare("SELECT meta_id FROM {$wpdb->postmeta} WHERE post_id = %d AND meta_key = %s LIMIT 1",(int)$id,self::MARKER));
    if (!$wpdb->last_error && null!==$exists) { wp_cache_delete((int)$id,'post_meta'); return true; }
@@ -55,7 +56,10 @@ final class AceCrawlLegacyTitleOwnership {
   $sql="SELECT meta_id FROM {$wpdb->postmeta} WHERE post_id = %d AND meta_key = %s";
   $args=array((int)$id,self::CURRENT);
   if ($specific) { $sql.=' AND meta_value = %s'; $args[]=maybe_serialize($value); }
-  $sql.=' LIMIT 1'; $found=$wpdb->get_var($wpdb->prepare($sql,$args));
+  $sql.=' LIMIT 1';
+  // Only fixed query fragments are combined; the ID, key and optional metadata value are prepared.
+  // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared,PluginCheck.Security.DirectDB.UnescapedDBParameter -- Fixed fragments with all values passed through prepare.
+  $found=$wpdb->get_var($wpdb->prepare($sql,$args));
   return $wpdb->last_error ? null : null!==$found;
  }
  public static function write($check,$id,$key,$value,$extra) {
@@ -167,6 +171,7 @@ final class AceCrawlLegacyTitleAutoCopy {
     else { $status='copied'; $copy=array(self::CURRENT=>$values[self::OLD][0],self::MARKER=>'completed'); }
     if (isset($copy)) foreach ($copy as $key=>$value) {
      $sql=$wpdb->prepare("INSERT INTO {$wpdb->postmeta} (post_id,meta_key,meta_value) SELECT %d,%s,%s WHERE CONNECTION_ID()=%d AND IS_USED_LOCK(%s)=CONNECTION_ID() AND @@in_transaction=1",$id,$key,$value,(int)$connection,$lock);
+     // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- Prepared immediately above with the WordPress postmeta table and bound values.
      if (1!==$wpdb->query($sql)) { throw new RuntimeException('Guarded insert failed'); }
     }
     }

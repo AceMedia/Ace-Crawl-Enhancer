@@ -24,6 +24,7 @@ function acecrawl_auto_title_worker($limit=25) {
    if (!in_array($result,array('copied','owned_current','seen','no_legacy','unsupported_source','orphan'),true)) { return array('status'=>'stopped','records'=>$out); }
    // Cursor must only advance on the connection that owns the scan lock.
    $sql=$wpdb->prepare("INSERT INTO {$wpdb->options} (option_name,option_value,autoload) SELECT %s,%s,'no' WHERE CONNECTION_ID()=%d AND IS_USED_LOCK(%s)=CONNECTION_ID() ON DUPLICATE KEY UPDATE option_value=VALUES(option_value)",$key,$meta,(int)$connection,$lock);
+   // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- Prepared immediately above with fixed WordPress options table and bound values.
    if (false===$wpdb->query($sql) || $wpdb->last_error) { return array('status'=>'cursor_write_failed','records'=>$out); }
    $saved=$wpdb->get_var($wpdb->prepare("SELECT option_value FROM {$wpdb->options} WHERE option_name=%s",$key));
    if ($wpdb->last_error || (string)$saved!==$meta) { return array('status'=>'cursor_write_failed','records'=>$out); }
