@@ -3492,6 +3492,7 @@ add_action('plugins_loaded', function() {
 
 // Include activator class
 require_once ACECRAWL_PATH . 'includes/class-ace-seo-activator.php';
+add_action( 'admin_init', array( 'AceCrawlActivator', 'maybe_prepare_legacy_analytics_destination' ) );
 
 // Activation hook
 register_activation_hook(ACECRAWL_FILE, array('AceCrawlActivator', 'activate'));

@@ -115,6 +115,9 @@ with ZipFile(archive) as release:
                 # Exact keys enumerated for explicitly reviewed, bounded batches.
                 for literal in ("'_ace_seo_title'", "'_ace_seo_metadesc'", "'_ace_seo_desc'", "'_ace_seo_'"):
                     checked_text = checked_text.replace(literal, "'legacy-batch-key'")
+            if name == 'includes/class-ace-seo-activator.php':
+                # Detect the exact historic analytics table before preparing an empty destination.
+                checked_text = checked_text.replace("'ace_seo_analytics'", "'legacy-analytics-table'")
             for match in old_data.finditer(checked_text):
                 if name == 'includes/shared-ai/bootstrap.php' and match[0] == 'ace_ai_bundles':
                     continue  # The already-loaded external library owns this registry.
