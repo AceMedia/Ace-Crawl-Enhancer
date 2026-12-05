@@ -35,7 +35,7 @@ The compiled block editor files in `build/` are built from the readable source i
 
 = Local data =
 
-Settings and SEO metadata are stored in WordPress. Optional aggregate view tracking and reporting create local data; review the controls and retention policy before enabling them. Sitemap generations are cached as files in a private, access-denied folder inside the uploads directory (uploads/ace-crawl-enhancer) and are removed on uninstall. Uninstall retains metadata, settings and analytics so that removal does not silently erase SEO work. Export and remove retained data separately if required.
+Settings and SEO metadata are stored in WordPress. Optional aggregate view tracking and reporting create local data; review the controls and retention policy before enabling them. Sitemaps are generated for each request to reflect current visibility settings. This can increase server work on larger sites. Existing sitemap cache files in uploads/ace-crawl-enhancer are removed on uninstall. Uninstall retains metadata, settings and analytics so that removal does not silently erase SEO work. Export and remove retained data separately if required.
 
 == Installation ==
 
@@ -53,6 +53,7 @@ Open an issue at https://github.com/AceMedia/Ace-Crawl-Enhancer/issues using a f
 == Changelog ==
 
 = 1.0.112 =
+* Generate sitemaps on request so a failed cache write cannot leave newly noindexed URLs in a stale sitemap. This may increase server load on larger sites.
 * Retain SEO settings, metadata, redirects, analytics and retention history when WordPress deletes the plugin. Remove disposable sitemap leases, cached files, transients and scheduled jobs.
 * Give the editor meta boxes and shared AI admin identifiers distinct prefixes. Existing shared connection settings keep their stored names. Older companion libraries use one elected bundle in either plugin load order.
 * Limit legacy sitemap cache cleanup to recognised cache hashes and validate malformed editor and export inputs before use.

@@ -219,7 +219,8 @@ function acecrawl_sitemap_gen_dir() {
 }
 
 function acecrawl_sitemap_gen_enabled() {
-    return '' !== acecrawl_sitemap_gen_dir();
+    // Serve live provider output until cached visibility changes can be coordinated safely.
+    return false;
 }
 
 /** Artifacts are keyed by home URL too, so a site answering on several hosts never mixes them. */

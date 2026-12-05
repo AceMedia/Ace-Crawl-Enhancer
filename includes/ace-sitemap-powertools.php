@@ -1719,10 +1719,8 @@ function acecrawl_sitemap_get_cache_ttl() {
 }
 
 function acecrawl_sitemap_cache_enabled() {
-    if ( function_exists( 'acecrawl_sitemap_gen_is_building' ) && acecrawl_sitemap_gen_is_building() ) {
-        return false;
-    }
-    return acecrawl_sitemap_is_enabled( 'enable_sitemap_cache' ) && acecrawl_sitemap_redis_cache_available();
+    // Do not serve stale object-cache lists when a visibility update cannot be recorded.
+    return false;
 }
 
 function acecrawl_sitemap_purge_cache() {
@@ -2391,18 +2389,10 @@ function acecrawl_sitemap_send_success_status() {
 }
 
 function acecrawl_sitemap_send_response_cache_headers() {
-    $ttl = (int) apply_filters(
-        'acecrawl_sitemap_response_cache_ttl',
-        acecrawl_sitemap_get_cache_ttl()
-    );
-
-    if ( $ttl < 60 ) {
-        $ttl = 60;
-    }
-
     if ( ! headers_sent() ) {
-        header( 'Cache-Control: public, max-age=' . $ttl . ', must-revalidate' );
-        header( 'Expires: ' . gmdate( 'D, d M Y H:i:s', time() + $ttl ) . ' GMT' );
+        // Shared caches must not retain a sitemap across visibility changes.
+        header( 'Cache-Control: no-store, max-age=0' );
+        header( 'Expires: Wed, 11 Jan 1984 05:00:00 GMT' );
         header( 'X-Robots-Tag: noindex, follow', true );
         // The same URL serves XML to bots and HTML to people, so shared caches must key on
         // what decided the format — without this, one cached human view can poison Googlebot
