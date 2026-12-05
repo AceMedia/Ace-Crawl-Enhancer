@@ -13,6 +13,10 @@ if ( file_exists( ACECRAWL_PATH . 'compat/legacy-names.php' ) ) {
 }
 // acecrawl-source-only:end
 require_once ACECRAWL_PATH . 'includes/acecrawl-legacy-warning.php';
+require_once ACECRAWL_PATH . 'includes/acecrawl-legacy-title-auto.php';
+require_once ACECRAWL_PATH . 'includes/acecrawl-legacy-title-worker.php';
+require_once ACECRAWL_PATH . 'includes/acecrawl-legacy-title-scheduler.php';
+AceCrawlLegacyTitleAutoCopy::register();
 if ( defined( 'WP_CLI' ) && WP_CLI ) {
     require_once ACECRAWL_PATH . 'includes/acecrawl-legacy-restore-command.php';
     require_once ACECRAWL_PATH . 'includes/acecrawl-legacy-restore-option-command.php';
@@ -942,6 +946,11 @@ class AceCrawlEnhancer {
     }
 
     public static function get_meta_value($post_id, $key) {
+        // Trigger the transactional title copy before consulting the per-request SQL cache.
+        if ('title' === $key) {
+            $logical_title = get_post_meta($post_id, ACECRAWL_META_PREFIX . 'title', true);
+            if (!empty($logical_title)) { return self::maybe_expand($post_id, $key, $logical_title, 'post'); }
+        }
         // On frontend, try to use cached data first for better performance
         if (!is_admin() && class_exists('AceCrawl_Frontend_Performance')) {
             $cached_value = AceCrawl_Frontend_Performance::get_meta($post_id, $key);
