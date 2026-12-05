@@ -74,6 +74,7 @@ WP_CLI::add_command('acecrawl legacy-batch',function($args,$assoc) {
  $maintenance=@file_get_contents(ABSPATH.'.maintenance');
  if (!is_string($maintenance) || !preg_match('/^<\?php\s+\$upgrading\s*=\s*(\d+)\s*;\s*(?:\?>)?\s*$/D',$maintenance,$match) || (int)$match[1]>time() || time()-(int)$match[1]>=600) { WP_CLI::error('Fresh standard WordPress maintenance marker required.'); }
  try { $out=acecrawl_legacy_batch_apply($file['plan'],$assoc['approved-hash']); } catch (Throwable $e) { WP_CLI::error('Plan rejected or interrupted. Check the site and plan; previously reported or committed records may need review before retrying.'); }
+ foreach ($out as $record) { if (($record['status']??'')==='commit_uncertain') { WP_CLI::warning('Commit outcome uncertain; remaining records were not processed. Keep the site offline and inspect the destination, ownership marker and backups before retrying.'); break; } }
  WP_CLI::warning('Clear external caches before resuming traffic. Check every result; this command does not automatically resolve conflicts.');
  WP_CLI::line(wp_json_encode($out,JSON_PRETTY_PRINT|JSON_UNESCAPED_SLASHES));
 });

@@ -14,7 +14,8 @@ WP_CLI::add_command('acecrawl legacy-restore-daily-views',function($args,$assoc)
  if (wp_using_ext_object_cache() || file_exists(WP_CONTENT_DIR.'/object-cache.php')) { WP_CLI::error('Persistent object cache or drop-in detected.'); }
  $maintenance=@file_get_contents(ABSPATH.'.maintenance');
  if (!is_string($maintenance) || !preg_match('/^<\?php\s+\$upgrading\s*=\s*(\d+)\s*;\s*(?:\?>)?\s*$/D',$maintenance,$match) || (int)$match[1]>time() || time()-(int)$match[1]>=600) { WP_CLI::error('Fresh standard WordPress maintenance marker required.'); }
- $result=AceCrawlLegacyAnalyticsRestore::copy($table,$assoc['apply-hash']);
+ try { $result=AceCrawlLegacyAnalyticsRestore::copy($table,$assoc['apply-hash']); } catch (Throwable $e) { WP_CLI::error('Copy interrupted. Keep the site offline and inspect both tables, the ownership marker and backups before retrying.'); }
+ if (($result['status'] ?? '')==='copy_uncertain') { WP_CLI::error('Copy outcome uncertain. Keep the site offline and inspect both tables, the ownership marker and backups before retrying.'); }
  if (($result['status'] ?? '')!=='copied') { WP_CLI::error('No data restored: '.($result['status'] ?? 'unknown')); }
  WP_CLI::success('Daily views copied; original table retained. Clear external caches before resuming traffic.');
 });

@@ -26,6 +26,7 @@ WP_CLI::add_command('acecrawl legacy-restore', function($args,$assoc) {
  // A marker can be bypassed by custom maintenance filters and cannot drain existing readers.
 
  $result=acecrawl_legacy_review_apply($post,$kind,$assoc['apply-hash']);
+ if ($result==='commit_uncertain') { WP_CLI::error('Commit outcome uncertain. Keep the site offline and inspect the destination, ownership marker and backups before retrying.'); }
  if ($result!=='copied') { WP_CLI::error('No data restored: '.$result); }
  WP_CLI::success('Reviewed values restored; original legacy rows retained. Clear external caches before resuming traffic.');
 });

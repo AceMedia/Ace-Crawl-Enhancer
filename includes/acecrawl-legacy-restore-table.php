@@ -125,6 +125,9 @@ final class AceCrawlLegacyAnalyticsRestore {
             if ( $triggers ) { return array( 'status' => 'triggers' ); }
         }
         if ( self::read_columns( $old ) !== self::read_columns( $new ) || self::index_shapes( $old ) !== self::index_shapes( $new ) ) { return array( 'status' => 'schema_mismatch' ); }
+        // LOCK TABLES can implicitly commit an existing transaction; do not change caller state.
+        $transaction_state=$wpdb->get_row('SELECT @@autocommit AS autocommit, @@in_transaction AS in_transaction',ARRAY_A);
+        if ($wpdb->last_error || !is_array($transaction_state) || (string)$transaction_state['autocommit']!=='1' || (string)$transaction_state['in_transaction']!=='0') { return array('status'=>'unsupported_transaction_state'); }
         $advisory = 'acecrawl-table-' . substr( hash( 'sha256', $wpdb->dbname . ':' . $old ), 0, 40 );
         if ( '1' !== (string) $wpdb->get_var( $wpdb->prepare( 'SELECT GET_LOCK(%s, 0)', $advisory ) ) ) { return array( 'status' => 'busy' ); }
         $locked = false;
@@ -164,17 +167,25 @@ final class AceCrawlLegacyAnalyticsRestore {
             if ($wpdb->last_error) { throw new RuntimeException('Cannot inspect ownership marker.'); }
             if (null!==$seen) { return array( 'status' => 'missing_after_seen', 'source_count' => (int) $source ); }
             if ( ! (int) $source ) { return array( 'status' => 'empty_source' ); }
-            if (false===$wpdb->insert($options,array('option_name'=>$marker,'option_value'=>'1','autoload'=>'no'),array('%s','%s','%s'))) { throw new RuntimeException('Cannot record ownership.'); }
+            $marker_sql=$wpdb->prepare("INSERT INTO `$options` (option_name,option_value,autoload) SELECT %s,'1','no' WHERE CONNECTION_ID()=%d AND IS_USED_LOCK(%s)=CONNECTION_ID()",$marker,(int)$owner_connection,$advisory);
+            // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter -- Prepared above; the options table is checked and values are bound.
+            if (1!==$wpdb->query($marker_sql)) { throw new RuntimeException('Cannot record ownership or lock connection was lost.'); }
             // A lost connection releases both table and advisory locks. Guard the INSERT itself
             // against wpdb silently reconnecting after the reviewed snapshot was taken.
             $sql=$wpdb->prepare("INSERT INTO `$new` SELECT * FROM `$old` WHERE CONNECTION_ID() = %d AND IS_USED_LOCK(%s) = CONNECTION_ID()",(int)$owner_connection,$advisory);
             $copied = $wpdb->query($sql); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter -- prepared immediately above; both table names pass checked_table and connection/lock values use placeholders.
             if ( false === $copied || (int)$copied !== (int)$source ) { throw new RuntimeException( 'Table copy failed or its lock connection was lost; the source remains untouched.' ); }
-            return array( 'status' => 'copied', 'source_count' => (int) $source, 'copied_count' => (int) $copied );
+            $after_copy=$wpdb->get_row($wpdb->prepare('SELECT CONNECTION_ID() AS connection_id, IS_USED_LOCK(%s) AS lock_owner',$advisory),ARRAY_A);
+            if ($wpdb->last_error || !is_array($after_copy) || (string)$after_copy['connection_id']!==(string)$owner_connection || (string)$after_copy['lock_owner']!==(string)$owner_connection) { return array('status'=>'copy_uncertain'); }
+            $success = array( 'status' => 'copied', 'source_count' => (int) $source, 'copied_count' => (int) $copied );
         } finally {
-            if ( $locked ) { $wpdb->query( 'UNLOCK TABLES' ); }
+            $unlock_ok = ! $locked || false !== $wpdb->query( 'UNLOCK TABLES' );
+            $after_unlock = $wpdb->get_var('SELECT CONNECTION_ID()');
+            if ($wpdb->last_error || (string)$after_unlock!==(string)$owner_connection) { $unlock_ok=false; }
             $wpdb->query( $wpdb->prepare( 'SET SESSION lock_wait_timeout = %d', (int) $old_wait ) );
             $wpdb->get_var( $wpdb->prepare( 'SELECT RELEASE_LOCK(%s)', $advisory ) );
         }
+        if (!$unlock_ok) { return array('status'=>'copy_uncertain'); }
+        return $success;
     }
 }

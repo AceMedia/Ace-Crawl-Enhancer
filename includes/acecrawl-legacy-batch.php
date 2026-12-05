@@ -58,6 +58,7 @@ function acecrawl_legacy_batch_apply($plan,$approved_digest) {
    if (isset($current[$keys[2]]) && $current[$keys[2]]===array('completed')) { $status='already_seen'; }
   }
   $out[]=array('id'=>$id,'status'=>$status);
+  if ($status==='commit_uncertain') { break; }
  }
  return $out;
 }

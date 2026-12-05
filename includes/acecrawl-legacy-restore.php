@@ -60,6 +60,8 @@ function acecrawl_legacy_review_apply($post_id,$kind,$expected) {
  $timeout=$wpdb->get_var('SELECT @@SESSION.innodb_lock_wait_timeout');
  if ($wpdb->last_error || !ctype_digit((string)$timeout) || (int)$timeout < 1) { return 'unsupported_lock_timeout'; }
  if (false===$wpdb->query('SET SESSION innodb_lock_wait_timeout = 3')) { return 'unsupported_lock_timeout'; }
+ $connection=$wpdb->get_var('SELECT CONNECTION_ID()');
+ if ($wpdb->last_error || !ctype_digit((string)$connection) || (int)$connection<1) { $wpdb->query($wpdb->prepare('SET SESSION innodb_lock_wait_timeout = %d',(int)$timeout)); return 'transaction_failed'; }
  try {
   if (false===$wpdb->query('SET TRANSACTION ISOLATION LEVEL SERIALIZABLE') || false===$wpdb->query('START TRANSACTION')) { return 'transaction_failed'; }
 
@@ -81,9 +83,17 @@ function acecrawl_legacy_review_apply($post_id,$kind,$expected) {
    }
   }
   if ($status==='copied') foreach ($copy as $key=>$value) {
-   if (false===$wpdb->insert($table,array($id_column=>(int)$post_id,'meta_key'=>$key,'meta_value'=>$value),array('%d','%s','%s'))) { throw new RuntimeException('insert failed'); }
+   // Both identifiers are selected from fixed post/term metadata names above; all values are bound.
+   $sql=$wpdb->prepare("INSERT INTO {$table} ({$id_column},meta_key,meta_value) SELECT %d,%s,%s WHERE CONNECTION_ID()=%d AND @@in_transaction=1",(int)$post_id,$key,$value,(int)$connection);
+   // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- Prepared immediately above with fixed WordPress table/column identifiers and bound values.
+   if (1!==$wpdb->query($sql)) { throw new RuntimeException('insert failed or transaction connection lost'); }
   }
-  if (false===$wpdb->query('COMMIT')) { throw new RuntimeException('commit failed'); }
+  $before_commit=$wpdb->get_row('SELECT CONNECTION_ID() AS connection_id, @@in_transaction AS in_transaction',ARRAY_A);
+  if ($wpdb->last_error || !is_array($before_commit) || (string)$before_commit['connection_id']!==(string)$connection || (string)$before_commit['in_transaction']!=='1') throw new RuntimeException('Transaction connection lost');
+  if (false===$wpdb->query('COMMIT')) { $wpdb->query('ROLLBACK'); return 'commit_uncertain'; }
+  // WordPress can reconnect and retry COMMIT after the original transaction was rolled back.
+  $after_commit=$wpdb->get_var('SELECT CONNECTION_ID()');
+  if ($wpdb->last_error || (string)$after_commit!==(string)$connection) $status='commit_uncertain';
  } catch (Throwable $e) { $wpdb->query('ROLLBACK'); return 'failed'; } finally { $wpdb->query($wpdb->prepare('SET SESSION innodb_lock_wait_timeout = %d', (int)$timeout)); }
  if ($status==='copied') { wp_cache_delete((int)$post_id,$is_term ? 'term_meta' : 'post_meta'); }
  return $status;

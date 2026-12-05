@@ -19,6 +19,7 @@ WP_CLI::add_command('acecrawl legacy-restore-option', function($args,$assoc) {
  if (!is_string($maintenance) || !preg_match('/^<\?php\s+\$upgrading\s*=\s*(\d+)\s*;\s*(?:\?>)?\s*$/D',$maintenance,$match) || (int)$match[1]>time() || time()-(int)$match[1]>=600) { WP_CLI::error('Fresh standard WordPress maintenance marker required.'); }
  $replace=isset($assoc['replace-current']) && true===$assoc['replace-current'];
  $result=acecrawl_legacy_option_apply($legacy,$assoc['apply-hash'],$replace);
+ if ($result==='commit_uncertain') { WP_CLI::error('Commit outcome uncertain. Keep the site offline and inspect the destination, ownership marker and backups before retrying.'); }
  if ($result!=='copied') { WP_CLI::error('No data restored: '.$result); }
  WP_CLI::success('Reviewed setting restored; prior value retained in the restoration marker. Clear external caches before resuming traffic.');
 });

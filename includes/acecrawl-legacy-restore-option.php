@@ -35,6 +35,8 @@ function acecrawl_legacy_option_apply($legacy,$expected,$replace=false) {
  if (strtoupper((string)$engine)!=='INNODB') { return 'unsupported_engine'; }
  $tx=$wpdb->get_var('SELECT @@in_transaction'); if ($wpdb->last_error || (string)$tx!=='0') { return 'unsupported_transaction_state'; }
  $timeout=$wpdb->get_var('SELECT @@SESSION.innodb_lock_wait_timeout'); if ($wpdb->last_error || !ctype_digit((string)$timeout) || (int)$timeout<1 || false===$wpdb->query('SET SESSION innodb_lock_wait_timeout = 3')) { return 'unsupported_lock_timeout'; }
+ $connection=$wpdb->get_var('SELECT CONNECTION_ID()');
+ if ($wpdb->last_error || !ctype_digit((string)$connection) || (int)$connection<1) { $wpdb->query($wpdb->prepare('SET SESSION innodb_lock_wait_timeout = %d',(int)$timeout)); return 'transaction_failed'; }
  try {
   if (false===$wpdb->query('SET TRANSACTION ISOLATION LEVEL SERIALIZABLE') || false===$wpdb->query('START TRANSACTION')) { return 'transaction_failed'; }
   $rows=acecrawl_legacy_option_rows($legacy,true); $current=$map[$legacy]; $marker='acecrawl_restore_' . md5($legacy);
@@ -47,14 +49,26 @@ function acecrawl_legacy_option_apply($legacy,$expected,$replace=false) {
    // Preserve the exact overwritten value and autoload state; the source stays untouched.
    $previous=$rows[$current]; if (is_array($previous)) { $previous['value_base64']=base64_encode($previous['value']); unset($previous['value']); }
    $backup=wp_json_encode(array('previous'=>$previous),JSON_UNESCAPED_SLASHES);
-   if (!is_string($backup) || false===$wpdb->insert($wpdb->options,array('option_name'=>$marker,'option_value'=>$backup,'autoload'=>'no'),array('%s','%s','%s'))) { throw new RuntimeException('marker failed'); }
-   $data=array('option_value'=>$rows[$legacy]['value']);
-   if (null===$rows[$current]) { $data['option_name']=$current; $data['autoload']='no'; $write=$wpdb->insert($wpdb->options,$data); }
-   else { $write=$wpdb->update($wpdb->options,$data,array('option_name'=>$current),array('%s'),array('%s')); }
-   if (false===$write) { throw new RuntimeException('option write failed'); }
+   if (!is_string($backup)) { throw new RuntimeException('marker failed'); }
+   $marker_sql=$wpdb->prepare("INSERT INTO {$wpdb->options} (option_name,option_value,autoload) SELECT %s,%s,'no' WHERE CONNECTION_ID()=%d AND @@in_transaction=1",$marker,$backup,(int)$connection);
+   // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- Prepared immediately above with fixed WordPress options table and bound values.
+   if (1!==$wpdb->query($marker_sql)) { throw new RuntimeException('marker failed or transaction connection lost'); }
+   if (null===$rows[$current]) {
+    $write_sql=$wpdb->prepare("INSERT INTO {$wpdb->options} (option_name,option_value,autoload) SELECT %s,%s,'no' WHERE CONNECTION_ID()=%d AND @@in_transaction=1",$current,$rows[$legacy]['value'],(int)$connection);
+   } else {
+    $write_sql=$wpdb->prepare("UPDATE {$wpdb->options} SET option_value=%s WHERE option_name=%s AND CONNECTION_ID()=%d AND @@in_transaction=1",$rows[$legacy]['value'],$current,(int)$connection);
+   }
+   // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- Both fixed branches prepare values against the WordPress options table.
+   $write=$wpdb->query($write_sql);
+   if (false===$write || (null===$rows[$current] && 1!==$write)) { throw new RuntimeException('option write failed'); }
    $result='copied';
   }
-  if (false===$wpdb->query('COMMIT')) { throw new RuntimeException('commit failed'); }
+  $before_commit=$wpdb->get_row('SELECT CONNECTION_ID() AS connection_id, @@in_transaction AS in_transaction',ARRAY_A);
+  if ($wpdb->last_error || !is_array($before_commit) || (string)$before_commit['connection_id']!==(string)$connection || (string)$before_commit['in_transaction']!=='1') throw new RuntimeException('Transaction connection lost');
+  if (false===$wpdb->query('COMMIT')) { $wpdb->query('ROLLBACK'); return 'commit_uncertain'; }
+  // WordPress can reconnect and retry COMMIT after the original transaction was rolled back.
+  $after_commit=$wpdb->get_var('SELECT CONNECTION_ID()');
+  if ($wpdb->last_error || (string)$after_commit!==(string)$connection) $result='commit_uncertain';
  } catch (Throwable $e) { $wpdb->query('ROLLBACK'); return 'failed'; }
  finally { $wpdb->query($wpdb->prepare('SET SESSION innodb_lock_wait_timeout = %d',(int)$timeout)); }
  if ($result==='copied') { wp_cache_delete($current,'options'); wp_cache_delete('alloptions','options'); wp_cache_delete('notoptions','options'); }
