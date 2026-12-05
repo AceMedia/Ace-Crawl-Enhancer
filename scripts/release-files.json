@@ -41,6 +41,8 @@
   "includes/ace-seo-discourage.php",
   "includes/ace-sitemap-generations.php",
   "includes/ace-sitemap-powertools.php",
+  "includes/acecrawl-legacy-batch-command.php",
+  "includes/acecrawl-legacy-batch.php",
   "includes/acecrawl-legacy-restore-command.php",
   "includes/acecrawl-legacy-restore-daily-command.php",
   "includes/acecrawl-legacy-restore-option-command.php",

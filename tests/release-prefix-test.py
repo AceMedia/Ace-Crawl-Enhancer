@@ -111,6 +111,10 @@ with ZipFile(archive) as release:
                 checked_text = checked_text.replace("'ace_seo_daily_views'", "'legacy-daily-views-table'")
                 checked_text = checked_text.replace("'ace_seo_post_hits'", "'legacy-hits-table'")
                 checked_text = checked_text.replace("'ace_seo_post_referrers'", "'legacy-referrers-table'")
+            if name == 'includes/acecrawl-legacy-batch.php':
+                # Exact keys enumerated for explicitly reviewed, bounded batches.
+                for literal in ("'_ace_seo_title'", "'_ace_seo_metadesc'", "'_ace_seo_desc'", "'_ace_seo_'"):
+                    checked_text = checked_text.replace(literal, "'legacy-batch-key'")
             for match in old_data.finditer(checked_text):
                 if name == 'includes/shared-ai/bootstrap.php' and match[0] == 'ace_ai_bundles':
                     continue  # The already-loaded external library owns this registry.

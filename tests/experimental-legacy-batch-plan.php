@@ -4,6 +4,11 @@ defined('ABSPATH') || exit;
 function acecrawl_experimental_batch_guard() {
  if (!defined('WP_CLI') || !WP_CLI || getenv('ACECRAWL_DISPOSABLE_TEST')!=='1' || wp_get_environment_type()!=='local' || get_option('acecrawl_disposable_fixture')!=='YES') { throw new RuntimeException('Explicit disposable local test setup required'); }
 }
+function acecrawl_experimental_batch_identity() {
+ global $wpdb; $site_url=home_url('/');
+ if (!isset($wpdb->dbname,$wpdb->prefix) || !is_string($wpdb->dbname) || $wpdb->dbname==='' || !is_string($wpdb->prefix) || $wpdb->prefix==='' || !is_string($site_url) || $site_url==='') { throw new RuntimeException('Cannot establish site identity'); }
+ return hash('sha256',serialize(array($site_url,$wpdb->dbname,$wpdb->prefix)));
+}
 function acecrawl_experimental_batch_digest($plan) {
  $bytes=wp_json_encode($plan,JSON_UNESCAPED_SLASHES);
  if (!is_string($bytes)) { throw new RuntimeException('Cannot encode plan'); }
@@ -24,11 +29,11 @@ function acecrawl_experimental_batch_plan($kind,$after=0,$limit=50) {
   foreach ($encoded as &$entries) { foreach ($entries as &$entry) { if (strlen($entry)>4096) { throw new RuntimeException('Metadata exceeds review limit'); } $entry=base64_encode($entry); } unset($entry); } unset($entries);
   $records[]=array('id'=>$id_value,'review_hash'=>acecrawl_legacy_review_hash($id_value,$kind,$values),'values_base64'=>$encoded);
  }
- return array('format'=>1,'site'=>(int)get_current_blog_id(),'site_identity'=>hash('sha256',serialize(array(home_url('/'),$wpdb->dbname,$wpdb->prefix))),'kind'=>$kind,'after'=>$after,'limit'=>$limit,'records'=>$records);
+ return array('format'=>1,'site'=>(int)get_current_blog_id(),'site_identity'=>acecrawl_experimental_batch_identity(),'kind'=>$kind,'after'=>$after,'limit'=>$limit,'records'=>$records);
 }
 function acecrawl_experimental_batch_apply($plan,$approved_digest) {
  acecrawl_experimental_batch_guard(); global $wpdb;
- if (!is_array($plan) || !is_string($approved_digest) || !preg_match('/^[a-f0-9]{64}$/D',$approved_digest) || !hash_equals(acecrawl_experimental_batch_digest($plan),$approved_digest) || ($plan['format']??null)!==1 || ($plan['site']??null)!==(int)get_current_blog_id() || ($plan['site_identity']??'')!==hash('sha256',serialize(array(home_url('/'),$wpdb->dbname,$wpdb->prefix))) || !isset($plan['records']) || !is_array($plan['records']) || count($plan['records'])>100 || !in_array($plan['kind']??'',array('title','description','term-title','term-description'),true)) { throw new RuntimeException('Invalid or wrong-site plan'); }
+ if (!is_array($plan) || !is_string($approved_digest) || !preg_match('/^[a-f0-9]{64}$/D',$approved_digest) || !hash_equals(acecrawl_experimental_batch_digest($plan),$approved_digest) || ($plan['format']??null)!==1 || ($plan['site']??null)!==(int)get_current_blog_id() || ($plan['site_identity']??'')!==acecrawl_experimental_batch_identity() || !isset($plan['records']) || !is_array($plan['records']) || count($plan['records'])>100 || !in_array($plan['kind']??'',array('title','description','term-title','term-description'),true)) { throw new RuntimeException('Invalid or wrong-site plan'); }
  $out=array(); $ids=array();
  foreach ($plan['records'] as $record) {
   if (!is_array($record) || !isset($record['id'],$record['review_hash'],$record['values_base64']) || !is_int($record['id']) || $record['id']<1 || isset($ids[$record['id']]) || !is_string($record['review_hash']) || !preg_match('/^[a-f0-9]{64}$/D',$record['review_hash']) || !is_array($record['values_base64'])) { throw new RuntimeException('Invalid plan record'); }
