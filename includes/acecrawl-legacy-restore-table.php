@@ -1,6 +1,6 @@
 <?php
 /**
- * Explicitly reviewed, offline legacy analytics recovery.
+ * Explicitly reviewed, offline legacy analytics and daily-view recovery.
  * This takes table locks and can block site traffic; require a drained maintenance window.
  * Nonempty targets, schema differences, triggers and foreign keys are refused.
  * Old and new data are never merged. A seen marker with an empty destination
@@ -9,7 +9,7 @@
  */
 defined( 'ABSPATH' ) || exit;
 final class AceCrawlLegacyAnalyticsRestore {
-    const TABLES = array( 'ace_seo_analytics' => 'acecrawl_analytics' );
+    const TABLES = array( 'ace_seo_analytics' => 'acecrawl_analytics', 'ace_seo_daily_views' => 'acecrawl_daily_views' );
     private static function checked_table( $name ) {
         if ( ! preg_match( '/^[A-Za-z0-9_]+$/D', $name ) ) { throw new RuntimeException( 'Unsafe table name.' ); }
         return $name;
@@ -52,16 +52,24 @@ final class AceCrawlLegacyAnalyticsRestore {
         if ( $wpdb->last_error || ! is_numeric($target) ) { throw new RuntimeException('Target count unavailable.'); }
         $columns = self::read_columns($old);
         $names = array_column($columns, 'Field');
-        if ($names !== array('id','post_id','date_recorded','seo_score','readability_score','focus_keyword','title_length','description_length')) { throw new RuntimeException('Unsupported analytics schema.'); }
+        $daily = $old === $wpdb->prefix . 'ace_seo_daily_views';
+        $expected_names = $daily ? array('day','views') : array('id','post_id','date_recorded','seo_score','readability_score','focus_keyword','title_length','description_length');
+        if ($names !== $expected_names) { throw new RuntimeException('Unsupported table schema.'); }
         $ctx=hash_init('sha256');
         hash_update($ctx,wp_json_encode(array('blog'=>get_current_blog_id(),'database'=>$wpdb->dbname,'source'=>$old,'target'=>$new,'columns'=>$columns,'indexes'=>self::index_shapes($old),'target_count'=>(int)$target,'source_count'=>(int)$count)));
-        $last_id='0'; $processed=0; $sample=array();
+        $last_id=$daily ? '0000-00-00' : '0'; $processed=0; $sample=array();
         while ($processed<(int)$count) {
-            $rows=$wpdb->get_results($wpdb->prepare("SELECT * FROM `$old` WHERE id > %d ORDER BY id ASC LIMIT 50",(int)$last_id),ARRAY_A);
+            $rows=$daily ? $wpdb->get_results($wpdb->prepare("SELECT * FROM `$old` WHERE day > %s ORDER BY day ASC LIMIT 50",$last_id),ARRAY_A) : $wpdb->get_results($wpdb->prepare("SELECT * FROM `$old` WHERE id > %d ORDER BY id ASC LIMIT 50",(int)$last_id),ARRAY_A);
             if ($wpdb->last_error || !is_array($rows) || !$rows) { throw new RuntimeException('Cannot read source rows.'); }
             foreach ($rows as $row) {
-                if (!isset($row['id']) || !preg_match('/^[1-9][0-9]*$/D',(string)$row['id']) || strlen((string)$row['id'])>strlen((string)PHP_INT_MAX) || (strlen((string)$row['id'])===strlen((string)PHP_INT_MAX) && strcmp((string)$row['id'],(string)PHP_INT_MAX)>0)) { throw new RuntimeException('Unsupported analytics ID.'); }
-                $last_id=(string)$row['id']; ++$processed;
+                if ($daily) {
+                    if (!isset($row['day']) || !preg_match('/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/D',(string)$row['day']) || $row['day']==='0000-00-00') { throw new RuntimeException('Unsupported daily view date.'); }
+                    $last_id=(string)$row['day'];
+                } else {
+                    if (!isset($row['id']) || !preg_match('/^[1-9][0-9]*$/D',(string)$row['id']) || strlen((string)$row['id'])>strlen((string)PHP_INT_MAX) || (strlen((string)$row['id'])===strlen((string)PHP_INT_MAX) && strcmp((string)$row['id'],(string)PHP_INT_MAX)>0)) { throw new RuntimeException('Unsupported analytics ID.'); }
+                    $last_id=(string)$row['id'];
+                }
+                ++$processed;
                 $encoded=array(); foreach ($names as $name) { $value=$row[$name]; if (null!==$value && strlen((string)$value)>4096) { throw new RuntimeException('Source field exceeds size limit.'); } $encoded[]=null===$value ? null : base64_encode((string)$value); }
                 if (count($sample)<5) {
                     $preview=array(); foreach ($names as $name) { $value=$row[$name]; $preview[$name]=null===$value ? null : (1===preg_match('//u',(string)$value) ? (string)$value : array('base64'=>base64_encode((string)$value))); } $sample[]=$preview;
@@ -74,7 +82,7 @@ final class AceCrawlLegacyAnalyticsRestore {
     }
     public static function inspect( $suffix ) {
         global $wpdb;
-        if ('ace_seo_analytics' !== $suffix) { throw new InvalidArgumentException('Only analytics is supported.'); }
+        if (!isset(self::TABLES[$suffix])) { throw new InvalidArgumentException('Unsupported table.'); }
         $old=self::checked_table($wpdb->prefix.$suffix); $new=self::checked_table($wpdb->prefix.self::TABLES[$suffix]);
         if (!self::table_info($old) || !self::table_info($new) || self::read_columns($old)!==self::read_columns($new) || self::index_shapes($old)!==self::index_shapes($new)) { throw new RuntimeException('Missing or incompatible table.'); }
         return self::snapshot($old,$new);
@@ -82,7 +90,7 @@ final class AceCrawlLegacyAnalyticsRestore {
     /** Copy only after review and a drained offline maintenance window. */
     public static function copy( $suffix, $expected = '' ) {
         global $wpdb;
-        if ( 'ace_seo_analytics' !== $suffix || ! preg_match('/^[a-f0-9]{64}$/D',(string)$expected) ) { throw new InvalidArgumentException( 'Invalid table or review hash.' ); }
+        if ( !isset(self::TABLES[$suffix]) || ! preg_match('/^[a-f0-9]{64}$/D',(string)$expected) ) { throw new InvalidArgumentException( 'Invalid table or review hash.' ); }
         $transaction=$wpdb->get_var('SELECT @@in_transaction');
         if ($wpdb->last_error || (string)$transaction !== '0') { return array('status'=>'unsupported_transaction_state'); }
         $old = self::checked_table( $wpdb->prefix . $suffix );
