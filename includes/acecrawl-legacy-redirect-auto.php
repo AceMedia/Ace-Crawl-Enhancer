@@ -64,23 +64,26 @@ final class AceCrawlLegacyRedirectAuto {
    $v=array_fill_keys(array(self::OLD_TARGET,self::OLD_SETTINGS,self::TARGET,self::SETTINGS,self::MARKER),array());
    foreach ($rows as $row) if (isset($v[$row['meta_key']])) $v[$row['meta_key']][]=$row['meta_value'];
    if ($v[self::MARKER]) $status='seen';
-   elseif (count($v[self::OLD_TARGET])!==1 || count($v[self::OLD_SETTINGS])!==1) $status='unsupported_source';
+   elseif (count($v[self::OLD_TARGET])!==1 || count($v[self::OLD_SETTINGS])>1) $status='unsupported_source';
    elseif ($v[self::TARGET] || $v[self::SETTINGS]) $status='conflict';
-   else {
+   elseif (!$v[self::OLD_SETTINGS]) {
+    // A target without a settings record used the existing default 301 behavior.
+    $target=$v[self::OLD_TARGET][0];
+    if ($target==='' || is_serialized($target)) $status='unsupported_source';
+    else { $copy=array(self::TARGET=>$target,self::MARKER=>'completed'); $status='copied'; }
+   } else {
     $s=@unserialize($v[self::OLD_SETTINGS][0],array('allowed_classes'=>false));
     $valid=is_array($s) && isset($s['target']) && is_string($s['target']) && $s['target']!=='' && $s['target']===$v[self::OLD_TARGET][0] && empty($s['expires']) && empty($s['trash']) && empty($s['completed']);
     if ($valid) foreach ($s as $setting) { if (!is_scalar($setting) && $setting!==null) { $valid=false; break; } }
     if ($valid && isset($s['code']) && (!is_int($s['code']) && !is_string($s['code']) || !in_array((string)$s['code'],array('301','302','307','308'),true))) $valid=false;
     if ($valid && isset($s['paused']) && !in_array($s['paused'],array(true,false,0,1,'0','1'),true)) $valid=false;
     if (!$valid) $status='unsupported_settings';
-    else {
-     foreach (array(self::TARGET=>$v[self::OLD_TARGET][0],self::SETTINGS=>$v[self::OLD_SETTINGS][0],self::MARKER=>'completed') as $key=>$value) {
-      $sql=$wpdb->prepare("INSERT INTO {$wpdb->postmeta} (post_id,meta_key,meta_value) SELECT %d,%s,%s WHERE CONNECTION_ID()=%d AND IS_USED_LOCK(%s)=CONNECTION_ID() AND @@in_transaction=1",$id,$key,$value,(int)$connection,$lock);
-      // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- Prepared immediately above against the fixed WordPress postmeta table with bound values.
-      if (1!==$wpdb->query($sql)) throw new RuntimeException('insert');
-     }
-     $status='copied';
-    }
+    else { $copy=array(self::TARGET=>$v[self::OLD_TARGET][0],self::SETTINGS=>$v[self::OLD_SETTINGS][0],self::MARKER=>'completed'); $status='copied'; }
+   }
+   if ($status==='copied') foreach ($copy as $key=>$value) {
+    $sql=$wpdb->prepare("INSERT INTO {$wpdb->postmeta} (post_id,meta_key,meta_value) SELECT %d,%s,%s WHERE CONNECTION_ID()=%d AND IS_USED_LOCK(%s)=CONNECTION_ID() AND @@in_transaction=1",$id,$key,$value,(int)$connection,$lock);
+    // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- Prepared immediately above against the fixed WordPress postmeta table with bound values.
+    if (1!==$wpdb->query($sql)) throw new RuntimeException('insert');
    }
    }
    if ($before_write && in_array($status,array('unsupported_source','unsupported_settings','conflict'),true) && ($v[self::OLD_TARGET] || $v[self::OLD_SETTINGS])) {
