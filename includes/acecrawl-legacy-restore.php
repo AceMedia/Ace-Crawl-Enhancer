@@ -9,6 +9,12 @@ function acecrawl_legacy_review_rows($post_id, $kind, $lock = false) {
   'description' => array('_ace_seo_metadesc','_acecrawl_metadesc','_acecrawl_metadesc_restore_v1'),
   'term-description' => array('_ace_seo_desc','_acecrawl_desc','_acecrawl_desc_restore_v1'),
   'canonical' => array('_ace_seo_canonical','_acecrawl_canonical','_acecrawl_canonical_restore_v1'),
+  'opengraph-title' => array('_ace_seo_opengraph-title','_acecrawl_opengraph-title','_acecrawl_opengraph-title_restore_v1'),
+  'opengraph-description' => array('_ace_seo_opengraph-description','_acecrawl_opengraph-description','_acecrawl_opengraph-description_restore_v1'),
+  'opengraph-image' => array('_ace_seo_opengraph-image','_acecrawl_opengraph-image','_acecrawl_opengraph-image_restore_v1'),
+  'twitter-title' => array('_ace_seo_twitter-title','_acecrawl_twitter-title','_acecrawl_twitter-title_restore_v1'),
+  'twitter-description' => array('_ace_seo_twitter-description','_acecrawl_twitter-description','_acecrawl_twitter-description_restore_v1'),
+  'twitter-image' => array('_ace_seo_twitter-image','_acecrawl_twitter-image','_acecrawl_twitter-image_restore_v1'),
   'redirect' => array('_ace_seo_redirect_to','_ace_seo_redirect_settings','_acecrawl_redirect_to','_acecrawl_redirect_settings','_acecrawl_redirect_restore_v1'),
  );
  if (!isset($map[$kind]) || (int)$post_id < 1) { throw new RuntimeException('Invalid record'); }
