@@ -37,13 +37,36 @@ final class AceCrawlLegacyRedirectAuto {
    return array_map('maybe_unserialize',$rows);
   } finally { self::$reading=false; }
  }
+ private static function valid_settings($s,$target) {
+  if (!is_array($s) || !isset($s['target']) || !is_string($s['target']) || $s['target']==='' || $s['target']!==$target || !empty($s['trash']) || !empty($s['completed'])) return false;
+  foreach ($s as $setting) if (!is_scalar($setting) && $setting!==null) return false;
+  if (isset($s['code']) && ((!is_int($s['code']) && !is_string($s['code'])) || !in_array((string)$s['code'],array('301','302','307','308'),true))) return false;
+  if (isset($s['paused']) && !in_array($s['paused'],array(true,false,0,1,'0','1'),true)) return false;
+  if (isset($s['expires']) && ((!is_int($s['expires']) && !is_string($s['expires'])) || !ctype_digit((string)$s['expires']) || (string)(int)$s['expires']!==(string)$s['expires'])) return false;
+  return true;
+ }
+ private static function existing_expiry_event($raw,$id,$expiry) {
+  if (!is_string($raw)) return false;
+  $cron=@unserialize($raw,array('allowed_classes'=>false));
+  if (!is_array($cron)) return false;
+  $args=array((int)$id,(int)$expiry);$hash=md5(serialize($args));
+  $event=$cron[(int)$expiry]['acecrawl_redirect_expire'][$hash]??null;
+  return is_array($event) && array_key_exists('schedule',$event) && $event['schedule']===false && isset($event['args']) && $event['args']===$args;
+ }
  public static function copy($id,$before_write=false) {
   global $wpdb; $id=(int)$id; if ($id<1) return 'invalid';
-  $pre=$wpdb->get_results($wpdb->prepare("SELECT meta_key FROM {$wpdb->postmeta} WHERE post_id=%d AND meta_key IN (%s,%s,%s)",$id,self::OLD_TARGET,self::OLD_SETTINGS,self::MARKER),ARRAY_A);
+  $pre=$wpdb->get_results($wpdb->prepare("SELECT meta_key,meta_value FROM {$wpdb->postmeta} WHERE post_id=%d AND meta_key IN (%s,%s,%s)",$id,self::OLD_TARGET,self::OLD_SETTINGS,self::MARKER),ARRAY_A);
   if ($wpdb->last_error || !is_array($pre)) return 'failed';
-  $old=false; foreach ($pre as $row) { if ($row['meta_key']===self::MARKER) return 'seen'; $old=true; }
+  $old=false; $pre_targets=array(); $pre_settings=array();
+  foreach ($pre as $row) { if ($row['meta_key']===self::MARKER) return 'seen'; $old=true; if ($row['meta_key']===self::OLD_TARGET) $pre_targets[]=$row['meta_value']; elseif ($row['meta_key']===self::OLD_SETTINGS) $pre_settings[]=$row['meta_value']; }
   if (!$old) return 'no_legacy';
-  foreach (array($wpdb->posts,$wpdb->postmeta) as $table) {
+  $needs_cron=false;
+  if (count($pre_targets)===1 && count($pre_settings)===1) {
+   $pre_value=@unserialize($pre_settings[0],array('allowed_classes'=>false));
+   $needs_cron=self::valid_settings($pre_value,$pre_targets[0]) && !empty($pre_value['expires']) && empty($pre_value['paused']) && (int)$pre_value['expires']>time();
+  }
+  $tables=array($wpdb->posts,$wpdb->postmeta); if ($needs_cron) $tables[]=$wpdb->options;
+  foreach ($tables as $table) {
    $engine=$wpdb->get_var($wpdb->prepare('SELECT ENGINE FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME=%s',$table));
    if ($wpdb->last_error || strtoupper((string)$engine)!=='INNODB') return 'unsupported';
   }
@@ -56,6 +79,12 @@ final class AceCrawlLegacyRedirectAuto {
    $connection=$wpdb->get_var('SELECT CONNECTION_ID()');
    if ($wpdb->last_error || !ctype_digit((string)$connection)) return 'failed';
    if (false===$wpdb->query('SET TRANSACTION ISOLATION LEVEL SERIALIZABLE') || false===$wpdb->query('START TRANSACTION')) return 'failed';
+   // Lock cron before object rows when a future event must be verified.
+   $cron=null;
+   if ($needs_cron) {
+    $cron=$wpdb->get_var($wpdb->prepare("SELECT option_value FROM {$wpdb->options} WHERE option_name=%s FOR UPDATE",'cron'));
+    if ($wpdb->last_error) throw new RuntimeException('cron');
+   }
    $post=$wpdb->get_var($wpdb->prepare("SELECT ID FROM {$wpdb->posts} WHERE ID=%d FOR UPDATE",$id));
    if ($wpdb->last_error) throw new RuntimeException('post');
    if ($post===null) { $status='orphan'; $v=array(self::OLD_TARGET=>array(),self::OLD_SETTINGS=>array()); } else {
@@ -73,10 +102,11 @@ final class AceCrawlLegacyRedirectAuto {
     else { $copy=array(self::TARGET=>$target,self::MARKER=>'completed'); $status='copied'; }
    } else {
     $s=@unserialize($v[self::OLD_SETTINGS][0],array('allowed_classes'=>false));
-    $valid=is_array($s) && isset($s['target']) && is_string($s['target']) && $s['target']!=='' && $s['target']===$v[self::OLD_TARGET][0] && empty($s['expires']) && empty($s['trash']) && empty($s['completed']);
-    if ($valid) foreach ($s as $setting) { if (!is_scalar($setting) && $setting!==null) { $valid=false; break; } }
-    if ($valid && isset($s['code']) && (!is_int($s['code']) && !is_string($s['code']) || !in_array((string)$s['code'],array('301','302','307','308'),true))) $valid=false;
-    if ($valid && isset($s['paused']) && !in_array($s['paused'],array(true,false,0,1,'0','1'),true)) $valid=false;
+    $valid=self::valid_settings($s,$v[self::OLD_TARGET][0]);
+    if ($valid && !empty($s['expires']) && empty($s['paused']) && (int)$s['expires']>time()) {
+     // Current redirect responses are explicitly non-cacheable only for managed rules with a creation time.
+     if (!isset($s['created']) || (!is_int($s['created']) && !is_string($s['created'])) || !ctype_digit((string)$s['created']) || (int)$s['created']<1 || (string)(int)$s['created']!==(string)$s['created'] || !$needs_cron || !self::existing_expiry_event($cron,$id,(int)$s['expires'])) $valid=false;
+    }
     if (!$valid) $status='unsupported_settings';
     else { $copy=array(self::TARGET=>$v[self::OLD_TARGET][0],self::SETTINGS=>$v[self::OLD_SETTINGS][0],self::MARKER=>'completed'); $status='copied'; }
    }

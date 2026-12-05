@@ -38,7 +38,7 @@ function acecrawl_auto_redirect_run_scheduled() {
 /** Administrative review notice; legacy rows are preserved for explicit inspection. */
 function acecrawl_auto_redirect_review_notice() {
  if (!current_user_can('manage_options')) return;
- if (get_option('acecrawl_auto_redirect_needs_review_v1')==='1') echo '<div class="notice notice-warning"><p>' . esc_html__('Some legacy redirects were not restored because they conflict, are incomplete, or have an expiry or Trash action. Review them before relying on redirects.', 'ace-crawl-enhancer') . '</p></div>';
+ if (get_option('acecrawl_auto_redirect_needs_review_v1')==='1') echo '<div class="notice notice-warning"><p>' . esc_html__('Some legacy redirects were not restored because they conflict, are incomplete, have an unsupported expiry, or have a Trash action. Review them before relying on redirects.', 'ace-crawl-enhancer') . '</p></div>';
  if (get_option('acecrawl_auto_redirect_bulk_delete_blocked_v1')==='1') echo '<div class="notice notice-warning"><p>' . esc_html__('A bulk deletion of redirect metadata was blocked while legacy redirects exist. Review the legacy data before trying again.', 'ace-crawl-enhancer') . '</p></div>';
 }
 
