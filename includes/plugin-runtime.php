@@ -2853,12 +2853,52 @@ class AceCrawlEnhancer {
      * The meta tag only helps for HTML. A header covers feeds, and reaches
      * anything that reads headers without parsing the body.
      */
+    /** Preserve stricter stored directives when a request variant is forced noindex. */
+    private static function forced_noindex_directives() {
+        $robots = array('noindex');
+        if (is_singular()) {
+            $post = get_queried_object();
+            if ($post instanceof WP_Post) {
+                $nofollow = acecrawl_has_protective_nofollow($post->ID, 'post');
+                if (!$nofollow) {
+                    $yoast_nofollow = get_post_meta($post->ID, '_yoast_wpseo_meta-robots-nofollow', true);
+                    $nofollow = is_scalar($yoast_nofollow) && '1' === (string) $yoast_nofollow;
+                }
+                if ($nofollow) { $robots[] = 'nofollow'; }
+                // Read only: generating a header must not trigger Yoast metadata migration.
+                $advanced = get_post_meta($post->ID, ACECRAWL_META_PREFIX . 'meta-robots-adv', true);
+                if (empty($advanced)) { $advanced = get_post_meta($post->ID, '_yoast_wpseo_meta-robots-adv', true); }
+                $advanced = is_string($advanced) ? explode(',', $advanced) : array();
+                $advanced = array_merge($advanced, acecrawl_legacy_restrictive_robots($post->ID));
+                foreach ($advanced as $directive) {
+                    $directive = strtolower(trim((string) $directive));
+                    if ('none' === $directive) { $robots[] = 'nofollow'; }
+                    elseif (in_array($directive, array('nofollow', 'noarchive', 'nosnippet', 'noimageindex'), true)) { $robots[] = $directive; }
+                }
+            }
+        } elseif (is_category() || is_tag() || is_tax()) {
+            $term = get_queried_object();
+            if ($term instanceof WP_Term) {
+                $nofollow = acecrawl_has_protective_nofollow($term->term_id, 'term');
+                if (!$nofollow) {
+                    // Match the existing Yoast taxonomy fallback without migrating during header generation.
+                    $yoast = get_option('wpseo_taxonomy_meta', array());
+                    $value = is_array($yoast) ? ($yoast[$term->taxonomy][$term->term_id]['wpseo_meta-robots-nofollow'] ?? '') : '';
+                    $nofollow = is_scalar($value) && '1' === (string) $value;
+                }
+                if ($nofollow) { $robots[] = 'nofollow'; }
+            }
+        }
+        if (!in_array('nofollow', $robots, true)) { $robots[] = 'follow'; }
+        return array_values(array_unique($robots));
+    }
+
     public function send_robots_header() {
         if (headers_sent() || !self::force_noindex()) {
             return;
         }
 
-        header('X-Robots-Tag: noindex, follow', true);
+        header('X-Robots-Tag: ' . implode(', ', self::forced_noindex_directives()), true);
     }
 
     public function output_robots_meta() {
@@ -2873,10 +2913,9 @@ class AceCrawlEnhancer {
         // toggle, anything reached by a query argument nobody should land on
         // from search. Those must say noindex whatever kind of page they are,
         // so this runs before the is_singular() branch below (archives and the
-        // homepage never reach it otherwise). "follow" is deliberate: the
-        // content is a duplicate, not something to stop crawling through.
+        // homepage never reach it otherwise). Stored restrictive directives still apply.
         if (self::force_noindex()) {
-            echo '<meta name="robots" content="noindex, follow">' . "\n";
+            echo '<meta name="robots" content="' . esc_attr(implode(', ', self::forced_noindex_directives())) . '">' . "\n";
 
             return;
         }
