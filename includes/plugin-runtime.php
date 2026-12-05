@@ -2891,6 +2891,7 @@ class AceCrawlEnhancer {
                 acecrawl_has_protective_nofollow($post->ID, 'post') ? '1' : self::get_meta_value($post->ID, 'meta-robots-nofollow'),
                 self::get_meta_value($post->ID, 'meta-robots-adv')
             );
+            $robots = array_merge($robots, acecrawl_legacy_restrictive_robots($post->ID));
         } elseif (is_category() || is_tag() || is_tax()) {
             // A term's Search Engine Visibility setting was being collected in
             // the admin and then never emitted, because this method only ever

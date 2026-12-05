@@ -14,13 +14,13 @@ function acecrawl_noindex_post_advanced_keys() {
 
 /** Placeholder values for a post noindex predicate. */
 function acecrawl_noindex_post_sql_values() {
-    return array_merge( acecrawl_noindex_post_keys(), acecrawl_noindex_post_advanced_keys(), array( '(^|,)[[:space:]]*noindex[[:space:]]*(,|$)' ) );
+    return array_merge( acecrawl_noindex_post_keys(), acecrawl_noindex_post_advanced_keys(), array( '(^|,)[[:space:]]*(noindex|none)[[:space:]]*(,|$)' ) );
 }
 
 /** SQL fragment only for trusted, fixed column names; values are prepared separately. */
 function acecrawl_noindex_post_sql_predicate( $alias = '' ) {
     $prefix = 'pm' === $alias ? 'pm.' : '';
-    return "(({$prefix}meta_key IN (%s, %s, %s, %s) AND {$prefix}meta_value = '1') OR ({$prefix}meta_key IN (%s, %s, %s, %s) AND {$prefix}meta_value REGEXP %s))";
+    return "(({$prefix}meta_key IN (%s, %s, %s, %s) AND {$prefix}meta_value = '1') OR ({$prefix}meta_key IN (%s, %s, %s, %s) AND LOWER({$prefix}meta_value) REGEXP %s))";
 }
 
 /** Keys used by the two versions for taxonomy visibility. */
@@ -60,6 +60,20 @@ function acecrawl_has_protective_nofollow( $id, $type ) {
     elseif ( 'term' === $type ) { $table = $wpdb->termmeta; $column = 'term_id'; }
     else { return true; }
     // Table and column are selected from fixed WordPress metadata names; all values are prepared.
-    $found = $wpdb->get_var( $wpdb->prepare( "SELECT meta_id FROM {$table} WHERE {$column} = %d AND meta_key IN (%s,%s) AND meta_value = %s LIMIT 1", (int) $id, '_ace_seo_meta-robots-nofollow', '_acecrawl_meta-robots-nofollow', '1' ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared,PluginCheck.Security.DirectDB.UnescapedDBParameter -- Fixed table/column choice; all values are prepared.
+    if ( 'post' === $type ) {
+        $found = $wpdb->get_var( $wpdb->prepare( "SELECT meta_id FROM {$table} WHERE {$column} = %d AND ((meta_key IN (%s,%s) AND meta_value = %s) OR (meta_key IN (%s,%s,%s) AND LOWER(meta_value) REGEXP %s)) LIMIT 1", (int) $id, '_ace_seo_meta-robots-nofollow', '_acecrawl_meta-robots-nofollow', '1', '_ace_seo_meta-robots-adv', '_acecrawl_meta-robots-adv', '_yoast_wpseo_meta-robots-adv', '(^|,)[[:space:]]*none[[:space:]]*(,|$)' ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared,PluginCheck.Security.DirectDB.UnescapedDBParameter -- Fixed table/column choice; values are prepared.
+    } else {
+        $found = $wpdb->get_var( $wpdb->prepare( "SELECT meta_id FROM {$table} WHERE {$column} = %d AND meta_key IN (%s,%s) AND meta_value = %s LIMIT 1", (int) $id, '_ace_seo_meta-robots-nofollow', '_acecrawl_meta-robots-nofollow', '1' ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared,PluginCheck.Security.DirectDB.UnescapedDBParameter -- Fixed table/column choice; values are prepared.
+    }
     return (bool) $found || (bool) $wpdb->last_error;
+}
+
+/** Preserve recognised restrictive legacy advanced directives without copying metadata. */
+function acecrawl_legacy_restrictive_robots( $post_id ) {
+    global $wpdb;
+    $rows=$wpdb->get_results($wpdb->prepare("SELECT meta_key,meta_value FROM {$wpdb->postmeta} WHERE post_id = %d AND meta_key IN (%s,%s)",(int)$post_id,'_ace_seo_meta-robots-adv','_acecrawl_meta-robots-adv'),ARRAY_A); // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- WordPress postmeta table; ID and both keys are prepared.
+    if ($wpdb->last_error || !is_array($rows)) { return array('noindex','nofollow','noarchive','nosnippet','noimageindex'); }
+    $allow=array('nofollow','noarchive','nosnippet','noimageindex'); $out=array();
+    foreach ($rows as $row) { if ($row['meta_key']!=='_ace_seo_meta-robots-adv') { continue; } foreach (explode(',',(string)$row['meta_value']) as $token) { $token=strtolower(trim($token)); if (in_array($token,$allow,true)) { $out[]=$token; } } }
+    return array_values(array_unique($out));
 }

@@ -125,11 +125,13 @@ final class AceCrawlLegacyData {
 		if ( self::$converting || ! is_string( $query ) || false === strpos( $query, 'ace' ) || 0 !== stripos( ltrim( $query ), 'SELECT' ) ) {
 			return $query;
 		}
-		// Queries that explicitly inspect both namespaces for noindex must read
+		// Queries that explicitly inspect both namespaces for robots safety must read
 		// the actual rows rather than rewriting both keys to the active prefix.
 		$noindex_pairs = array(
 			array( "'_ace_seo_meta-robots-noindex'", "'_acecrawl_meta-robots-noindex'" ),
 			array( "'_ace_seo_noindex'", "'_acecrawl_noindex'" ),
+			array( "'_ace_seo_meta-robots-nofollow'", "'_acecrawl_meta-robots-nofollow'" ),
+			array( "'_ace_seo_meta-robots-adv'", "'_acecrawl_meta-robots-adv'" ),
 		);
 		foreach ( $noindex_pairs as $pair ) {
 			if ( false !== strpos( $query, $pair[0] ) && false !== strpos( $query, $pair[1] ) ) { return $query; }

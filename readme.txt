@@ -77,7 +77,7 @@ Use the same offline procedure described above. Apply the reviewed hash with `--
 == Changelog ==
 
 = 1.0.113 =
-* Protect legacy noindex instructions in page output and sitemaps, and nofollow instructions in page output. An older noindex or nofollow remains effective until that metadata is reviewed. Generate sitemaps on request so a failed cache write cannot leave newly noindexed URLs in a stale sitemap; this may increase server load on larger sites.
+* Protect legacy noindex instructions in page output and sitemaps, and nofollow instructions in page output. Older noindex, nofollow and recognised restrictive advanced robots directives remain effective until that metadata is reviewed. Other legacy directives still need separate review. Generate sitemaps on request so a failed cache write cannot leave newly noindexed URLs in a stale sitemap; this may increase server load on larger sites.
 * Offer optional, explicitly reviewed offline recovery commands for selected legacy metadata, settings, analytics and tracking tables, including bounded title and description batches. These commands do not automatically migrate a site. Retention jobs, retention events and legacy cron require separate review.
 * Check renamed tracking and retention queue tables even when an older installation has already set the shared schema marker. Correct term redirect routing for plain and pretty permalinks.
 

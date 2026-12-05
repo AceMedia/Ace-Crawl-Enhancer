@@ -89,7 +89,7 @@ function acecrawl_legacy_data_admin_notice() {
         /* translators: %s: categories of old plugin data detected. */
         echo '<p>' . esc_html( sprintf( __( 'Detected: %s.', 'ace-crawl-enhancer' ), implode( ', ', $found ) ) ) . '</p>';
     }
-    if ( $status['metadata'] ) { echo '<p>' . esc_html__( 'For safety, a noindex or nofollow instruction in either version remains effective until the older metadata is reviewed.', 'ace-crawl-enhancer' ) . '</p>'; }
+    if ( $status['metadata'] ) { echo '<p>' . esc_html__( 'For safety, noindex, nofollow and recognised restrictive legacy robots directives remain effective until the older metadata is reviewed.', 'ace-crawl-enhancer' ) . '</p>'; }
     if ( $status['inspection_error'] ) { echo '<p>' . esc_html__( 'The compatibility check could not inspect all data. Check the database logs.', 'ace-crawl-enhancer' ) . '</p>'; }
     echo '</div>';
 }

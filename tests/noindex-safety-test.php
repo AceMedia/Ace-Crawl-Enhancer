@@ -17,7 +17,7 @@ class AceCrawlNoindexFixtureDB {
             if ( $row[0] !== $type || $row[1] !== $id ) { continue; }
             if ( 'post' === $type ) {
                 if ( in_array( $row[2], array_slice( $args, 0, 4 ), true ) && '1' === $row[3] ) { return 123; }
-                if ( in_array( $row[2], array_slice( $args, 4, 4 ), true ) && preg_match( '/(^|,)\\s*noindex\\s*(,|$)/i', $row[3] ) ) { return 123; }
+                if ( in_array( $row[2], array_slice( $args, 4, 4 ), true ) && preg_match( '/(^|,)\\s*(noindex|none)\\s*(,|$)/i', $row[3] ) ) { return 123; }
             } elseif ( in_array( $row[2], array_slice( $args, 0, 2 ), true ) && 'noindex' === $row[3] ) { return 123; }
         }
         return null;
@@ -47,6 +47,10 @@ foreach ( array( '_ace_seo_meta-robots-adv', '_acecrawl_meta-robots-adv', '_yoas
     $db->rows = array( array( 'post', 7, $key, 'noarchive, noindex' ) );
     check_noindex_safety( acecrawl_has_protective_noindex( 7, 'post' ), "Advanced noindex protected for $key" );
 }
+$db->rows = array( array( 'post', 7, '_ace_seo_meta-robots-adv', ' NoNe ' ) );
+check_noindex_safety( acecrawl_has_protective_noindex( 7, 'post' ), 'Advanced none is protective' );
+$db->rows = array( array( 'post', 7, '_acecrawl_meta-robots-adv', 'nonetheless' ) );
+check_noindex_safety( ! acecrawl_has_protective_noindex( 7, 'post' ), 'Partial none token is not mistaken for none' );
 $db->rows = array( array( 'post', 7, '_acecrawl_meta-robots-adv', 'noimageindex' ) );
 check_noindex_safety( ! acecrawl_has_protective_noindex( 7, 'post' ), 'noimageindex is not mistaken for noindex' );
 $db->rows = array();
