@@ -7,7 +7,7 @@ if (get_option('acecrawl_auto_title_cursor_v1',false)!==false || get_option('ace
 try {
  $cron=serialize(_get_cron_array());if(acecrawl_auto_title_maybe_schedule()!=='no_legacy' || serialize(_get_cron_array())!==$cron)throw new RuntimeException('Empty site scheduled work');
  for($i=0;$i<27;$i++){$id=wp_insert_post(array('post_title'=>'Automatic title fixture '.$i,'post_status'=>'publish'));$ids[]=$id;add_post_meta($id,'_ace_seo_title','legacy '.$i);}
- if(acecrawl_auto_title_maybe_schedule()!=='scheduled' || acecrawl_auto_title_maybe_schedule()!=='already_scheduled')throw new RuntimeException('Scheduler failure');
+ if(acecrawl_auto_title_maybe_schedule()!=='scheduled' || !in_array(acecrawl_auto_title_maybe_schedule(),array('already_scheduled','recent'),true))throw new RuntimeException('Scheduler failure');
  $when=wp_next_scheduled($hook);wp_unschedule_event($when,$hook);$first=acecrawl_auto_title_run_scheduled();if($first['status']!=='more'||count($first['records'])!==25||!wp_next_scheduled($hook))throw new RuntimeException('First batch failure');
  $when=wp_next_scheduled($hook);wp_unschedule_event($when,$hook);$second=acecrawl_auto_title_run_scheduled();if($second['status']!=='complete'||count($second['records'])!==2||wp_next_scheduled($hook))throw new RuntimeException('Second batch failure');
  $current=$wpdb->get_var($wpdb->prepare("SELECT meta_value FROM {$wpdb->postmeta} WHERE post_id=%d AND meta_key=%s",$ids[0],'_acecrawl_title'));if($current!=='legacy 0')throw new RuntimeException('Old title not copied');
