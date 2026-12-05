@@ -11,6 +11,7 @@ function acecrawl_legacy_review_rows($post_id, $kind, $lock = false) {
   'canonical' => array('_ace_seo_canonical','_acecrawl_canonical','_acecrawl_canonical_restore_v1'),
   'nofollow' => array('_ace_seo_meta-robots-nofollow','_acecrawl_meta-robots-nofollow','_acecrawl_nofollow_restore_v1'),
   'term-nofollow' => array('_ace_seo_meta-robots-nofollow','_acecrawl_meta-robots-nofollow','_acecrawl_term_nofollow_restore_v1'),
+  'term-redirect' => array('_ace_seo_redirect','_acecrawl_redirect','_acecrawl_term_redirect_restore_v1'),
   'advanced-robots' => array('_ace_seo_meta-robots-adv','_acecrawl_meta-robots-adv','_acecrawl_advanced_robots_restore_v1'),
   'focus-keyword' => array('_ace_seo_focuskw','_acecrawl_focuskw','_acecrawl_focuskw_restore_v1'),
   'cornerstone' => array('_ace_seo_is_cornerstone','_acecrawl_is_cornerstone','_acecrawl_cornerstone_restore_v1'),
@@ -26,7 +27,7 @@ function acecrawl_legacy_review_rows($post_id, $kind, $lock = false) {
   'redirect' => array('_ace_seo_redirect_to','_ace_seo_redirect_settings','_acecrawl_redirect_to','_acecrawl_redirect_settings','_acecrawl_redirect_restore_v1'),
  );
  if (!isset($map[$kind]) || (int)$post_id < 1) { throw new RuntimeException('Invalid record'); }
- $is_term = in_array($kind,array('term-title','term-description','term-nofollow'),true);
+ $is_term = in_array($kind,array('term-title','term-description','term-nofollow','term-redirect'),true);
  $table = $is_term ? $wpdb->termmeta : $wpdb->postmeta;
  $id_column = $is_term ? 'term_id' : 'post_id';
  $rows=$wpdb->get_results($wpdb->prepare("SELECT meta_key, meta_value FROM {$table} FORCE INDEX ({$id_column}) WHERE {$id_column} = %d ORDER BY meta_id" . ($lock ? ' FOR UPDATE' : ''),(int)$post_id),ARRAY_A); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- table, column and lock clause are fixed internally; the object ID is prepared.
@@ -43,7 +44,7 @@ function acecrawl_legacy_review_hash($post_id, $kind, $values) {
 }
 function acecrawl_legacy_review_apply($post_id,$kind,$expected) {
  global $wpdb;
- $is_term = in_array($kind,array('term-title','term-description','term-nofollow'),true);
+ $is_term = in_array($kind,array('term-title','term-description','term-nofollow','term-redirect'),true);
  $object = $is_term ? get_term($post_id) : get_post($post_id);
  if (!preg_match('/^[a-f0-9]{64}$/D',(string)$expected) || !$object || is_wp_error($object)) { return 'invalid'; }
  $table = $is_term ? $wpdb->termmeta : $wpdb->postmeta;

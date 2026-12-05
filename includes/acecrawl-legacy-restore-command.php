@@ -5,8 +5,8 @@ if (!defined('WP_CLI') || !WP_CLI) { throw new RuntimeException('WP-CLI required
 WP_CLI::add_command('acecrawl legacy-restore', function($args,$assoc) {
  require_once __DIR__ . '/acecrawl-legacy-restore.php';
  $kind=$assoc['kind'] ?? '';
- if (!is_string($kind) || !in_array($kind,array('title','term-title','description','term-description','canonical','nofollow','term-nofollow','advanced-robots','focus-keyword','cornerstone','breadcrumb-title','faq-schema','unavailable-after','opengraph-title','opengraph-description','opengraph-image','twitter-title','twitter-description','twitter-image','redirect'),true)) { WP_CLI::error('Specify a supported --kind; see the plugin readme for the complete list.'); }
- $term=in_array($kind,array('term-title','term-description','term-nofollow'),true);
+ if (!is_string($kind) || !in_array($kind,array('title','term-title','description','term-description','canonical','nofollow','term-nofollow','term-redirect','advanced-robots','focus-keyword','cornerstone','breadcrumb-title','faq-schema','unavailable-after','opengraph-title','opengraph-description','opengraph-image','twitter-title','twitter-description','twitter-image','redirect'),true)) { WP_CLI::error('Specify a supported --kind; see the plugin readme for the complete list.'); }
+ $term=in_array($kind,array('term-title','term-description','term-nofollow','term-redirect'),true);
  if (($term && isset($assoc['post'])) || (!$term && isset($assoc['term']))) { WP_CLI::error('Specify the matching post or term identifier only.'); }
  $raw_post=$term ? ($assoc['term'] ?? '') : ($assoc['post'] ?? '');
  if (!is_string($raw_post) || !preg_match('/^[1-9][0-9]*$/D',$raw_post) || (string)(int)$raw_post !== $raw_post) { WP_CLI::error('Specify an existing --post or --term.'); }
