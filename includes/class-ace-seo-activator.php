@@ -28,6 +28,9 @@ class AceCrawlActivator {
             return;
         }
         
+        // Recover old-only presentation settings for each site before defaults are seeded.
+        acecrawl_auto_general_settings();
+
         // Set default options
         self::set_default_options();
 

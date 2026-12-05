@@ -101,6 +101,12 @@ with ZipFile(archive) as release:
                 # Exact pre-rename metadata keys, inspected only by the reviewed offline command.
                 for literal in ("'_ace_seo_title'", "'_ace_seo_metadesc'", "'_ace_seo_desc'", "'_ace_seo_canonical'", "'_ace_seo_meta-robots-nofollow'", "'_ace_seo_redirect'", "'_ace_seo_meta-robots-adv'", "'_ace_seo_focuskw'", "'_ace_seo_is_cornerstone'", "'_ace_seo_bctitle'", "'_ace_seo_faq-schema'", "'_ace_seo_unavailable_after'", "'_ace_seo_opengraph-title'", "'_ace_seo_opengraph-description'", "'_ace_seo_opengraph-image'", "'_ace_seo_twitter-title'", "'_ace_seo_twitter-description'", "'_ace_seo_twitter-image'", "'_ace_seo_redirect_to'", "'_ace_seo_redirect_settings'"):
                     checked_text = checked_text.replace(literal, "'legacy-restore-key'")
+            if name == 'includes/acecrawl-legacy-general-settings.php':
+                # Read this exact old option for automatic, old-only general settings recovery.
+                checked_text = checked_text.replace("'ace_seo_options'", "'legacy-general-option'")
+            if name == 'includes/plugin-runtime.php':
+                # Preserve the exact historical saved block name and guard its registration.
+                checked_text = checked_text.replace("'ace-seo/breadcrumbs'", "'legacy-breadcrumb-block'")
             if name == 'includes/acecrawl-legacy-restore-option.php':
                 # Exact legacy settings keys inspected by the optional offline command.
                 for literal in ("'ace_seo_options'", "'ace_seo_settings'", "'ace_seo_social_settings'", "'ace_seo_advanced_settings'", "'ace_seo_retention_options'"):

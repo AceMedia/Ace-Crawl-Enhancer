@@ -40,6 +40,8 @@ define('ACECRAWL_PATH', plugin_dir_path(__FILE__));
 define('ACECRAWL_URL', plugin_dir_url(__FILE__));
 define('ACECRAWL_BASENAME', plugin_basename(__FILE__));
 require_once ACECRAWL_PATH . 'includes/acecrawl-names.php';
+require_once ACECRAWL_PATH . 'includes/acecrawl-legacy-general-settings.php';
+acecrawl_auto_general_settings();
 
 // The public view counter is one INSERT. Answer a plain hit here, before the rest of WordPress
 // loads; anything unusual carries on to the normal REST route.

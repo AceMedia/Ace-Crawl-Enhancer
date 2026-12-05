@@ -52,7 +52,7 @@ Open an issue at https://github.com/AceMedia/Ace-Crawl-Enhancer/issues using a f
 
 = What happens to older post titles? =
 
-On supported databases, old-only post SEO titles are copied on access and in small background batches. Existing current titles are retained, and a later deletion does not restore the old value again. Old-only data can include a title deliberately deleted before this version first sees it. Older plugins that continue writing the old title field do not update the copied title; update those plugins and review affected titles. Direct database changes and nonstandard metadata filters can bypass these protections. Other legacy data is not automatically migrated.
+On supported databases, old-only post SEO titles are copied on access and in small background batches. Existing current titles are retained, and a later deletion does not restore the old value again. Old-only data can include a title deliberately deleted before this version first sees it. Older plugins that continue writing the old title field do not update the copied title; update those plugins and review affected titles. Direct database changes and nonstandard metadata filters can bypass these protections. If the current settings option is absent, a small selection of legacy general presentation settings is also copied on supported databases. Existing current settings are retained. Automatic recovery does not enable AI or PageSpeed services and does not copy credentials or retention settings. An option deleted before this version first sees it may be recovered. Later changes to the old setting are not synced, and unsupported legacy values are left for manual review. Other legacy data is not automatically migrated.
 
 = How can I review legacy SEO metadata or redirects? =
 
