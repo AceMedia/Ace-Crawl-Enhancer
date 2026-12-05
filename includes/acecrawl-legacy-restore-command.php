@@ -5,8 +5,8 @@ if (!defined('WP_CLI') || !WP_CLI) { throw new RuntimeException('WP-CLI required
 WP_CLI::add_command('acecrawl legacy-restore', function($args,$assoc) {
  require_once __DIR__ . '/acecrawl-legacy-restore.php';
  $kind=$assoc['kind'] ?? '';
- if (!is_string($kind) || !in_array($kind,array('title','term-title','redirect'),true)) { WP_CLI::error('Specify --kind=title, term-title or redirect.'); }
- $term='term-title' === $kind;
+ if (!is_string($kind) || !in_array($kind,array('title','term-title','description','term-description','redirect'),true)) { WP_CLI::error('Specify --kind=title, description, term-title, term-description or redirect.'); }
+ $term=in_array($kind,array('term-title','term-description'),true);
  if (($term && isset($assoc['post'])) || (!$term && isset($assoc['term']))) { WP_CLI::error('Specify the matching post or term identifier only.'); }
  $raw_post=$term ? ($assoc['term'] ?? '') : ($assoc['post'] ?? '');
  if (!is_string($raw_post) || !preg_match('/^[1-9][0-9]*$/D',$raw_post) || (string)(int)$raw_post !== $raw_post) { WP_CLI::error('Specify an existing --post or --term.'); }

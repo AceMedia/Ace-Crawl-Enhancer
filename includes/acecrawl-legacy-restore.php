@@ -6,10 +6,12 @@ function acecrawl_legacy_review_rows($post_id, $kind, $lock = false) {
  $map = array(
   'title' => array('_ace_seo_title','_acecrawl_title','_acecrawl_title_restore_v1'),
   'term-title' => array('_ace_seo_title','_acecrawl_title','_acecrawl_title_restore_v1'),
+  'description' => array('_ace_seo_metadesc','_acecrawl_metadesc','_acecrawl_metadesc_restore_v1'),
+  'term-description' => array('_ace_seo_desc','_acecrawl_desc','_acecrawl_desc_restore_v1'),
   'redirect' => array('_ace_seo_redirect_to','_ace_seo_redirect_settings','_acecrawl_redirect_to','_acecrawl_redirect_settings','_acecrawl_redirect_restore_v1'),
  );
  if (!isset($map[$kind]) || (int)$post_id < 1) { throw new RuntimeException('Invalid record'); }
- $is_term = 'term-title' === $kind;
+ $is_term = in_array($kind,array('term-title','term-description'),true);
  $table = $is_term ? $wpdb->termmeta : $wpdb->postmeta;
  $id_column = $is_term ? 'term_id' : 'post_id';
  $rows=$wpdb->get_results($wpdb->prepare("SELECT meta_key, meta_value FROM {$table} FORCE INDEX ({$id_column}) WHERE {$id_column} = %d ORDER BY meta_id" . ($lock ? ' FOR UPDATE' : ''),(int)$post_id),ARRAY_A); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- table, column and lock clause are fixed internally; the object ID is prepared.
@@ -26,7 +28,7 @@ function acecrawl_legacy_review_hash($post_id, $kind, $values) {
 }
 function acecrawl_legacy_review_apply($post_id,$kind,$expected) {
  global $wpdb;
- $is_term = 'term-title' === $kind;
+ $is_term = in_array($kind,array('term-title','term-description'),true);
  $object = $is_term ? get_term($post_id) : get_post($post_id);
  if (!preg_match('/^[a-f0-9]{64}$/D',(string)$expected) || !$object || is_wp_error($object)) { return 'invalid'; }
  $table = $is_term ? $wpdb->termmeta : $wpdb->postmeta;
@@ -43,7 +45,7 @@ function acecrawl_legacy_review_apply($post_id,$kind,$expected) {
 
   $values=acecrawl_legacy_review_rows($post_id,$kind,true); $keys=array_keys($values);
   if (!hash_equals(acecrawl_legacy_review_hash($post_id,$kind,$values),$expected)) { $status='changed'; }
-  elseif ($kind==='title' || $kind==='term-title') {
+  elseif ($kind!=='redirect') {
    if ($values[$keys[2]]) { $status='seen'; }
    elseif (count($values[$keys[0]])!==1 || is_serialized($values[$keys[0]][0])) { $status='unsupported_source'; }
    elseif ($values[$keys[1]]) { $status='conflict'; }

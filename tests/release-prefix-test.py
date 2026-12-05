@@ -99,7 +99,7 @@ with ZipFile(archive) as release:
                     checked_text = checked_text.replace(literal, "'legacy-noindex-key'")
             if name == 'includes/acecrawl-legacy-restore.php':
                 # Exact pre-rename metadata keys, inspected only by the reviewed offline command.
-                for literal in ("'_ace_seo_title'", "'_ace_seo_redirect_to'", "'_ace_seo_redirect_settings'"):
+                for literal in ("'_ace_seo_title'", "'_ace_seo_metadesc'", "'_ace_seo_desc'", "'_ace_seo_redirect_to'", "'_ace_seo_redirect_settings'"):
                     checked_text = checked_text.replace(literal, "'legacy-restore-key'")
             if name == 'includes/acecrawl-legacy-restore-option.php':
                 # Exact legacy settings keys inspected by the optional offline command.
