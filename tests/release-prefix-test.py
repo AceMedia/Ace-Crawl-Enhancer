@@ -97,6 +97,10 @@ with ZipFile(archive) as release:
                 # These exact stored keys preserve historic noindex instructions.
                 for literal in ("'_ace_seo_meta-robots-noindex'", "'_ace_seo_meta-robots-adv'", "'_ace_seo_noindex'"):
                     checked_text = checked_text.replace(literal, "'legacy-noindex-key'")
+            if name == 'includes/acecrawl-legacy-restore.php':
+                # Exact pre-rename metadata keys, inspected only by the reviewed offline command.
+                for literal in ("'_ace_seo_title'", "'_ace_seo_redirect_to'", "'_ace_seo_redirect_settings'"):
+                    checked_text = checked_text.replace(literal, "'legacy-restore-key'")
             for match in old_data.finditer(checked_text):
                 if name == 'includes/shared-ai/bootstrap.php' and match[0] == 'ace_ai_bundles':
                     continue  # The already-loaded external library owns this registry.

@@ -41,7 +41,11 @@
   "includes/ace-seo-discourage.php",
   "includes/ace-sitemap-generations.php",
   "includes/ace-sitemap-powertools.php",
+  "includes/acecrawl-legacy-restore-command.php",
+  "includes/acecrawl-legacy-restore.php",
+  "includes/acecrawl-legacy-warning.php",
   "includes/acecrawl-names.php",
+  "includes/acecrawl-noindex-safety.php",
   "includes/admin/ace-seo-robots-file.php",
   "includes/admin/class-ace-seo-admin.php",
   "includes/admin/class-ace-seo-ai-assistant.php",
@@ -117,7 +121,5 @@
   "includes/shared-ai/session.php",
   "languages/ace-crawl-enhancer.pot",
   "readme.txt",
-  "uninstall.php",
-  "includes/acecrawl-legacy-warning.php",
-  "includes/acecrawl-noindex-safety.php"
+  "uninstall.php"
 ]
