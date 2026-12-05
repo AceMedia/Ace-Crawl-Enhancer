@@ -53,7 +53,46 @@ with ZipFile(archive) as release:
             checked_text = content.decode()
             if name == 'includes/acecrawl-legacy-warning.php':
                 # The warning only reads these exact legacy identifiers to detect unmigrated data.
-                for literal in ("'ace_seo_version'", "'ace_seo_options'", "'ace_seo_settings'", "'_ace_seo_'", "'ace_seo_redirects'", "'ace_seo_analytics'", "'ace_retention_jobs'"):
+                for literal in (
+                    "'ace_seo_version'",
+                    "'ace_seo_options'",
+                    "'ace_seo_settings'",
+                    "'_ace_seo_'",
+                    "'ace_seo_redirects'",
+                    "'ace_seo_analytics'",
+                    "'ace_seo_crawl_errors'",
+                    "'ace_seo_post_hits'",
+                    "'ace_seo_post_referrers'",
+                    "'ace_seo_daily_views'",
+                    "'ace_retention_jobs'",
+                    "'ace_retention_queue_schema'",
+                    "'ace_seo_activation_date'",
+                    "'ace_seo_advanced_settings'",
+                    "'ace_seo_db_optimization_pending'",
+                    "'ace_seo_db_optimization_results'",
+                    "'ace_seo_db_optimization_scheduled'",
+                    "'ace_seo_db_optimized'",
+                    "'ace_seo_digest_latest'",
+                    "'ace_seo_optimization_progress'",
+                    "'ace_seo_orphan_scan_progress'",
+                    "'ace_seo_retention_actions_log'",
+                    "'ace_seo_retention_options'",
+                    "'ace_seo_retention_progress'",
+                    "'ace_seo_social_settings'",
+                    "'ace_seo_timing_suggestions'",
+                    "'ace_seo_tracking_alerts'",
+                    "'ace_seo_trending_latest'",
+                    "'ace_retention_events'",
+                    "'ace_seo_cleanup_analytics'",
+                    "'ace_seo_daily_performance_check'",
+                    "'ace_seo_digest'",
+                    "'ace_seo_generate_sitemap'",
+                    "'ace_seo_optimize_database'",
+                    "'ace_seo_orphan_daily'",
+                    "'ace_seo_orphan_scan'",
+                    "'ace_seo_tracking_check'",
+                    "'ace_seo_trending_weekly'",
+                ):
                     checked_text = checked_text.replace(literal, "'legacy-detection-identifier'")
             for match in old_data.finditer(checked_text):
                 if name == 'includes/shared-ai/bootstrap.php' and match[0] == 'ace_ai_bundles':
