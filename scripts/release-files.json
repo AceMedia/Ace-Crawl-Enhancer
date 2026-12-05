@@ -42,6 +42,8 @@
   "includes/ace-sitemap-generations.php",
   "includes/ace-sitemap-powertools.php",
   "includes/acecrawl-legacy-restore-command.php",
+  "includes/acecrawl-legacy-restore-option-command.php",
+  "includes/acecrawl-legacy-restore-option.php",
   "includes/acecrawl-legacy-restore.php",
   "includes/acecrawl-legacy-warning.php",
   "includes/acecrawl-names.php",

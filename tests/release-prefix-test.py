@@ -101,6 +101,10 @@ with ZipFile(archive) as release:
                 # Exact pre-rename metadata keys, inspected only by the reviewed offline command.
                 for literal in ("'_ace_seo_title'", "'_ace_seo_redirect_to'", "'_ace_seo_redirect_settings'"):
                     checked_text = checked_text.replace(literal, "'legacy-restore-key'")
+            if name == 'includes/acecrawl-legacy-restore-option.php':
+                # Exact legacy settings keys inspected by the optional offline command.
+                for literal in ("'ace_seo_options'", "'ace_seo_settings'", "'ace_seo_social_settings'", "'ace_seo_advanced_settings'", "'ace_seo_retention_options'"):
+                    checked_text = checked_text.replace(literal, "'legacy-setting-key'")
             for match in old_data.finditer(checked_text):
                 if name == 'includes/shared-ai/bootstrap.php' and match[0] == 'ace_ai_bundles':
                     continue  # The already-loaded external library owns this registry.

@@ -56,6 +56,12 @@ The optional WP-CLI command `wp acecrawl legacy-restore --post=123 --kind=title`
 
 For an intended restore, stop and drain all site readers and writers, disable the persistent object-cache drop-in, and enable standard WordPress maintenance mode. Then rerun the command with `--apply-hash=<review-hash> --offline-confirmed`. Maintenance mode does not stop already-running workers, other CLI processes, direct database access or custom bypasses; the operator must ensure these are stopped. The command refuses changed or conflicting records, prior restores, unsupported database conditions and redirects with expiry or Trash settings. Original legacy rows remain. Clear external page and object caches before resuming traffic; restoration does not fire WordPress metadata hooks. This tool handles individual post and term titles and unscheduled redirects only. Other legacy settings, metadata, tables and scheduled data still need separate review.
 
+= How can I review a legacy setting? =
+
+The optional `wp acecrawl legacy-restore-option --option=ace_seo_settings` command inspects one supported Crawl setting and prints a review hash. Supported old keys are `ace_seo_options`, `ace_seo_settings`, `ace_seo_social_settings`, `ace_seo_advanced_settings`, `ace_seo_retention_options` and `ace_sitemap_powertools_options`. Shared AI settings are not included. The output can contain secrets; protect your terminal output and logs.
+
+Use the same offline procedure described above. Apply the reviewed hash with `--apply-hash=<review-hash> --offline-confirmed`. If a current setting exists, the command refuses to replace it unless you also provide `--replace-current`. Review both values carefully; replacing a setting can change site behaviour. The old setting remains, and the exact previous current value and autoload state are retained in a non-autoloaded restoration marker. The command does not fire WordPress option hooks, so clear external caches before resuming traffic. Other legacy data still requires separate review.
+
 == Changelog ==
 
 = 1.0.112 =
