@@ -407,6 +407,10 @@ class AceCrawlViewTracker {
             "SELECT post_id, MAX(day) AS last FROM {$table} WHERE day >= %s AND humans > 0 GROUP BY post_id",
             gmdate( 'Y-m-d', strtotime( '-2 days' ) )
         ) );
+        // A failed read is not an empty set; leave the saved rollup and history intact.
+        if ( $wpdb->last_error || ! is_array( $rows ) ) {
+            return;
+        }
         foreach ( $rows as $row ) {
             if ( (string) get_post_meta( (int) $row->post_id, self::META_LAST, true ) !== $row->last ) {
                 update_post_meta( (int) $row->post_id, self::META_LAST, $row->last );
@@ -420,12 +424,19 @@ class AceCrawlViewTracker {
             "SELECT post_id, SUM(humans) AS humans, SUM(bots) AS bots FROM {$table} WHERE day >= %s GROUP BY post_id",
             $window
         ), OBJECT_K );
+        // Never treat a database failure as zero views: that would delete every saved total.
+        if ( $wpdb->last_error || ! is_array( $totals ) ) {
+            return;
+        }
         foreach ( $totals as $post_id => $t ) {
             $all = (int) $t->humans + (int) $t->bots;
             update_post_meta( (int) $post_id, self::META_HUMANS, (int) $t->humans );
             update_post_meta( (int) $post_id, self::META_BOT_PCT, $all > 0 ? (int) round( 100 * (int) $t->bots / $all ) : 0 );
         }
         $stale = $wpdb->get_col( $wpdb->prepare( "SELECT post_id FROM {$wpdb->postmeta} WHERE meta_key = %s", self::META_HUMANS ) );
+        if ( $wpdb->last_error || ! is_array( $stale ) ) {
+            return;
+        }
         foreach ( $stale as $post_id ) {
             if ( ! isset( $totals[ $post_id ] ) ) {
                 delete_post_meta( (int) $post_id, self::META_HUMANS );
