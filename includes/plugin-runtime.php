@@ -539,16 +539,18 @@ class AceCrawlEnhancer {
         register_block_type(ACECRAWL_PATH, [
             'render_callback' => [$this, 'render_breadcrumbs_block'],
         ]);
-        // acecrawl-source-only:start
-        // Templates and saved content from before the rename hold the block under its old name; it
-        // still renders on the front end until `wp acecrawl convert-names` has rewritten them.
-        $block_json = json_decode( (string) file_get_contents( ACECRAWL_PATH . 'block.json' ), true );
-        register_block_type( 'ace-seo/breadcrumbs', [
-            'attributes'      => (array) ( $block_json['attributes'] ?? [] ),
-            'supports'        => [ 'inserter' => false ],
-            'render_callback' => [$this, 'render_breadcrumbs_block'],
-        ] );
-        // acecrawl-source-only:end
+        // Existing saved posts and templates contain this former block name. Keep it
+        // available for rendering, but hide it from the inserter for new content.
+        // The legacy namespace is required to match those saved block comments.
+        if ( ! WP_Block_Type_Registry::get_instance()->is_registered( 'ace-seo/breadcrumbs' ) ) {
+            $block_json = json_decode( (string) file_get_contents( ACECRAWL_PATH . 'block.json' ), true );
+            register_block_type( 'ace-seo/breadcrumbs', [
+                'attributes'      => (array) ( $block_json['attributes'] ?? [] ),
+                'supports'        => array_merge( (array) ( $block_json['supports'] ?? [] ), [ 'inserter' => false ] ),
+                'uses_context'    => (array) ( $block_json['usesContext'] ?? [] ),
+                'render_callback' => [$this, 'render_breadcrumbs_block'],
+            ] );
+        }
     }
 
     /**
