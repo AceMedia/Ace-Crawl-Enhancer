@@ -3135,6 +3135,9 @@ function acecrawl_sitemap_get_visible_post_count( $post_type ) {
         )
     );
 
+    if ( $wpdb->last_error ) {
+        throw new RuntimeException( 'Cannot count published sitemap posts.' );
+    }
     if ( $published_count < 1 ) {
         return 0;
     }
@@ -3185,6 +3188,9 @@ function acecrawl_sitemap_get_visible_post_count( $post_type ) {
                 array_merge( $filtered_ids, array( $post_type ), acecrawl_noindex_post_sql_values() )
             )
         );
+        if ( $wpdb->last_error ) {
+            throw new RuntimeException( 'Cannot verify sitemap exclusions.' );
+        }
     }
 
     return max( 0, $published_count - $excluded_count - $extra );
@@ -3233,6 +3239,9 @@ function acecrawl_sitemap_visible_ids_in_range( $post_type, $after = 0, $upto = 
         ORDER BY p.ID ASC",
         array_merge( array( $post_type, (int) $after ), acecrawl_noindex_post_sql_values() )
     ) ) );
+    if ( $wpdb->last_error ) {
+        throw new RuntimeException( 'Cannot verify sitemap page visibility.' );
+    }
 
     $filtered = (array) apply_filters( 'acecrawl_sitemap_excluded_post_ids', array(), $post_type );
     if ( $filtered && $ids ) {
@@ -3339,6 +3348,9 @@ function acecrawl_sitemap_page_counts( $post_type, array $map ) {
         GROUP BY k",
         array_merge( $bounds, array( $post_type ), acecrawl_noindex_post_sql_values() )
     ) );
+    if ( $wpdb->last_error ) {
+        throw new RuntimeException( 'Cannot count visible sitemap page posts.' );
+    }
     $out = array_fill( 0, $n, array( 'c' => 0, 'm' => '' ) );
     foreach ( (array) $rows as $row ) {
         $out[ min( $n - 1, (int) $row->k ) ] = array( 'c' => (int) $row->c, 'm' => (string) $row->m );
