@@ -8,6 +8,7 @@ function acecrawl_legacy_review_rows($post_id, $kind, $lock = false) {
   'term-title' => array('_ace_seo_title','_acecrawl_title','_acecrawl_title_restore_v1'),
   'description' => array('_ace_seo_metadesc','_acecrawl_metadesc','_acecrawl_metadesc_restore_v1'),
   'term-description' => array('_ace_seo_desc','_acecrawl_desc','_acecrawl_desc_restore_v1'),
+  'canonical' => array('_ace_seo_canonical','_acecrawl_canonical','_acecrawl_canonical_restore_v1'),
   'redirect' => array('_ace_seo_redirect_to','_ace_seo_redirect_settings','_acecrawl_redirect_to','_acecrawl_redirect_settings','_acecrawl_redirect_restore_v1'),
  );
  if (!isset($map[$kind]) || (int)$post_id < 1) { throw new RuntimeException('Invalid record'); }
