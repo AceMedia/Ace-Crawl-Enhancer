@@ -6,6 +6,7 @@ class AceCrawlAggregateViews {
     const OPTION = 'acecrawl_aggregate_views';
     const SCHEMA = 'acecrawl_aggregate_views_schema';
     const TABLE = ACECRAWL_TABLE_PREFIX . 'daily_views';
+    private static $table_ready_cache = array();
 
     public static function init() {
         add_action( 'rest_api_init', array( __CLASS__, 'routes' ) );
@@ -13,10 +14,30 @@ class AceCrawlAggregateViews {
         add_action( 'wp_enqueue_scripts', array( __CLASS__, 'enqueue' ) );
         add_action( 'wp_footer', array( __CLASS__, 'privacy' ), 5 );
         add_action( 'admin_post_acecrawl_aggregate_views', array( __CLASS__, 'save' ) );
+        add_action( 'admin_init', array( __CLASS__, 'maybe_install' ) );
         add_action( 'acecrawl_tracking_check', array( __CLASS__, 'prune' ) );
     }
     public static function table() { global $wpdb; return $wpdb->prefix . self::TABLE; }
-    public static function enabled() { return (bool) get_option( self::OPTION, false ) && 1 === (int) get_option( self::SCHEMA, 0 ); }
+
+    /** The shared schema marker may refer to the older, differently named table. */
+    private static function table_ready() {
+        global $wpdb;
+        $site_key = $wpdb->prefix;
+        if ( array_key_exists( $site_key, self::$table_ready_cache ) ) { return self::$table_ready_cache[ $site_key ]; }
+        $table = self::table();
+        $found = $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $wpdb->esc_like( $table ) ) );
+        if ( $wpdb->last_error ) { self::$table_ready_cache[ $site_key ] = null; return null; }
+        self::$table_ready_cache[ $site_key ] = $found === $table;
+        return self::$table_ready_cache[ $site_key ];
+    }
+
+    public static function enabled() { return (bool) get_option( self::OPTION, false ) && 1 === (int) get_option( self::SCHEMA, 0 ) && true === self::table_ready(); }
+
+    /** Repair a missing current table only when this site had explicitly enabled counting. */
+    public static function maybe_install() {
+        if ( ! current_user_can( 'manage_options' ) || ! get_option( self::OPTION, false ) || 1 !== (int) get_option( self::SCHEMA, 0 ) ) { return; }
+        if ( false === self::table_ready() ) { self::enable(); }
+    }
 
     /** Explicit site-level enablement; never silently enabled on other consuming sites. */
     public static function enable() {
@@ -28,7 +49,8 @@ class AceCrawlAggregateViews {
  views bigint(20) unsigned NOT NULL DEFAULT 0,
  PRIMARY KEY  (day)
 ) {$charset};" );
-        if ( $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $wpdb->esc_like( $table ) ) ) !== $table ) {
+        unset( self::$table_ready_cache[ $wpdb->prefix ] );
+        if ( $wpdb->last_error || true !== self::table_ready() ) {
             return new WP_Error( 'aggregate_schema', 'The daily view table could not be created.' );
         }
         update_option( self::SCHEMA, 1, false );
@@ -140,7 +162,7 @@ class AceCrawlAggregateViews {
     }
     public static function series( array $dates ) {
         global $wpdb;
-        if ( ! $dates || 1 !== (int) get_option( self::SCHEMA, 0 ) ) { return array(); }
+        if ( ! $dates || 1 !== (int) get_option( self::SCHEMA, 0 ) || true !== self::table_ready() ) { return array(); }
         // The identifier is the trusted WordPress site prefix plus a fixed plugin table suffix; values are prepared. WP 6.0 has no %i placeholder.
         // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared,PluginCheck.Security.DirectDB.UnescapedDBParameter -- Fixed internal identifier, prepared values.
         $rows = $wpdb->get_results( $wpdb->prepare( 'SELECT day, views FROM ' . self::table() . ' WHERE day >= %s AND day <= %s ORDER BY day', min( $dates ), max( $dates ) ), ARRAY_A );
@@ -158,7 +180,7 @@ class AceCrawlAggregateViews {
         return $report;
     }
     public static function prune() {
-        if ( 1 !== (int) get_option( self::SCHEMA, 0 ) ) { return; }
+        if ( 1 !== (int) get_option( self::SCHEMA, 0 ) || true !== self::table_ready() ) { return; }
         global $wpdb;
         // The identifier is the trusted WordPress site prefix plus a fixed plugin table suffix; values are prepared. WP 6.0 has no %i placeholder.
         // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared,PluginCheck.Security.DirectDB.UnescapedDBParameter -- Fixed internal identifier, prepared values.

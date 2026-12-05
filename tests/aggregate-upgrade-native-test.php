@@ -1,0 +1,10 @@
+<?php
+if (!defined('WP_CLI') || !WP_CLI || getenv('ACECRAWL_DISPOSABLE_TEST') !== '1' || wp_get_environment_type() !== 'local' || get_option('acecrawl_disposable_fixture') !== 'YES') { throw new RuntimeException('Explicit disposable local test setup required'); }
+global $wpdb; $table=AceCrawlAggregateViews::table(); $found=$wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s',$wpdb->esc_like($table))); if($found===$table) throw new RuntimeException('Test requires an empty disposable site without the current aggregate table');
+$option=get_option('acecrawl_aggregate_views',null); $schema=get_option('acecrawl_aggregate_views_schema',null); $user=get_current_user_id();
+try {
+ update_option('acecrawl_aggregate_views',1); update_option('acecrawl_aggregate_views_schema',1); if(AceCrawlAggregateViews::enabled()) throw new RuntimeException('Missing table enabled');
+ wp_set_current_user(0); AceCrawlAggregateViews::maybe_install(); if(AceCrawlAggregateViews::enabled()) throw new RuntimeException('Nonadmin installed table');
+ wp_set_current_user(1); AceCrawlAggregateViews::maybe_install(); if(!AceCrawlAggregateViews::enabled()) throw new RuntimeException('Admin repair failed'); if((int)$wpdb->get_var("SELECT COUNT(*) FROM `$table`")!==0) throw new RuntimeException('New table not empty');
+ update_option('acecrawl_aggregate_views',0); if(AceCrawlAggregateViews::enabled()) throw new RuntimeException('Disabled feature enabled'); echo "PASS missing table, nonadmin, admin repair, empty table and disabled flag\n";
+} finally { $wpdb->query("DROP TABLE IF EXISTS `$table`"); if(null===$option) delete_option('acecrawl_aggregate_views'); else update_option('acecrawl_aggregate_views',$option); if(null===$schema) delete_option('acecrawl_aggregate_views_schema'); else update_option('acecrawl_aggregate_views_schema',$schema); wp_set_current_user($user); }
