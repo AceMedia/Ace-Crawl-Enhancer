@@ -1,0 +1,105 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  php:
+    name: PHP ${{ matrix.php }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # Lowest supported version and a current one.
+        php: ['7.4', '8.4']
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          coverage: none
+          tools: none
+
+      - name: Lint runtime PHP
+        run: |
+          find . -name '*.php' -not -path './node_modules/*' -not -path './tests/*' -print0 \
+            | xargs -0 -n1 -P4 php -l > lint.log 2>&1 \
+            || { grep -v '^No syntax errors' lint.log; exit 1; }
+
+      # Standalone tests that stub WordPress. Tests that need a real install
+      # (wp eval-file, a core path or a database) are left out on purpose.
+      - name: Standalone PHP tests
+        run: |
+          failed=0
+          for t in \
+            aggregate-views assets-buffer export-retention-context json-diagnostics \
+            legacy-prefix multisite-retention-cache multisite-seo-cache multisite-sitemap-cache \
+            orphan-reachability retention-dated-traffic retention-event-provider retention-evidence \
+            retention-settings retention-snapshot retention-worker-recovery review-access \
+            seasonal-window shared-ai-codex shared-ai-connection shared-ai-subscription \
+            shared-ai-wordpress sheets-export sheets-schedule sheets-snapshot-api \
+            sitemap-metadata-atomic sql-constant stream-write-diagnostics timing-suggestions \
+            title-ellipsis tracking-data tracking-google tracking
+          do
+            echo "::group::$t"
+            if ! php "tests/$t-test.php" < /dev/null; then
+              echo "::error file=tests/$t-test.php::$t failed"
+              failed=1
+            fi
+            echo "::endgroup::"
+          done
+          exit $failed
+
+  node:
+    name: JavaScript
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+
+      - name: JavaScript tests
+        run: |
+          node tests/aggregate-views-test.js
+          node tests/shared-ai-login-test.mjs
+
+      # package-lock.json is not committed, so the output can differ slightly from
+      # the committed build/. This only checks that the sources still build.
+      - name: Build assets
+        run: |
+          npm install --no-audit --no-fund
+          npm run build
+
+  release:
+    name: Release package
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+
+      - name: Version consistency
+        run: python3 scripts/check-release.py
+
+      - name: Build ZIP
+        run: python3 scripts/build-release.py
+
+      - name: Check ZIP
+        run: |
+          zip=$(ls dist/ace-crawl-enhancer-*.zip)
+          python3 scripts/check-release.py --zip "$zip"
+          python3 tests/release-prefix-test.py "$zip"
