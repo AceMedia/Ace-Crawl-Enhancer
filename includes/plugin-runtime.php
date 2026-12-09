@@ -1842,7 +1842,7 @@ class AceCrawlEnhancer {
         $result = preg_replace_callback('/(?:\s*[|,\-\x{2013}]\s*){2,}/u', function ($m) {
             return preg_match('/[|\-\x{2013}]/u', $m[0], $x) ? ' ' . $x[0] . ' ' : ', ';
         }, $result);
-        $result = preg_replace('/\s*\.\s*(?:\.\s*)+/', '. ', $result);
+        $result = self::collapse_stranded_full_stops($result);
         $result = preg_replace('/\s+([.,])/', '$1', $result);
         $result = trim(preg_replace('/\s{2,}/', ' ', $result), " |-,");
         
@@ -3450,6 +3450,17 @@ class AceCrawlEnhancer {
      * @param bool $is_title Whether this is for a title (more aggressive cleaning)
      * @return string Sanitized text
      */
+    /**
+     * Full stops stranded by empty placeholders ("Title. . Site") collapse to one. An
+     * ellipsis somebody wrote stays as written: "Not every pitch goes to plan..." used to
+     * come out ending in a single full stop.
+     */
+    public static function collapse_stranded_full_stops($text) {
+        return preg_replace_callback('/\s*\.\s*(?:\.\s*)+/', static function ($run) {
+            return (preg_match('/\.{3,}/', $run[0], $ellipsis) ? $ellipsis[0] : '.') . ' ';
+        }, (string) $text);
+    }
+
     private function sanitize_seo_text($text, $is_title = false) {
         if (!is_string($text)) {
             return '';
