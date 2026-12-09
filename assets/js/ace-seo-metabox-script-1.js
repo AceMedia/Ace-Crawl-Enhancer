@@ -36,3 +36,46 @@
                 el.innerHTML = '<p class="description">Could not load search performance.</p>';
             });
         })();
+(function() {
+            var box = document.getElementById('ace-gsc-index');
+            if (!box || typeof acecrawlAdmin === 'undefined' || !acecrawlAdmin.restUrl) { return; }
+            var button = box.querySelector('button');
+            var out = box.querySelector('.ace-gsc-index-result');
+            var note = function(text) { out.textContent = ''; var p = document.createElement('p'); p.className = 'description'; p.textContent = text; out.appendChild(p); };
+            var row = function(list, label, value) {
+                if (!value) { return; }
+                var li = document.createElement('li'), strong = document.createElement('strong');
+                strong.textContent = value;
+                li.appendChild(document.createTextNode(label + ': '));
+                li.appendChild(strong);
+                list.appendChild(li);
+            };
+            // Asked for, never automatic: Google allows a limited number of inspections a day.
+            button.addEventListener('click', function() {
+                button.disabled = true;
+                note('Asking Google...');
+                fetch(acecrawlAdmin.restUrl + 'google/search-console/inspect', {
+                    method: 'POST',
+                    headers: { 'X-WP-Nonce': acecrawlAdmin.nonce, 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ url: box.getAttribute('data-url') })
+                }).then(function(r) { return r.json().then(function(d) { return { ok: r.ok, d: d }; }); }).then(function(res) {
+                    var d = res.d || {};
+                    button.disabled = false;
+                    if (!res.ok || d.connected === false) {
+                        note(d.message || 'Index status is unavailable.');
+                        return;
+                    }
+                    var list = document.createElement('ul');
+                    list.style.cssText = 'margin:6px 0 0;list-style:none;padding:0;';
+                    row(list, 'Verdict', d.verdict || 'Unknown');
+                    row(list, 'Coverage', d.coverageState || 'Unknown');
+                    row(list, 'Last crawl', d.lastCrawlTime ? new Date(d.lastCrawlTime).toLocaleString() : '');
+                    row(list, 'Robots.txt', d.robotsTxtState);
+                    out.textContent = '';
+                    out.appendChild(list);
+                }).catch(function() {
+                    button.disabled = false;
+                    note('Could not load index status.');
+                });
+            });
+        })();

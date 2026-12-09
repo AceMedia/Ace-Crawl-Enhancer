@@ -30,3 +30,26 @@ add_filter( 'acecrawl_singular_title', function ( $title, $post ) {
 ```
 
 Always escape output at the final rendering boundary. Check [Compatibility](Compatibility.md) before overriding canonical or robots behaviour, because themes and other SEO plugins may also influence those responses.
+
+## Share tags and the page buffer
+
+Ace Crawl prints its Open Graph and X tags early in the head. It asks WordPress to buffer the page, so that it can remove a second `og:title` or `og:description`, only when another SEO plugin it knows is active. If your theme prints those tags itself, ask for the tidy-up:
+
+```php
+add_filter( 'acecrawl_clean_head_output', '__return_true' );
+```
+
+Return `false` to stop the buffer on a site where it is not wanted.
+
+## Core Breadcrumbs block
+
+On WordPress 7.0 and later the core Breadcrumbs block shows the same trail as the Ace Crawl breadcrumb schema. To keep the trail core builds:
+
+```php
+add_filter( 'acecrawl_core_breadcrumbs_block', '__return_false' );
+```
+
+## Abilities
+
+On WordPress 6.9 and later three read-only abilities are registered in the `acecrawl` category: `acecrawl/analyse-post`, `acecrawl/image-alt-coverage` and `acecrawl/orphan-report`. The first two need permission to edit the post they are given. The report needs `manage_options`.
+

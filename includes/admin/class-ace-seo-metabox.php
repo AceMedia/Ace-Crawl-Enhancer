@@ -218,6 +218,12 @@ class AceCrawlMetabox {
                 Loading search performance...
             </div>
         </div>
+        <?php if ( current_user_can( 'manage_options' ) ) : // The inspection route is administrator only, and each check spends Google quota, so it runs when asked. ?>
+        <div id="ace-gsc-index" data-url="<?php echo esc_attr( $permalink ); ?>" style="margin-top:10px;">
+            <button type="button" class="button button-small"><?php esc_html_e( 'Check index status', 'ace-crawl-enhancer' ); ?></button>
+            <div class="ace-gsc-index-result" aria-live="polite"></div>
+        </div>
+        <?php endif; ?>
         <?php AceCrawlAssets::script( 'acecrawl-metabox-script-1', 'assets/js/ace-seo-metabox-script-1.js', array( 'acecrawl-admin' ) ); ?>
         <?php AceCrawlAssets::style( 'acecrawl-metabox-style-1', 'assets/css/ace-seo-metabox-style-1.css' ); ?>
         <?php

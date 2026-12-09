@@ -14,7 +14,8 @@ class AceCrawlFrontend {
 
     private function init_hooks() {
         add_action('wp_head', [$this, 'output_schema_markup'], 20);
-        add_action('wp_head', [$this, 'output_additional_meta'], 25);
+        // With the share tags: ahead of the styles core prints at priority 8.
+        add_action('wp_head', [$this, 'output_additional_meta'], 6);
 
         // Remove other SEO plugin outputs to avoid conflicts
         add_action('init', [$this, 'remove_conflicting_outputs'], 1);
@@ -22,8 +23,46 @@ class AceCrawlFrontend {
         // Adjust Jetpack OG tags instead of disabling everything: overwrite the bits we control.
         add_filter('jetpack_open_graph_tags', [$this, 'override_jetpack_og_tags'], 20);
 
-        // Core owns the response buffer and closes it safely (WordPress 6.9+).
-        add_filter('wp_template_enhancement_output_buffer', [$this, 'filter_head_output']);
+        // Decided once the plugins and theme have hooked up, and before core opens its
+        // template buffer (wp_before_include_template, priority 1000).
+        add_action('template_redirect', [$this, 'maybe_clean_head_output'], 0);
+    }
+
+    /**
+     * Ask core to buffer the page only when something else may print its own share tags.
+     *
+     * Core (WordPress 6.9+) opens a whole-response buffer as soon as anything is hooked to
+     * wp_template_enhancement_output_buffer, so hooking it on every request made every page
+     * wait for the full document. Our own share tags are already printed early in the head,
+     * so on a site with no second source there is nothing to tidy and the page can stream.
+     */
+    public function maybe_clean_head_output() {
+        /**
+         * Whether to buffer the page and remove share tags printed by other code.
+         *
+         * Return true when a theme prints its own og:title or og:description.
+         *
+         * @param bool $clean True when another known source of share tags is active.
+         */
+        if ( apply_filters( 'acecrawl_clean_head_output', $this->has_other_share_tag_source() ) ) {
+            // Priority 5: ahead of a page cache on the same filter (Ace Redis Cache stores at 10 and
+            // minifies at 20), whichever plugin hooked first, so the stored copy is the tidied one.
+            add_filter('wp_template_enhancement_output_buffer', [$this, 'filter_head_output'], 5);
+        }
+    }
+
+    /**
+     * True when another active plugin is known to print Open Graph tags of its own.
+     */
+    private function has_other_share_tag_source() {
+        return defined('WPSEO_VERSION')
+            || class_exists('RankMath', false)
+            || defined('AIOSEO_VERSION')
+            || defined('SEOPRESS_VERSION')
+            || defined('THE_SEO_FRAMEWORK_VERSION')
+            || defined('SLIM_SEO_VER')
+            // Jetpack's own tags are unhooked in remove_conflicting_outputs(); this is true only if that missed.
+            || false !== has_action('wp_head', 'jetpack_og_tags');
     }
 
     public function remove_conflicting_outputs() {

@@ -14,6 +14,8 @@ if ( file_exists( ACECRAWL_PATH . 'compat/legacy-names.php' ) ) {
 // acecrawl-source-only:end
 require_once ACECRAWL_PATH . 'includes/class-ace-seo-assets.php';
 require_once ACECRAWL_PATH . 'includes/class-ace-seo-input.php';
+require_once ACECRAWL_PATH . 'includes/class-ace-seo-abilities.php';
+AceCrawlAbilities::init();
 require_once ACECRAWL_PATH . 'includes/shared-ai/bootstrap.php';
 require_once ACECRAWL_PATH . 'includes/ace-seo-discourage.php';
 require_once ACECRAWL_PATH . 'includes/ace-sitemap-powertools.php';
@@ -293,8 +295,10 @@ class AceCrawlEnhancer {
             add_action('wp_head', [$this, 'output_canonical'], 2);
             add_action('template_redirect', [$this, 'send_robots_header'], 5);
             add_action('wp_head', [$this, 'output_robots_meta'], 3);
-            add_action('wp_head', [$this, 'output_opengraph_tags'], 10);
-            add_action('wp_head', [$this, 'output_twitter_tags'], 11);
+            // Straight after the title and ahead of the styles core prints at priority 8. Share
+            // scrapers (LinkedIn) stop reading the head early, and this needs no page buffer.
+            add_action('wp_head', [$this, 'output_opengraph_tags'], 4);
+            add_action('wp_head', [$this, 'output_twitter_tags'], 5);
             // Share scrapers (LinkedIn) read the oEmbed title, which is the bare page name:
             // "Home" on a static front page. Give them the homepage SEO title instead.
             add_filter('oembed_response_data', [$this, 'filter_oembed_title'], 10, 2);
@@ -481,6 +485,7 @@ class AceCrawlEnhancer {
      */
     private function init_frontend() {
         require_once ACECRAWL_PATH . 'includes/frontend/class-ace-seo-breadcrumbs.php';
+        AceCrawl_Breadcrumbs::init();
         // Always available so other plugins can register schema providers
         // without guarding for the frontend context.
         require_once ACECRAWL_PATH . 'includes/frontend/class-ace-seo-schema-graph.php';
@@ -1346,13 +1351,26 @@ class AceCrawlEnhancer {
             return new WP_Error('invalid_post', 'Post not found', ['status' => 404]);
         }
         
-        $analysis = [
+        return rest_ensure_response($this->analyse_post($post));
+    }
+
+    /**
+     * The scores and recommendations for one post: what the REST route and the ability both return.
+     *
+     * @param int|WP_Post $post Post or post ID.
+     * @return array|null Null when there is no such post.
+     */
+    public function analyse_post($post) {
+        $post = get_post($post);
+        if (!$post) {
+            return null;
+        }
+
+        return [
             'seo_score' => $this->calculate_seo_score($post),
             'readability_score' => $this->calculate_readability_score($post),
             'recommendations' => $this->get_seo_recommendations($post),
         ];
-        
-        return rest_ensure_response($analysis);
     }
     
     /**

@@ -11,6 +11,95 @@ if (!defined('ABSPATH')) {
 }
 
 class AceCrawl_Breadcrumbs {
+    /** @var array|null Attributes and context of the core Breadcrumbs block now rendering. */
+    private static $core_block = null;
+
+    /**
+     * Give the core Breadcrumbs block (WordPress 7.0+) the same trail as our BreadcrumbList
+     * schema, so the visible trail and the structured data cannot disagree (core ignores the
+     * primary category, for one). Neither hook fires on a WordPress without that block.
+     */
+    public static function init() {
+        add_filter('render_block_context', [__CLASS__, 'note_core_block'], 10, 2);
+        add_filter('block_core_breadcrumbs_items', [__CLASS__, 'core_block_items']);
+    }
+
+    /**
+     * Core's items filter is passed the items alone, so keep the block's settings and context
+     * from the step just before it renders.
+     */
+    public static function note_core_block($context, $parsed_block = null) {
+        if (is_array($parsed_block) && 'core/breadcrumbs' === ($parsed_block['blockName'] ?? '')) {
+            self::$core_block = [
+                'attrs'   => (array) ($parsed_block['attrs'] ?? []),
+                'context' => (array) $context,
+            ];
+        }
+        return $context;
+    }
+
+    /**
+     * Replace core's items with our trail, in core's shape: label, plus url on linked items.
+     *
+     * Core's own trail stays in the editor and over REST (previews are not page requests),
+     * when no core block was noted, and when we have no trail to offer.
+     *
+     * @param array $core_items Items core built.
+     * @return array
+     */
+    public static function core_block_items($core_items) {
+        $block            = self::$core_block;
+        self::$core_block = null;
+
+        if (null === $block || !is_array($core_items) || is_admin() || (defined('REST_REQUEST') && REST_REQUEST)) {
+            return $core_items;
+        }
+
+        /**
+         * Whether the core Breadcrumbs block shows the Ace Crawl trail.
+         *
+         * @param bool  $use   Default true.
+         * @param array $block The block's attributes and context.
+         */
+        if (!apply_filters('acecrawl_core_breadcrumbs_block', true, $block)) {
+            return $core_items;
+        }
+
+        // Passing the context lets a block inside a Query Loop describe its own post.
+        $items = self::get_items($block['context']);
+        if (empty($items) || !is_array($items)) {
+            return $core_items;
+        }
+
+        $show_current = false !== ($block['attrs']['showCurrentItem'] ?? true);
+        // Core adds a "Page 2" item after the title on a paginated view, and links the title.
+        $paged = $show_current && function_exists('get_query_var') && ((int) get_query_var('page') > 1 || (int) get_query_var('cpage') > 1);
+        $page_item = $paged && count($core_items) > 1 ? end($core_items) : null;
+
+        if (false === ($block['attrs']['showHomeItem'] ?? true) && count($items) > 1) {
+            array_shift($items);
+        }
+
+        $trail = [];
+        foreach ($items as $item) {
+            $current = !empty($item['is_current']);
+            if ($current && !$show_current) {
+                continue;
+            }
+            // Our labels arrive escaped for output and core escapes its labels again.
+            $entry = ['label' => wp_specialchars_decode((string) ($item['label'] ?? ''), ENT_QUOTES)];
+            if (!empty($item['url']) && (!$current || $page_item)) {
+                $entry['url'] = $item['url'];
+            }
+            $trail[] = $entry;
+        }
+        if ($page_item) {
+            $trail[] = $page_item;
+        }
+
+        return $trail ? $trail : $core_items;
+    }
+
     /**
      * Build the breadcrumb list for the current context.
      *

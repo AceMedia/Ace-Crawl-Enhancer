@@ -22,6 +22,7 @@ class AceCrawlSearchConsole {
     const TTL_SITEMAPS = 600;        // 10 minutes.
     const TTL_INSPECT  = 3600;       // 1 hour.
     const TTL_METRICS  = 21600;      // 6 hours.
+    const TTL_QUOTA    = 600;        // Leave Google alone for 10 minutes once it reports the quota is spent.
 
     /**
      * Register REST routes.
@@ -126,10 +127,101 @@ class AceCrawlSearchConsole {
 
         if ( $http_code < 200 || $http_code >= 300 ) {
             $message = $body['error']['message'] ?? ( 'Google API request failed with HTTP ' . $http_code . '.' );
-            return new WP_Error( $error_code, $message, array( 'status' => $http_code ) );
+            $reason  = self::failure_reason( $http_code, is_array( $body ) ? ( $body['error'] ?? array() ) : array() );
+            $advice  = self::reason_advice( $reason );
+            return new WP_Error(
+                $error_code,
+                '' === $advice ? $message : $advice,
+                array(
+                    'status' => $http_code,
+                    'reason' => $reason,
+                    'google' => $message,
+                )
+            );
         }
 
         return is_array( $body ) ? $body : array();
+    }
+
+    /**
+     * Name why Google refused a request, so the screens can say something useful.
+     *
+     * Google's structured fields are read first (error.status and error.errors[].reason);
+     * the message text is only a fallback, because its wording is not a contract.
+     *
+     * @param int   $http_code HTTP status.
+     * @param array $error     The decoded "error" object from Google, if any.
+     * @return string quota|scope_missing|url_not_in_property|forbidden|api_error
+     */
+    public static function failure_reason( $http_code, $error = array() ) {
+        $http_code = (int) $http_code;
+        $error     = is_array( $error ) ? $error : array();
+        $codes     = array( strtolower( (string) ( $error['status'] ?? '' ) ) );
+        foreach ( (array) ( $error['errors'] ?? array() ) as $detail ) {
+            $codes[] = strtolower( (string) ( is_array( $detail ) ? ( $detail['reason'] ?? '' ) : '' ) );
+        }
+        $message = strtolower( (string) ( $error['message'] ?? '' ) );
+
+        if ( 429 === $http_code || array_intersect( $codes, array( 'resource_exhausted', 'ratelimitexceeded', 'userratelimitexceeded', 'quotaexceeded', 'dailylimitexceeded' ) ) || false !== strpos( $message, 'quota' ) ) {
+            return 'quota';
+        }
+        if ( 401 === $http_code || in_array( 'unauthenticated', $codes, true ) || in_array( 'insufficientpermissions', $codes, true ) || false !== strpos( $message, 'insufficient authentication scopes' ) ) {
+            return 'scope_missing';
+        }
+        if ( 403 === $http_code ) {
+            return ( false !== strpos( $message, 'not part of' ) || false !== strpos( $message, 'do not own' ) ) ? 'url_not_in_property' : 'forbidden';
+        }
+        return 'api_error';
+    }
+
+    /**
+     * What to tell an administrator for a reason. Empty keeps Google's own message.
+     */
+    public static function reason_advice( $reason ) {
+        $advice = array(
+            'scope_missing'       => 'Google did not accept the Site Kit sign-in for this request. Reconnect Search Console in Site Kit and approve the access it asks for.',
+            'forbidden'           => 'Google refused this request. The Google account connected in Site Kit may not have access to this Search Console property.',
+            'url_not_in_property' => 'This address is outside the Search Console property connected in Site Kit.',
+            'quota'               => 'Google has paused Search Console requests for this site because the quota is spent. Try again later.',
+        );
+        return $advice[ $reason ] ?? '';
+    }
+
+    /**
+     * The reason carried by an error from this class: one of the failure_reason() values,
+     * or not_connected when Site Kit is missing, signed out or has no property.
+     */
+    public static function error_reason( $error ) {
+        if ( ! is_wp_error( $error ) ) {
+            return 'api_error';
+        }
+        $data = $error->get_error_data();
+        if ( is_array( $data ) && ! empty( $data['reason'] ) ) {
+            return (string) $data['reason'];
+        }
+        return 0 === strpos( (string) $error->get_error_code(), 'sitekit_' ) || 'gsc_no_property' === $error->get_error_code() ? 'not_connected' : 'api_error';
+    }
+
+    /**
+     * Whether an address belongs to a property: a URL-prefix property or an sc-domain: one.
+     */
+    public static function url_in_property( $url, $property ) {
+        $address = wp_parse_url( (string) $url );
+        $host    = strtolower( (string) ( $address['host'] ?? '' ) );
+        if ( '' === $host ) {
+            return false;
+        }
+        if ( 0 === strpos( (string) $property, 'sc-domain:' ) ) {
+            $domain = strtolower( trim( substr( $property, 10 ) ) );
+            return '' !== $domain && ( $host === $domain || '.' . $domain === substr( $host, -1 - strlen( $domain ) ) );
+        }
+        $prefix = wp_parse_url( (string) $property );
+        if ( strtolower( (string) ( $prefix['host'] ?? '' ) ) !== $host
+            || strtolower( (string) ( $prefix['scheme'] ?? '' ) ) !== strtolower( (string) ( $address['scheme'] ?? '' ) )
+            || (int) ( $prefix['port'] ?? 0 ) !== (int) ( $address['port'] ?? 0 ) ) {
+            return false;
+        }
+        return 0 === strpos( (string) ( $address['path'] ?? '/' ), (string) ( $prefix['path'] ?? '/' ) );
     }
 
     /* ---------------------------------------------------------------------
@@ -324,10 +416,20 @@ class AceCrawlSearchConsole {
             return new WP_Error( 'gsc_bad_url', 'A URL to inspect is required.' );
         }
 
+        // Google would only refuse it, and the refusal still counts against the daily quota.
+        if ( ! self::url_in_property( $url, $property ) ) {
+            return new WP_Error( 'gsc_url_outside_property', self::reason_advice( 'url_not_in_property' ), array( 'reason' => 'url_not_in_property' ) );
+        }
+
         $cache_key = 'acecrawl_gsc_inspect_' . md5( $property . '|' . $url );
         $cached    = get_transient( $cache_key );
         if ( false !== $cached ) {
             return $cached;
+        }
+
+        $quota_key = 'acecrawl_gsc_quota_' . md5( $property );
+        if ( false !== get_transient( $quota_key ) ) {
+            return new WP_Error( 'gsc_quota', self::reason_advice( 'quota' ), array( 'reason' => 'quota' ) );
         }
 
         $body   = array(
@@ -341,6 +443,9 @@ class AceCrawlSearchConsole {
             $body
         );
         if ( is_wp_error( $result ) ) {
+            if ( 'quota' === self::error_reason( $result ) ) {
+                set_transient( $quota_key, 1, self::TTL_QUOTA );
+            }
             return $result;
         }
 
@@ -819,6 +924,7 @@ class AceCrawlSearchConsole {
                 array(
                     'connected' => false,
                     'message'   => $error->get_error_message(),
+                    'reason'    => self::error_reason( $error ),
                 ),
                 $extra
             )

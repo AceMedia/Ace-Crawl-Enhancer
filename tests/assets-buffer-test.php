@@ -25,7 +25,8 @@ function get_current_screen() { return $GLOBALS['screen'] ?? null; }
 class WP_Screen { public $base = 'edit'; public $post_type = 'post'; }
 function get_post_types( $args, $output ) { return array( 'post' => (object) array( 'name' => 'post' ), 'page' => (object) array( 'name' => 'page' ) ); }
 function is_post_type_viewable( $type ) { return true; }
-function apply_filters( $tag, $value ) { return $value; }
+function apply_filters( $tag, $value ) { return isset( $GLOBALS['filters'][ $tag ] ) ? true : $value; }
+function has_action( $hook, $callback = false ) { return false; }
 function asset_check( $condition, $message ) { if ( ! $condition ) { throw new RuntimeException( $message ); } echo "PASS $message\n"; }
 require dirname( __DIR__ ) . '/includes/class-ace-seo-assets.php';
 require dirname( __DIR__ ) . '/includes/frontend/class-ace-seo-frontend.php';
@@ -52,7 +53,16 @@ asset_check( '' === trim( $export_output ), 'Export control queues assets withou
 asset_check( isset( $GLOBALS['inline']['acecrawl-post-columns-script-1'] ), 'Post list export behaviour is queued on supported screens.' );
 file_put_contents( sys_get_temp_dir() . '/ace-review-export-script.js', $GLOBALS['inline']['acecrawl-post-columns-script-1'][0] );
 $frontend = new AceCrawlFrontend();
-asset_check( isset( $GLOBALS['hooks']['wp_template_enhancement_output_buffer'] ) && ! isset( $GLOBALS['hooks']['template_redirect'] ), 'Core owns the template buffer lifecycle.' );
+asset_check( ! isset( $GLOBALS['hooks']['wp_template_enhancement_output_buffer'] ), 'No page buffer is requested before the request is known.' );
+$frontend->maybe_clean_head_output();
+asset_check( ! isset( $GLOBALS['hooks']['wp_template_enhancement_output_buffer'] ), 'A site with no second source of share tags streams its pages.' );
+$GLOBALS['filters']['acecrawl_clean_head_output'] = true;
+$frontend->maybe_clean_head_output();
+asset_check( isset( $GLOBALS['hooks']['wp_template_enhancement_output_buffer'] ), 'A site can ask for the head to be tidied.' );
+unset( $GLOBALS['hooks']['wp_template_enhancement_output_buffer'], $GLOBALS['filters']['acecrawl_clean_head_output'] );
+define( 'SEOPRESS_VERSION', '1' );
+$frontend->maybe_clean_head_output();
+asset_check( isset( $GLOBALS['hooks']['wp_template_enhancement_output_buffer'] ), 'Another SEO plugin makes core buffer the page, and core still owns that buffer.' );
 $before = ob_get_level();
 $html = '<html><head><meta property="og:title" content="old"><meta data-ace-seo="1" property="og:title" content="$1 canonical"><meta property="og:description" content="keep"></head><body><meta property="og:title" content="body"></body></html>';
 $filtered = $frontend->filter_head_output( $html );
