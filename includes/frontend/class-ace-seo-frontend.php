@@ -14,7 +14,7 @@ class AceCrawlFrontend {
 
     private function init_hooks() {
         add_action('wp_head', [$this, 'output_schema_markup'], 20);
-        add_action('wp_head', [$this, 'output_additional_meta'], 25);
+        add_action('wp_head', [$this, 'output_additional_meta'], 6);
 
         // Remove other SEO plugin outputs to avoid conflicts
         add_action('init', [$this, 'remove_conflicting_outputs'], 1);
@@ -22,8 +22,21 @@ class AceCrawlFrontend {
         // Adjust Jetpack OG tags instead of disabling everything: overwrite the bits we control.
         add_filter('jetpack_open_graph_tags', [$this, 'override_jetpack_og_tags'], 20);
 
-        // Core owns the response buffer and closes it safely (WordPress 6.9+).
-        add_filter('wp_template_enhancement_output_buffer', [$this, 'filter_head_output']);
+        // Early, so it runs before core opens its template buffer (template_redirect 1000).
+        add_action('template_redirect', [$this, 'maybe_filter_head_output'], 1);
+    }
+
+    /**
+     * Buffer the page only when another plugin may print its own og:title/og:description.
+     * Core owns the buffer and closes it safely (WordPress 6.9+); without a filter on it
+     * the response streams as normal.
+     */
+    public function maybe_filter_head_output() {
+        $conflict = defined('WPSEO_VERSION') || class_exists('WPSEO_Frontend') || class_exists('RankMath')
+            || function_exists('aioseo') || defined('SEOPRESS_VERSION') || defined('JETPACK__VERSION');
+        if (apply_filters('acecrawl_dedupe_head_output', $conflict)) {
+            add_filter('wp_template_enhancement_output_buffer', [$this, 'filter_head_output']);
+        }
     }
 
     public function remove_conflicting_outputs() {
@@ -47,10 +60,8 @@ class AceCrawlFrontend {
      *
      * ACE emits its own og:title/og:description (marked with data-ace-seo="1").
      * Themes and other plugins may inject their own copies. To guarantee exactly
-     * one canonical pair — ACE's — we capture ACE's marked tags, strip *every*
-     * og:title/og:description in the head, then re-inject ACE's pair once before
-     * </head>. (Previously this stripped all of them, including ACE's own, so the
-     * tags vanished site-wide.)
+     * one canonical pair — ACE's — we keep ACE's first marked tag where it is and
+     * drop every other og:title/og:description in the head.
      */
     public function filter_head_output($html) {
         // Leave streamed responses, non-HTML and third-party markup without our tags alone.
@@ -69,54 +80,28 @@ class AceCrawlFrontend {
         $head     = $original;
         foreach ( array( 'title', 'description' ) as $property ) {
             $pattern = '/<meta\b[^>]*\bproperty=["\']og:' . $property . '["\'][^>]*>/i';
-            $canonical = null;
-            if ( preg_match_all( $pattern, $head, $tags ) ) {
-                foreach ( $tags[0] as $tag ) {
-                    if ( preg_match( '/\bdata-ace-seo=["\']1["\']/i', $tag ) ) {
-                        $canonical = preg_replace( '/\s+data-ace-seo=["\']1["\']/i', '', $tag );
-                        break;
+            if ( ! preg_match( '/<meta\b[^>]*\bproperty=["\']og:' . $property . '["\'][^>]*\bdata-ace-seo=["\']1["\'][^>]*>/i', $head ) && ! preg_match( '/<meta\b[^>]*\bdata-ace-seo=["\']1["\'][^>]*\bproperty=["\']og:' . $property . '["\'][^>]*>/i', $head ) ) {
+                continue;
+            }
+            $seen    = false;
+            $deduped = preg_replace_callback(
+                $pattern,
+                function ( $match ) use ( &$seen ) {
+                    $marked = preg_match( '/\bdata-ace-seo=["\']1["\']/i', $match[0] );
+                    if ( ! $marked || $seen ) {
+                        return '';
                     }
-                }
-            }
-            if ( null === $canonical ) {
+                    $seen = true;
+                    return preg_replace( '/\s+data-ace-seo=["\']1["\']/i', '', $match[0] );
+                },
+                $head
+            );
+            if ( null === $deduped ) {
                 continue;
             }
-            $without = preg_replace( $pattern, '', $head );
-            if ( null === $without ) {
-                continue;
-            }
-            $head = substr( $without, 0, -7 ) . $canonical . "\n</head>";
+            $head = $deduped;
         }
-        $head = $this->hoist_social_meta( $head );
         return $head === $original ? $html : substr_replace( $html, $head, $start, $length );
-    }
-
-    /**
-     * Move the share tags (og:, article:, twitter:, fb:) up to just after <title>.
-     *
-     * Inline block styles push them tens of kilobytes down the head, and some share
-     * scrapers (LinkedIn) stop reading before they get there, then fall back to the
-     * oEmbed title ("Home" on the front page). Exact repeats are printed once.
-     */
-    private function hoist_social_meta( $head ) {
-        $pattern = '/<meta\b[^>]*\b(?:property|name)=["\'](?:og|article|twitter|fb):[^"\']*["\'][^>]*>\s*/i';
-        if ( ! preg_match_all( $pattern, $head, $tags ) ) {
-            return $head;
-        }
-        $without = preg_replace( $pattern, '', $head );
-        if ( null === $without ) {
-            return $head;
-        }
-        $block = implode( "\n", array_unique( array_map( 'trim', $tags[0] ) ) ) . "\n";
-        $title = stripos( $without, '</title>' );
-        if ( false !== $title ) {
-            $at = $title + 8;
-        } elseif ( preg_match( '/<head\b[^>]*>/i', $without, $open ) ) {
-            $at = strlen( $open[0] );
-        } else {
-            return $head;
-        }
-        return substr( $without, 0, $at ) . $block . substr( $without, $at );
     }
 
     public function output_schema_markup() {

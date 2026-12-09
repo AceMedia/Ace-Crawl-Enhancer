@@ -293,8 +293,9 @@ class AceCrawlEnhancer {
             add_action('wp_head', [$this, 'output_canonical'], 2);
             add_action('template_redirect', [$this, 'send_robots_header'], 5);
             add_action('wp_head', [$this, 'output_robots_meta'], 3);
-            add_action('wp_head', [$this, 'output_opengraph_tags'], 10);
-            add_action('wp_head', [$this, 'output_twitter_tags'], 11);
+            // Right after the title, ahead of inline styles, so share scrapers reach them early.
+            add_action('wp_head', [$this, 'output_opengraph_tags'], 4);
+            add_action('wp_head', [$this, 'output_twitter_tags'], 5);
             // Share scrapers (LinkedIn) read the oEmbed title, which is the bare page name:
             // "Home" on a static front page. Give them the homepage SEO title instead.
             add_filter('oembed_response_data', [$this, 'filter_oembed_title'], 10, 2);
@@ -2960,7 +2961,7 @@ class AceCrawlEnhancer {
      *
      * Keeps the two rules the rest of this class already follows: URL-valued properties are
      * escaped with esc_url, and og:title / og:description carry data-ace-seo="1" so
-     * AceCrawlFrontend::filter_head_output() preserves them through the de-duplicating buffer.
+     * AceCrawlFrontend::filter_head_output() preserves them when it de-duplicates the head.
      *
      * @param array $tags property => content, in emission order.
      */
