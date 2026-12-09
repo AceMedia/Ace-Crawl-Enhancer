@@ -167,16 +167,20 @@ class AceCrawlAggregateViews {
     public static function save() {
         if ( ! current_user_can( 'manage_options' ) ) { wp_die( 'Not allowed.' ); }
         check_admin_referer( 'acecrawl_aggregate_views' );
+        // phpcs:ignore WordPress.Security.NonceVerification.Missing -- verified just above.
         if ( isset( $_POST['enabled'] ) ) {
             $result = self::enable();
             if ( is_wp_error( $result ) ) { wp_die( esc_html( $result->get_error_message() ) ); }
         } else { update_option( self::OPTION, 0, false ); }
+        if ( ! empty( $_POST['acecrawl_json'] ) ) {
+            wp_send_json_success( array( 'message' => isset( $_POST['enabled'] ) ? 'Basic view counting is on.' : 'Basic view counting is off.', 'reload' => true ) );
+        }
         wp_safe_redirect( admin_url( 'admin.php?page=acecrawl-tracking' ) ); exit;
     }
     public static function settings() {
-        echo '<details class="box" id="basic-view-count"><summary><strong>Basic page views: ' . ( self::enabled() ? 'on' : 'off' ) . '</strong></summary><p>A first-party daily total, independent of GA4 consented reporting. Counts visible page loads and React history navigation. No tracking cookies, persistent IDs, URLs, IP addresses or user agents are stored in this counter. Known bots, signed-in users on uncached pages and explicit opt-outs are excluded; disguised bots and blocking affect accuracy. Blank dates mean no recorded coverage.</p><p>Use only for aggregate site-improvement statistics under the rules applicable to your visitors. An optional public privacy control can explain the counter and provide an opt-out when enabled through the privacy-display filter. Purge cached pages after changing this setting.</p><form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '"><input type="hidden" name="action" value="acecrawl_aggregate_views">';
+        echo '<details class="box" id="basic-view-count"><summary><strong>Basic page views: ' . ( self::enabled() ? 'on' : 'off' ) . '</strong></summary><p>A first-party daily total, independent of GA4 consented reporting. Counts visible page loads and React history navigation. No tracking cookies, persistent IDs, URLs, IP addresses or user agents are stored in this counter. Known bots, signed-in users on uncached pages and explicit opt-outs are excluded; disguised bots and blocking affect accuracy. Blank dates mean no recorded coverage.</p><p>Use only for aggregate site-improvement statistics under the rules applicable to your visitors. An optional public privacy control can explain the counter and provide an opt-out when enabled through the privacy-display filter. Purge cached pages after changing this setting.</p><form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '" data-ace-savebar="admin-post" data-ace-savebar-autosave="0" data-ace-savebar-reload="1"><input type="hidden" name="action" value="acecrawl_aggregate_views">';
         wp_nonce_field( 'acecrawl_aggregate_views' );
         echo '<label><input type="checkbox" name="enabled" value="1"' . checked( self::enabled(), true, false ) . '> Enable basic aggregate view counting</label> ';
-        submit_button( 'Save view counting', 'secondary', 'submit', false ); echo '</form></details>';
+        echo '<noscript><p><button class="button button-secondary">Save view counting</button></p></noscript></form></details>';
     }
 }

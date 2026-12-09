@@ -41,6 +41,9 @@ class AceCrawlTrackingClarity {
                 update_option( self::OPTION, $encrypted, false );
                 delete_transient( self::CACHE );
             }
+            if ( ! empty( $_POST['acecrawl_json'] ) ) {
+                wp_send_json_success( array( 'message' => '' !== $token ? 'Clarity reporting connected.' : 'Nothing changed. Paste a token to save one.', 'reload' => '' !== $token ) );
+            }
         }
         wp_safe_redirect( admin_url( 'admin.php?page=' . AceCrawlTracking::SLUG . '#clarity-data' ) );
         exit;
@@ -182,10 +185,15 @@ class AceCrawlTrackingClarity {
         } else {
             echo '<div class="ace-trk-clarity-empty"><strong>See what happens after a visit</strong><p>Connect reporting for sessions, dead clicks, rage clicks and more. Your tracking tag works separately. Once connected, we save a rolling 24-hour snapshot each day to build a chart history.</p></div>';
         }
-        echo '<details class="ace-trk-clarity-connection"' . ( ! $data['connected'] ? ' open' : '' ) . '><summary>' . ( $data['connected'] ? 'Manage reporting connection' : 'Connect Clarity reporting' ) . '</summary><p>Open <a href="' . esc_url( $base . '/settings' ) . '" target="_blank" rel="noopener noreferrer">Clarity Settings → Data Export</a>, generate a token and paste it below. Past daily figures cannot be backfilled through this API.</p><form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">';
+        echo '<details class="ace-trk-clarity-connection"' . ( ! $data['connected'] ? ' open' : '' ) . '><summary>' . ( $data['connected'] ? 'Manage reporting connection' : 'Connect Clarity reporting' ) . '</summary><p>Open <a href="' . esc_url( $base . '/settings' ) . '" target="_blank" rel="noopener noreferrer">Clarity Settings → Data Export</a>, generate a token and paste it below. Past daily figures cannot be backfilled through this API.</p><form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '" data-ace-savebar="admin-post" data-ace-savebar-autosave="0">';
         wp_nonce_field( 'acecrawl_tracking_clarity' );
-        echo '<input type="hidden" name="action" value="acecrawl_tracking_clarity"><label for="ace-clarity-token">Data Export API token</label><div class="ace-trk-connection-fields"><input id="ace-clarity-token" name="clarity_token" type="password" autocomplete="new-password" class="regular-text" value="" placeholder="' . ( $data['connected'] ? 'Leave blank to keep the saved token' : 'Paste the token for this project' ) . '"><button class="button button-primary">Save connection</button>';
-        if ( $data['connected'] ) { echo '<button class="button" name="disconnect" value="1">Disconnect reporting</button>'; }
-        echo '</div><p class="description">Token stored encrypted. Results refresh at most every six hours; daily checks also save history. Disconnecting reporting leaves tracking and saved history intact.</p></form></details></section>';
+        echo '<input type="hidden" name="action" value="acecrawl_tracking_clarity"><label for="ace-clarity-token">Data Export API token</label><div class="ace-trk-connection-fields"><input id="ace-clarity-token" name="clarity_token" type="password" autocomplete="new-password" class="regular-text" value="" placeholder="' . ( $data['connected'] ? 'Leave blank to keep the saved token' : 'Paste the token for this project' ) . '"><noscript><button class="button button-primary">Save connection</button></noscript>';
+        echo '</div><p class="description">Token stored encrypted. Results refresh at most every six hours; daily checks also save history. Disconnecting reporting leaves tracking and saved history intact.</p></form>';
+        if ( $data['connected'] ) {
+            echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">';
+            wp_nonce_field( 'acecrawl_tracking_clarity' );
+            echo '<input type="hidden" name="action" value="acecrawl_tracking_clarity"><input type="hidden" name="disconnect" value="1"><p><button class="button">Disconnect reporting</button></p></form>';
+        }
+        echo '</details></section>';
     }
 }

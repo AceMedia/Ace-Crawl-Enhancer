@@ -2,6 +2,37 @@
 namespace AceMedia\SharedAI\V1;
 defined( 'ABSPATH' ) || exit;
 final class Admin {
+	/**
+	 * The save bar posts the connection settings form back to this page. WordPress has already printed
+	 * the admin header by the time render() runs, so a JSON reply from there would land after HTML.
+	 * Handle that one post here, before any output, and leave every other post to render().
+	 */
+	public static function savebar_save() {
+		if ( 'post' !== sanitize_key( wp_unslash( $_SERVER['REQUEST_METHOD'] ?? '' ) ) || empty( $_POST['acecrawl_json'] ) ) { return; }
+		if ( 'acemedia-ai-connection' !== sanitize_key( wp_unslash( $_GET['page'] ?? '' ) ) ) { return; }
+		$network = is_network_admin();
+		if ( ! current_user_can( $network ? 'manage_network_options' : 'manage_options' ) ) { wp_send_json_error( array( 'message' => 'Not allowed.' ), 403 ); }
+		check_admin_referer( 'acemedia-ai-connection-' . ( $network ? 'network' : 'site' ) );
+		// Only the settings form carries acecrawl_json; anything else is render()'s job.
+		$intent = isset( $_POST['intent'] ) && is_string( $_POST['intent'] ) ? sanitize_key( wp_unslash( $_POST['intent'] ) ) : 'settings';
+		if ( 'settings' !== $intent ) { return; }
+		$mode = isset( $_POST['connection_mode'] ) && is_string( $_POST['connection_mode'] ) ? sanitize_key( wp_unslash( $_POST['connection_mode'] ) ) : '';
+		$key = isset( $_POST['api_key'] ) && is_string( $_POST['api_key'] ) ? sanitize_text_field( wp_unslash( $_POST['api_key'] ) ) : '';
+		$features = isset( $_POST['features'] ) && is_array( $_POST['features'] ) ? array_values( array_filter( map_deep( wp_unslash( $_POST['features'] ), 'sanitize_key' ), 'is_string' ) ) : array();
+		$service = $network ? new Service( true ) : acemedia_ai_connection_service();
+		$result = $service->save( $mode, $key, $features, $network );
+		if ( is_wp_error( $result ) ) { wp_send_json_error( array( 'message' => $result->get_error_message() ) ); }
+		$message = is_string( $result ) ? $result : 'Connection settings saved. No inference request was made.';
+		if ( $service->subscription_key_missing( $network ) ) { $message = 'Saved. Images and voice are ticked but need an OpenAI API key alongside the ChatGPT sign-in: add one above and save again.'; }
+		wp_send_json_success( array( 'message' => $message, 'reload' => true ) );
+	}
+	public static function assets( $hook ) {
+		if ( false === strpos( $hook, 'acemedia-ai-connection' ) ) { return; }
+		if ( file_exists( ACECRAWL_PATH . 'build/savebar.js' ) ) {
+			wp_register_script( 'acecrawl-savebar', ACECRAWL_URL . 'build/savebar.js', array( 'jquery' ), ACECRAWL_VERSION, true );
+			wp_enqueue_script( 'acecrawl-savebar' );
+		}
+	}
 	public static function register() {
 		add_action( 'admin_menu', static function () {
 			add_options_page( 'Ace AI connection', 'Ace AI connection', 'manage_options', 'acemedia-ai-connection', array( __CLASS__, 'render' ) );
@@ -10,6 +41,8 @@ final class Admin {
 			add_submenu_page( 'settings.php', 'Ace AI connection', 'Ace AI connection', 'manage_network_options', 'acemedia-ai-connection', array( __CLASS__, 'render' ) );
 		} );
 		add_action( 'wp_ajax_acemedia_ai_codex_status', array( __CLASS__, 'ajax_codex_status' ) );
+		add_action( 'admin_enqueue_scripts', array( __CLASS__, 'assets' ) );
+		add_action( 'admin_init', array( __CLASS__, 'savebar_save' ) );
 	}
 	/** Polled by the sign-in screen until the device code is approved; the service saves the record itself. */
 	public static function ajax_codex_status() {
@@ -99,7 +132,7 @@ final class Admin {
 		<?php if ( ! empty( $status['account_label'] ) ) { ?><p>Connected account: <?php echo esc_html( $status['account_label'] ); ?>. Model: <?php echo esc_html( $status['model'] ?: ( 'codex' === $status['provider'] ? 'Codex default' : 'Choose a model' ) ); ?>.</p><?php } ?>
 		<?php self::codex_section( $service, $network, is_array( $record ) ? $record : array() ); ?>
 		<h2>Connection mode</h2>
-		<form method="post">
+		<form method="post" data-ace-savebar="admin-post" data-ace-savebar-autosave="0" data-ace-savebar-reload="1">
 		<?php wp_nonce_field( 'acemedia-ai-connection-' . ( $network ? 'network' : 'site' ) ); ?>
 		<p><label for="ace-ai-mode">Connection</label><br><select id="ace-ai-mode" name="connection_mode">
 		<?php if ( is_multisite() && ! $network ) { ?><option value="inherit" <?php selected( $mode, 'inherit' ); ?>>Use the network connection</option><?php } ?>
@@ -114,7 +147,7 @@ final class Admin {
 		<label style="display:block"><input type="checkbox" name="features[]" value="<?php echo esc_attr( $feature ); ?>" <?php checked( $signed_in && 'text' === $feature ? true : in_array( $feature, $features, true ) ); disabled( $signed_in && 'text' === $feature ); ?>> <?php echo esc_html( $label ); ?><?php echo $signed_in && 'text' === $feature ? ' (from the ChatGPT sign-in)' : ''; ?></label>
 		<?php } ?></fieldset>
 		<p>Switching off or choosing inheritance removes this scope’s stored key. It does not revoke the key at OpenAI. A missing or expired override never falls back to another account.</p>
-		<?php submit_button( 'Save connection settings' ); ?></form>
+		<noscript><?php submit_button( 'Save connection settings' ); ?></noscript></form>
 		<details><summary>Alternative: import a credential file from the sign-in helper</summary>
 		<p>For an open-source installation without a Codex runner, complete sign-in on the computer running your browser, then import its protected credential file here. This is a separate route from a registered commercial website callback.</p>
 		<p>Host ID: <code><?php echo esc_html( $service->host_id() ); ?></code></p>

@@ -51,7 +51,7 @@ jobs:
             json-diagnostics legacy-prefix multisite-retention-cache multisite-seo-cache \
             multisite-sitemap-cache orphan-reachability retention-dated-traffic \
             retention-event-provider retention-evidence retention-snapshot \
-            retention-worker-recovery review-access search-console seasonal-window \
+            retention-worker-recovery review-access savebar-settings search-console seasonal-window \
             shared-ai-codex shared-ai-connection shared-ai-subscription shared-ai-wordpress \
             sheets-export sheets-schedule sheets-snapshot-api sitemap-metadata-atomic \
             sql-constant stream-write-diagnostics timing-suggestions title-ellipsis \

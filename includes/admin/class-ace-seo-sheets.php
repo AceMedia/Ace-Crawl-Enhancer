@@ -82,6 +82,9 @@ class AceCrawlSheets {
             $input['key'] = 'invalid';
         }
         $msg = self::save_settings( $input );
+        if ( ! empty( $_POST['acecrawl_json'] ) ) {
+            wp_send_json_success( array( 'message' => $msg, 'reload' => true ) );
+        }
         set_transient( 'acecrawl_retention_msg_' . get_current_user_id(), $msg, 60 );
         wp_safe_redirect( admin_url( 'admin.php?page=acecrawl-settings#retention/retention-sheets' ) );
         exit;
@@ -128,11 +131,12 @@ class AceCrawlSheets {
         if ( ! current_user_can( 'manage_options' ) ) {
             return;
         }
-        echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">';
+        echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '" data-ace-savebar="admin-post" data-ace-savebar-autosave="0" data-ace-savebar-reload="1">';
         wp_nonce_field( 'acecrawl_sheets_settings' );
         echo '<input type="hidden" name="action" value="acecrawl_sheets_settings">';
+        echo '<noscript><p><button class="button">Save and check access</button></p></noscript>';
         self::render_fields( false );
-        echo '<p><button class="button">Save and check access</button></p></form>';
+        echo '</form>';
         if ( class_exists( 'AceCrawlSheetsSchedule' ) ) {
             AceCrawlSheetsSchedule::render_settings();
         }

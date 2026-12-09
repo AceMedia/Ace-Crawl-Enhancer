@@ -444,7 +444,7 @@ class AceCrawlWhiteHat {
             'enabled' => 'bool', 'post_types' => 'key', 'provider' => 'key', 'model' => 'text', 'api_key' => 'text',
             'bet_links' => 'textarea', 'allowed_links' => 'textarea', 'keywords' => 'textarea', 'cta_patterns' => 'textarea',
             'instruction' => 'textarea', 'bet_blocks' => 'text', 'event_attr' => 'text', 'grace_hours' => 'int', 'max_chars' => 'int',
-            'check_ids' => 'text',
+            'check_ids' => 'text', 'acecrawl_json' => 'bool',
         ) );
         $current = get_option( self::OPTION, array() );
         $current = is_array( $current ) ? $current : array();
@@ -478,6 +478,9 @@ class AceCrawlWhiteHat {
             }
             $msg .= sprintf( ' Checked %d post(s).', count( $ids ) );
         }
+        if ( ! empty( $in['acecrawl_json'] ) ) {
+            wp_send_json_success( array( 'message' => $msg, 'reload' => true ) );
+        }
         set_transient( 'acecrawl_whitehat_msg_' . get_current_user_id(), $msg, 60 );
         wp_safe_redirect( admin_url( 'admin.php?page=acecrawl-whitehat' ) );
         exit;
@@ -509,9 +512,10 @@ class AceCrawlWhiteHat {
                 <p><?php foreach ( self::labels() as $k => $l ) { echo esc_html( $l ) . ': <strong>' . esc_html( number_format_i18n( $c[ $k ] ) ) . '</strong> &nbsp; '; } ?>
                 <a href="<?php echo esc_url( admin_url( 'edit.php?post_type=post&acecrawl_wh=no' ) ); ?>">List posts that are not white hat</a></p>
             <?php endif; ?>
-            <form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+            <form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" data-ace-savebar="admin-post" data-ace-savebar-autosave="0" data-ace-savebar-reload="1">
                 <?php wp_nonce_field( 'acecrawl_whitehat_save' ); ?>
                 <input type="hidden" name="action" value="acecrawl_whitehat_save">
+                <noscript><p><button class="button button-primary">Save</button></p></noscript>
                 <table class="form-table" style="max-width:1000px"><tbody>
                     <tr><th scope="row">On</th><td><label><input type="checkbox" name="enabled" value="1" <?php checked( ! empty( $o['enabled'] ) ); ?>> Assess white hat status</label></td></tr>
                     <tr><th scope="row">Post types</th><td><?php foreach ( get_post_types( array( 'public' => true ), 'objects' ) as $pt ) : if ( 'attachment' === $pt->name ) { continue; } ?>
@@ -533,7 +537,6 @@ class AceCrawlWhiteHat {
                     </td></tr>
                     <tr><th scope="row">Check now</th><td><input type="text" name="check_ids" class="regular-text" placeholder="Post IDs, comma separated (up to 20)"><p class="description">Checked when you save, ignoring the unchanged-content shortcut. For many posts use <code>wp ace-crawl whitehat check</code>.</p></td></tr>
                 </tbody></table>
-                <p><button class="button button-primary">Save</button></p>
             </form>
         </div>
         <?php
