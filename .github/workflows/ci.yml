@@ -47,7 +47,7 @@ jobs:
         run: |
           status=0
           for name in \
-            aggregate-views assets-buffer core-breadcrumbs export-retention-context \
+            abilities aggregate-views assets-buffer core-breadcrumbs export-retention-context \
             json-diagnostics legacy-prefix multisite-retention-cache multisite-seo-cache \
             multisite-sitemap-cache orphan-reachability retention-dated-traffic \
             retention-event-provider retention-evidence retention-snapshot \
