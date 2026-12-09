@@ -36,3 +36,31 @@
                 el.innerHTML = '<p class="description">Could not load search performance.</p>';
             });
         })();
+(function() {
+            var el = document.getElementById('ace-gsc-perf');
+            if (!el || typeof acecrawlAdmin === 'undefined' || !acecrawlAdmin.restUrl) { return; }
+            var box = document.createElement('div');
+            box.id = 'ace-gsc-index';
+            box.style.marginTop = '10px';
+            box.innerHTML = '<p class="description">Checking index status...</p>';
+            el.parentNode.appendChild(box);
+            var esc = function(s) { var d = document.createElement('div'); d.textContent = (s == null ? '' : String(s)); return d.innerHTML; };
+            fetch(acecrawlAdmin.restUrl + 'google/search-console/inspect', {
+                method: 'POST',
+                headers: { 'X-WP-Nonce': acecrawlAdmin.nonce, 'Content-Type': 'application/json' },
+                body: JSON.stringify({ url: el.getAttribute('data-url') })
+            }).then(function(r) { return r.json().then(function(d) { return { ok: r.ok, d: d }; }); }).then(function(res) {
+                var d = res.d;
+                if (!res.ok || !d || d.connected === false) {
+                    box.innerHTML = '<p class="description">' + esc((d && d.message) || 'Index status is unavailable.') + '</p>';
+                    return;
+                }
+                var html = '<p style="margin:0 0 4px;"><strong>Index status</strong></p><ul style="margin:0;list-style:none;padding:0;">' +
+                    '<li>Verdict: <strong>' + esc(d.verdict || 'Unknown') + '</strong></li>' +
+                    '<li>Coverage: <strong>' + esc(d.coverageState || 'Unknown') + '</strong></li>';
+                if (d.lastCrawlTime) { html += '<li>Last crawl: <strong>' + esc(d.lastCrawlTime) + '</strong></li>'; }
+                box.innerHTML = html + '</ul>';
+            }).catch(function() {
+                box.innerHTML = '<p class="description">Could not load index status.</p>';
+            });
+        })();

@@ -9,6 +9,10 @@
  * happens on a front-end render path - reads are lazy (REST/AJAX/CLI only)
  * and cached in transients.
  *
+ * Site Kit grants the full webmasters scope, which covers sitemaps list/submit and
+ * URL Inspection. Failures carry a stable 'reason' (scope_missing, forbidden,
+ * url_not_in_property, quota, api_error) so the UI can explain them.
+ *
  * @package AceCrawlEnhancer
  */
 
@@ -22,6 +26,7 @@ class AceCrawlSearchConsole {
     const TTL_SITEMAPS = 600;        // 10 minutes.
     const TTL_INSPECT  = 3600;       // 1 hour.
     const TTL_METRICS  = 21600;      // 6 hours.
+    const TTL_QUOTA    = 300;        // Back off for 5 minutes after Google reports quota exhausted.
 
     /**
      * Register REST routes.
@@ -80,11 +85,12 @@ class AceCrawlSearchConsole {
         }
 
         $token = AceCrawlSiteKit::get_access_token( $scopes );
-        if ( is_wp_error( $token ) ) {
-            return $token;
-        }
-        if ( empty( $token ) ) {
-            return new WP_Error( 'sitekit_no_token', 'No valid Site Kit OAuth token is available.' );
+        if ( is_wp_error( $token ) || empty( $token ) ) {
+            return new WP_Error(
+                'sitekit_no_token',
+                'Site Kit has not granted the Google permission this needs. Reconnect Search Console in Site Kit and approve access.',
+                array( 'reason' => 'scope_missing' )
+            );
         }
 
         $headers = array(
@@ -126,10 +132,82 @@ class AceCrawlSearchConsole {
 
         if ( $http_code < 200 || $http_code >= 300 ) {
             $message = $body['error']['message'] ?? ( 'Google API request failed with HTTP ' . $http_code . '.' );
-            return new WP_Error( $error_code, $message, array( 'status' => $http_code ) );
+            $signals = $message . ' ' . ( $body['error']['status'] ?? '' );
+            foreach ( (array) ( $body['error']['errors'] ?? array() ) as $err ) {
+                $signals .= ' ' . ( $err['reason'] ?? '' );
+            }
+            $reason  = self::classify_error( $http_code, $signals );
+            $friendly = self::reason_message( $reason );
+            return new WP_Error(
+                $error_code,
+                '' !== $friendly ? $friendly : $message,
+                array(
+                    'status' => $http_code,
+                    'reason' => $reason,
+                )
+            );
         }
 
         return is_array( $body ) ? $body : array();
+    }
+
+    /**
+     * Map a Google API failure to a stable reason code.
+     *
+     * @param int    $http_code HTTP status.
+     * @param string $message   Google's error message.
+     * @return string scope_missing|url_not_in_property|forbidden|quota|api_error
+     */
+    public static function classify_error( $http_code, $message = '' ) {
+        $http_code = (int) $http_code;
+        $message   = strtolower( (string) $message );
+
+        if ( 429 === $http_code || false !== strpos( $message, 'quota' ) || false !== strpos( $message, 'ratelimit' ) || false !== strpos( $message, 'resource_exhausted' ) ) {
+            return 'quota';
+        }
+        if ( 401 === $http_code || false !== strpos( $message, 'insufficient authentication scopes' ) ) {
+            return 'scope_missing';
+        }
+        if ( 403 === $http_code ) {
+            if ( false !== strpos( $message, 'not part of' ) || false !== strpos( $message, 'not own' ) ) {
+                return 'url_not_in_property';
+            }
+            return 'forbidden';
+        }
+        return 'api_error';
+    }
+
+    /**
+     * Admin-facing text for a reason code, or '' to keep Google's own message.
+     */
+    public static function reason_message( $reason ) {
+        $messages = array(
+            'scope_missing'       => 'Site Kit has not granted the Google permission this needs. Reconnect Search Console in Site Kit and approve access.',
+            'forbidden'           => 'Google refused the request. The Site Kit Google account may not have access to this Search Console property.',
+            'url_not_in_property' => 'This URL is not part of the connected Search Console property.',
+            'quota'               => 'Google Search Console quota is used up for now. Try again later.',
+        );
+        return $messages[ $reason ] ?? '';
+    }
+
+    /**
+     * True when the URL belongs to the property (URL-prefix or sc-domain: type).
+     */
+    public static function url_in_property( $url, $property ) {
+        if ( 0 === strpos( $property, 'sc-domain:' ) ) {
+            $domain = strtolower( substr( $property, 10 ) );
+            $host   = strtolower( (string) wp_parse_url( $url, PHP_URL_HOST ) );
+            return '' !== $host && ( $host === $domain || substr( $host, -strlen( '.' . $domain ) ) === '.' . $domain );
+        }
+        $u = wp_parse_url( $url );
+        $p = wp_parse_url( $property );
+        if ( empty( $u['host'] ) || empty( $p['host'] ) ) {
+            return false;
+        }
+        if ( strtolower( $u['scheme'] ?? '' ) !== strtolower( $p['scheme'] ?? '' ) || strtolower( $u['host'] ) !== strtolower( $p['host'] ) || ( $u['port'] ?? 0 ) !== ( $p['port'] ?? 0 ) ) {
+            return false;
+        }
+        return 0 === strpos( $u['path'] ?? '/', $p['path'] ?? '/' );
     }
 
     /* ---------------------------------------------------------------------
@@ -324,10 +402,19 @@ class AceCrawlSearchConsole {
             return new WP_Error( 'gsc_bad_url', 'A URL to inspect is required.' );
         }
 
+        if ( ! self::url_in_property( $url, $property ) ) {
+            return new WP_Error( 'gsc_url_outside', self::reason_message( 'url_not_in_property' ), array( 'reason' => 'url_not_in_property' ) );
+        }
+
         $cache_key = 'acecrawl_gsc_inspect_' . md5( $property . '|' . $url );
         $cached    = get_transient( $cache_key );
         if ( false !== $cached ) {
             return $cached;
+        }
+
+        $quota_key = 'acecrawl_gsc_quota_' . md5( $property );
+        if ( false !== get_transient( $quota_key ) ) {
+            return new WP_Error( 'gsc_quota', self::reason_message( 'quota' ), array( 'reason' => 'quota' ) );
         }
 
         $body   = array(
@@ -341,6 +428,10 @@ class AceCrawlSearchConsole {
             $body
         );
         if ( is_wp_error( $result ) ) {
+            $data = $result->get_error_data();
+            if ( is_array( $data ) && 'quota' === ( $data['reason'] ?? '' ) ) {
+                set_transient( $quota_key, 1, self::TTL_QUOTA );
+            }
             return $result;
         }
 
@@ -814,11 +905,13 @@ class AceCrawlSearchConsole {
      * Wrap a possible WP_Error into a consistent "not connected" REST shape.
      */
     private function error_response( $error, $extra = array() ) {
+        $data = $error->get_error_data();
         return rest_ensure_response(
             array_merge(
                 array(
                     'connected' => false,
                     'message'   => $error->get_error_message(),
+                    'reason'    => is_array( $data ) && isset( $data['reason'] ) ? $data['reason'] : 'api_error',
                 ),
                 $extra
             )
