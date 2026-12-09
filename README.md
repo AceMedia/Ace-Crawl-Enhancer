@@ -12,7 +12,7 @@
 
 I built Ace Crawl Enhancer to manage WordPress SEO metadata, social previews, crawl settings and sitemap workflows in one place. It is part of my Ace Media plugin suite.
 
-The current source, the latest published [GitHub release](https://github.com/AceMedia/Ace-Crawl-Enhancer/releases/latest) and the WordPress.org review candidate are **1.0.113**. The plugin requires **WordPress 6.0+ and PHP 7.4+** and is tested up to WordPress 7.2. Publishing a GitHub release, updating the review submission and receiving WordPress.org approval are separate steps.
+The current source, the latest published [GitHub release](https://github.com/AceMedia/Ace-Crawl-Enhancer/releases/latest) and the WordPress.org review candidate are **1.0.114**. The plugin requires **WordPress 6.0+ and PHP 7.4+** and is tested up to WordPress 7.2. Publishing a GitHub release, updating the review submission and receiving WordPress.org approval are separate steps.
 
 ## What it does
 
@@ -34,7 +34,7 @@ npm run build
 python3 scripts/build-release.py
 ```
 
-This creates `dist/ace-crawl-enhancer-1.0.113.zip` and its `.zip.sha256` checksum file. The ZIP contains the reviewed runtime files. In WordPress, go to **Plugins → Add New Plugin → Upload Plugin**, choose that ZIP, install it and activate **Ace Crawl Enhancer**. If an older copy is installed, review WordPress's replacement prompt. Use the generated plugin ZIP, rather than GitHub's automatically generated source archive.
+This creates `dist/ace-crawl-enhancer-1.0.114.zip` and its `.zip.sha256` checksum file. The ZIP contains the reviewed runtime files. In WordPress, go to **Plugins → Add New Plugin → Upload Plugin**, choose that ZIP, install it and activate **Ace Crawl Enhancer**. If an older copy is installed, review WordPress's replacement prompt. Use the generated plugin ZIP, rather than GitHub's automatically generated source archive.
 
 Open **Ace SEO → Settings** for site-wide options. Start on a staging site and keep a backup when replacing another SEO plugin. The [developer guide](docs/wiki/Development.md) explains the source and release checks.
 

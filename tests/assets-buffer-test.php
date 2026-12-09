@@ -26,7 +26,8 @@ class WP_Screen { public $base = 'edit'; public $post_type = 'post'; }
 function get_post_types( $args, $output ) { return array( 'post' => (object) array( 'name' => 'post' ), 'page' => (object) array( 'name' => 'page' ) ); }
 function is_post_type_viewable( $type ) { return true; }
 function apply_filters( $tag, $value ) { return isset( $GLOBALS['filters'][ $tag ] ) ? true : $value; }
-function has_action( $hook, $callback = false ) { return false; }
+function has_action( $hook, $callback = false ) { return false === $callback && ! empty( $GLOBALS['hooks'][ $hook ] ); }
+function has_filter( $hook, $callback = false ) { return has_action( $hook, $callback ); }
 function asset_check( $condition, $message ) { if ( ! $condition ) { throw new RuntimeException( $message ); } echo "PASS $message\n"; }
 require dirname( __DIR__ ) . '/includes/class-ace-seo-assets.php';
 require dirname( __DIR__ ) . '/includes/frontend/class-ace-seo-frontend.php';
@@ -60,6 +61,10 @@ $GLOBALS['filters']['acecrawl_clean_head_output'] = true;
 $frontend->maybe_clean_head_output();
 asset_check( isset( $GLOBALS['hooks']['wp_template_enhancement_output_buffer'] ), 'A site can ask for the head to be tidied.' );
 unset( $GLOBALS['hooks']['wp_template_enhancement_output_buffer'], $GLOBALS['filters']['acecrawl_clean_head_output'] );
+$GLOBALS['hooks']['wp_template_enhancement_output_buffer'][] = 'a_page_cache';
+$frontend->maybe_clean_head_output();
+asset_check( 2 === count( $GLOBALS['hooks']['wp_template_enhancement_output_buffer'] ), 'A page that is buffered anyway always has its head tidied.' );
+unset( $GLOBALS['hooks']['wp_template_enhancement_output_buffer'] );
 define( 'SEOPRESS_VERSION', '1' );
 $frontend->maybe_clean_head_output();
 asset_check( isset( $GLOBALS['hooks']['wp_template_enhancement_output_buffer'] ), 'Another SEO plugin makes core buffer the page, and core still owns that buffer.' );

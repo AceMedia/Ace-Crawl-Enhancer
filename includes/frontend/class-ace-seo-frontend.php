@@ -23,9 +23,9 @@ class AceCrawlFrontend {
         // Adjust Jetpack OG tags instead of disabling everything: overwrite the bits we control.
         add_filter('jetpack_open_graph_tags', [$this, 'override_jetpack_og_tags'], 20);
 
-        // Decided once the plugins and theme have hooked up, and before core opens its
-        // template buffer (wp_before_include_template, priority 1000).
-        add_action('template_redirect', [$this, 'maybe_clean_head_output'], 0);
+        // Decided at the last moment before core opens its template buffer (the same action,
+        // priority 1000), so we can see whether anything else has already asked for one.
+        add_action('wp_before_include_template', [$this, 'maybe_clean_head_output'], 999);
     }
 
     /**
@@ -35,6 +35,10 @@ class AceCrawlFrontend {
      * wp_template_enhancement_output_buffer, so hooking it on every request made every page
      * wait for the full document. Our own share tags are already printed early in the head,
      * so on a site with no second source there is nothing to tidy and the page can stream.
+     *
+     * When something else has already asked for the buffer (a page cache, for one) the page
+     * will be held anyway, so there is no streaming to protect and the head is always tidied.
+     * That also covers a theme or site plugin that prints share tags of its own.
      */
     public function maybe_clean_head_output() {
         /**
@@ -42,9 +46,13 @@ class AceCrawlFrontend {
          *
          * Return true when a theme prints its own og:title or og:description.
          *
-         * @param bool $clean True when another known source of share tags is active.
+         * @param bool $clean True when another known source of share tags is active, or the
+         *                    page is being buffered anyway.
          */
-        if ( apply_filters( 'acecrawl_clean_head_output', $this->has_other_share_tag_source() ) ) {
+        $clean = $this->has_other_share_tag_source()
+            || has_filter('wp_template_enhancement_output_buffer')
+            || has_action('wp_finalized_template_enhancement_output_buffer');
+        if ( apply_filters( 'acecrawl_clean_head_output', (bool) $clean ) ) {
             // Priority 5: ahead of a page cache on the same filter (Ace Redis Cache stores at 10 and
             // minifies at 20), whichever plugin hooked first, so the stored copy is the tidied one.
             add_filter('wp_template_enhancement_output_buffer', [$this, 'filter_head_output'], 5);

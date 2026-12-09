@@ -33,7 +33,7 @@ Always escape output at the final rendering boundary. Check [Compatibility](Comp
 
 ## Share tags and the page buffer
 
-Ace Crawl prints its Open Graph and X tags early in the head. It asks WordPress to buffer the page, so that it can remove a second `og:title` or `og:description`, only when another SEO plugin it knows is active. If your theme prints those tags itself, ask for the tidy-up:
+Ace Crawl prints its Open Graph and X tags early in the head. It asks WordPress to buffer the page, so that it can remove a second `og:title` or `og:description`, only when another SEO plugin it knows is active, or when the page is being buffered anyway (by a page cache, for example). If your theme prints those tags itself, ask for the tidy-up:
 
 ```php
 add_filter( 'acecrawl_clean_head_output', '__return_true' );
