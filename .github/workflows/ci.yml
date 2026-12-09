@@ -1,0 +1,112 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  php:
+    name: PHP ${{ matrix.php }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # The lowest version the plugin supports, and a current one.
+        php: ['7.4', '8.4']
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        with:
+          php-version: ${{ matrix.php }}
+          coverage: none
+          tools: none
+
+      - name: Lint the PHP that ships
+        run: |
+          status=0
+          while IFS= read -r file; do
+            php -l "$file" > /dev/null || status=1
+          done < <(python3 -c "import json; print('\n'.join(f for f in json.load(open('scripts/release-files.json')) if f.endswith('.php')))")
+          exit $status
+
+      # Only the tests that stub WordPress themselves. The rest need a WordPress install,
+      # a database or a second plugin, and some of those exit 0 with a notice when they
+      # have none, which would read as a pass here.
+      - name: Standalone PHP tests
+        run: |
+          status=0
+          for name in \
+            aggregate-views assets-buffer core-breadcrumbs export-retention-context \
+            json-diagnostics legacy-prefix multisite-retention-cache multisite-seo-cache \
+            multisite-sitemap-cache orphan-reachability retention-dated-traffic \
+            retention-event-provider retention-evidence retention-snapshot \
+            retention-worker-recovery review-access search-console seasonal-window \
+            shared-ai-codex shared-ai-connection shared-ai-subscription shared-ai-wordpress \
+            sheets-export sheets-schedule sheets-snapshot-api sitemap-metadata-atomic \
+            sql-constant stream-write-diagnostics timing-suggestions title-ellipsis \
+            tracking-data tracking-google tracking
+          do
+            echo "::group::$name"
+            if ! php "tests/$name-test.php" < /dev/null; then
+              echo "::error file=tests/$name-test.php::$name failed"
+              status=1
+            fi
+            echo "::endgroup::"
+          done
+          exit $status
+
+  javascript:
+    name: JavaScript
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+
+      - name: JavaScript tests
+        run: |
+          node tests/aggregate-views-test.js
+          node tests/shared-ai-login-test.mjs
+
+      - name: Check the admin scripts parse
+        run: |
+          for file in assets/js/*.js; do node --check "$file"; done
+
+  release:
+    name: Release package
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+
+      - name: Versions agree
+        run: python3 scripts/check-release.py
+
+      - name: Build the ZIP
+        run: python3 scripts/build-release.py
+
+      - name: Check the ZIP
+        run: |
+          zip=$(ls dist/ace-crawl-enhancer-*.zip)
+          python3 scripts/check-release.py --zip "$zip"
+          python3 tests/release-prefix-test.py "$zip"
