@@ -2,9 +2,9 @@
 Contributors: shanerounce
 Tags: seo, sitemap, schema, yoast, meta
 Requires at least: 6.0
-Tested up to: 7.1
+Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.0.112
+Stable tag: 1.0.113
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -51,6 +51,9 @@ Settings and SEO metadata are stored in WordPress. Optional aggregate view track
 Open an issue at https://github.com/AceMedia/Ace-Crawl-Enhancer/issues using a fictional reproduction. Code contributions are by invitation. GPL rights to use, modify and redistribute still apply.
 
 == Changelog ==
+
+= 1.0.113 =
+* Support WordPress 7.2, which no longer builds XSL stylesheets for sitemaps. The plugin stops using the stylesheet filters that 7.2 deprecates, and the readable sitemap view carries its own base styles so it looks the same as before.
 
 = 1.0.112 =
 * Retain SEO settings, metadata, redirects, analytics and retention history when WordPress deletes the plugin. Remove disposable sitemap leases, cached files, transients and scheduled jobs.

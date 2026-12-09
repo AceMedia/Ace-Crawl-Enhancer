@@ -2332,14 +2332,28 @@ function acecrawl_sitemap_send_response_cache_headers() {
 }
 
 function acecrawl_sitemap_get_human_view_css() {
-    if ( class_exists( 'WP_Sitemaps_Stylesheet' ) ) {
+    // Before WordPress 7.2 core supplies the base CSS and runs wp_sitemaps_stylesheet_css,
+    // which is where acecrawl_sitemap_stylesheet_css() adds the branded header styles.
+    if ( acecrawl_sitemap_core_has_stylesheets() && class_exists( 'WP_Sitemaps_Stylesheet' ) ) {
         $stylesheet = new WP_Sitemaps_Stylesheet();
         if ( method_exists( $stylesheet, 'get_stylesheet_css' ) ) {
             return (string) $stylesheet->get_stylesheet_css();
         }
     }
 
-    return '#sitemap{font-family:Arial,sans-serif;max-width:980px;margin:0 auto;padding:16px}#sitemap__table{width:100%;border-collapse:collapse}#sitemap__table th,#sitemap__table td{border:1px solid #ddd;padding:8px;text-align:left}#sitemap__table thead{background:#f5f5f5}.text{margin:12px 0}';
+    // WordPress 7.2 dropped sitemap stylesheets and that method now returns nothing, so the
+    // readable view carries the same base rules itself and adds the header styles directly.
+    $align = function_exists( 'is_rtl' ) && is_rtl() ? 'right' : 'left';
+    $css   = 'body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Oxygen-Sans,Ubuntu,Cantarell,"Helvetica Neue",sans-serif;color:#444}'
+        . '#sitemap{max-width:980px;margin:0 auto}'
+        . '#sitemap__table{width:100%;border:solid 1px #ccc;border-collapse:collapse}'
+        . '#sitemap__table tr td.loc{direction:ltr}'
+        . '#sitemap__table tr th{text-align:' . $align . '}'
+        . '#sitemap__table tr td,#sitemap__table tr th{padding:10px}'
+        . '#sitemap__table tr:nth-child(odd) td{background-color:#eee}'
+        . 'a:hover{text-decoration:none}';
+
+    return function_exists( 'acecrawl_sitemap_stylesheet_css' ) ? (string) acecrawl_sitemap_stylesheet_css( $css ) : $css;
 }
 
 function acecrawl_sitemap_get_human_theme_stylesheet_links() {
@@ -2741,15 +2755,41 @@ function acecrawl_sitemap_stylesheet_urls( $url, $type ) {
     return home_url( '/?sitemap-stylesheet=index&v=' . ACECRAWL_SITEMAP_POWERTOOLS_VERSION );
 }
 
+/**
+ * Hook one of core's sitemap stylesheet filters, on the WordPress versions that still use them.
+ *
+ * WordPress 7.2 dropped XSL stylesheets from core sitemaps, because browsers are removing XSLT.
+ * From 7.2 the wp_sitemaps_stylesheet_* filters are deprecated and their results ignored, and
+ * a callback left on one logs a deprecation notice on every sitemap request. Before 7.2 they
+ * are still how the stylesheet is kept off the sitemap and how its content is adjusted.
+ *
+ * @param string   $hook     A wp_sitemaps_stylesheet_* filter name.
+ * @param callable $callback Callback.
+ * @param int      $priority Priority.
+ */
+function acecrawl_sitemap_add_stylesheet_filter( $hook, $callback, $priority = 10 ) {
+    if ( acecrawl_sitemap_core_has_stylesheets() ) {
+        add_filter( $hook, $callback, $priority );
+    }
+}
+
+/**
+ * Whether this WordPress still builds XSL stylesheets for core sitemaps (before 7.2).
+ */
+function acecrawl_sitemap_core_has_stylesheets() {
+    $version = function_exists( 'wp_get_wp_version' ) ? wp_get_wp_version() : ( $GLOBALS['wp_version'] ?? '' );
+    return version_compare( (string) $version, '7.2-alpha', '<' );
+}
+
 function acecrawl_sitemap_stylesheet_url( $url ) {
     return false;
 }
-add_filter( 'wp_sitemaps_stylesheet_url', 'acecrawl_sitemap_stylesheet_url' );
+acecrawl_sitemap_add_stylesheet_filter( 'wp_sitemaps_stylesheet_url', 'acecrawl_sitemap_stylesheet_url' );
 
 function acecrawl_sitemap_stylesheet_index_url( $url ) {
     return false;
 }
-add_filter( 'wp_sitemaps_stylesheet_index_url', 'acecrawl_sitemap_stylesheet_index_url' );
+acecrawl_sitemap_add_stylesheet_filter( 'wp_sitemaps_stylesheet_index_url', 'acecrawl_sitemap_stylesheet_index_url' );
 
 function acecrawl_sitemap_get_authors_provider() {
     if ( ! class_exists( 'WP_Sitemaps_Users' ) ) {
@@ -3562,8 +3602,8 @@ function acecrawl_sitemap_replace_stylesheet_header_for_context( $xsl_content, $
 
     return $xsl_content;
 }
-add_filter( 'wp_sitemaps_stylesheet_content', 'acecrawl_sitemap_replace_stylesheet_header' );
-add_filter( 'wp_sitemaps_stylesheet_index_content', 'acecrawl_sitemap_replace_stylesheet_index_header' );
+acecrawl_sitemap_add_stylesheet_filter( 'wp_sitemaps_stylesheet_content', 'acecrawl_sitemap_replace_stylesheet_header' );
+acecrawl_sitemap_add_stylesheet_filter( 'wp_sitemaps_stylesheet_index_content', 'acecrawl_sitemap_replace_stylesheet_index_header' );
 
 function acecrawl_sitemap_fix_stylesheet_namespaces( $xsl_content ) {
     if ( false === strpos( $xsl_content, '<xsl:stylesheet' ) ) {
@@ -3611,8 +3651,8 @@ function acecrawl_sitemap_fix_stylesheet_namespaces( $xsl_content ) {
 
     return $xsl_content;
 }
-add_filter( 'wp_sitemaps_stylesheet_content', 'acecrawl_sitemap_fix_stylesheet_namespaces', 9999 );
-add_filter( 'wp_sitemaps_stylesheet_index_content', 'acecrawl_sitemap_fix_stylesheet_namespaces', 9999 );
+acecrawl_sitemap_add_stylesheet_filter( 'wp_sitemaps_stylesheet_content', 'acecrawl_sitemap_fix_stylesheet_namespaces', 9999 );
+acecrawl_sitemap_add_stylesheet_filter( 'wp_sitemaps_stylesheet_index_content', 'acecrawl_sitemap_fix_stylesheet_namespaces', 9999 );
 
 function acecrawl_sitemap_parse_loc( $loc ) {
     $parsed = array(
@@ -3965,7 +4005,7 @@ XSL;
 
     return $xsl_content;
 }
-add_filter( 'wp_sitemaps_stylesheet_index_content', 'acecrawl_sitemap_index_mark_recent', 20 );
+acecrawl_sitemap_add_stylesheet_filter( 'wp_sitemaps_stylesheet_index_content', 'acecrawl_sitemap_index_mark_recent', 20 );
 
 function acecrawl_sitemap_stylesheet_css( $css ) {
     if ( ! acecrawl_sitemap_is_enabled( 'enable_custom_header' ) ) {
@@ -4014,7 +4054,7 @@ function acecrawl_sitemap_stylesheet_css( $css ) {
 
     return $css . $extra;
 }
-add_filter( 'wp_sitemaps_stylesheet_css', 'acecrawl_sitemap_stylesheet_css' );
+acecrawl_sitemap_add_stylesheet_filter( 'wp_sitemaps_stylesheet_css', 'acecrawl_sitemap_stylesheet_css' );
 
 if ( defined( 'WP_CLI' ) && WP_CLI ) {
     WP_CLI::add_command( 'ace-sitemap-powertools check', 'acecrawl_sitemap_cli_check' );
