@@ -80,6 +80,7 @@
   "includes/admin/views/retention-queue.php",
   "includes/admin/views/retention-settings.php",
   "includes/admin/views/settings.php",
+  "includes/class-ace-seo-abilities.php",
   "includes/class-ace-seo-activator.php",
   "includes/class-ace-seo-aggregate-views.php",
   "includes/class-ace-seo-assets.php",

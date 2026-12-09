@@ -14,6 +14,8 @@ if ( file_exists( ACECRAWL_PATH . 'compat/legacy-names.php' ) ) {
 // acecrawl-source-only:end
 require_once ACECRAWL_PATH . 'includes/class-ace-seo-assets.php';
 require_once ACECRAWL_PATH . 'includes/class-ace-seo-input.php';
+require_once ACECRAWL_PATH . 'includes/class-ace-seo-abilities.php';
+AceCrawlAbilities::init();
 require_once ACECRAWL_PATH . 'includes/shared-ai/bootstrap.php';
 require_once ACECRAWL_PATH . 'includes/ace-seo-discourage.php';
 require_once ACECRAWL_PATH . 'includes/ace-sitemap-powertools.php';
@@ -1346,13 +1348,26 @@ class AceCrawlEnhancer {
             return new WP_Error('invalid_post', 'Post not found', ['status' => 404]);
         }
         
-        $analysis = [
+        return rest_ensure_response($this->analyze_post($post_id));
+    }
+
+    /**
+     * Scores and recommendations for a post. Shared by REST and the Abilities API.
+     *
+     * @return array|null Null when the post does not exist.
+     */
+    public function analyze_post($post_id) {
+        $post = get_post($post_id);
+
+        if (!$post) {
+            return null;
+        }
+
+        return [
             'seo_score' => $this->calculate_seo_score($post),
             'readability_score' => $this->calculate_readability_score($post),
             'recommendations' => $this->get_seo_recommendations($post),
         ];
-        
-        return rest_ensure_response($analysis);
     }
     
     /**
