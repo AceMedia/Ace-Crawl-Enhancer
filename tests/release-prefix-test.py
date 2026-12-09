@@ -29,6 +29,10 @@ with ZipFile(archive) as release:
             errors.append(f'{name}: old asset handle {match[1]}')
         for match in re.finditer(r'''\b(?:wp_create_nonce|wp_verify_nonce|wp_nonce_field|check_ajax_referer|check_admin_referer)\s*\([^;\n]*?['"](ace_(?:seo|sitemap)_[^'"]+)['"]''', text):
             errors.append(f'{name}: old nonce identifier {match[1]}')
+        for match in re.finditer(r'''\b(?:add_meta_box|wp_add_dashboard_widget|wp_nonce_field|wp_create_nonce|check_ajax_referer|check_admin_referer|WP_Error)\s*\(\s*['"]((?:ace_|ace-)[^'"]*)['"]''', text):
+            errors.append(f'{name}: short plugin or shared-library identifier {match[1]}')
+        for match in re.finditer(r'''\b(?:add_options_page|add_submenu_page)\s*\([^;]*?['"](ace-ai-[^'"]*)['"]''', text):
+            errors.append(f'{name}: short shared admin page slug {match[1]}')
         for match in re.finditer(r'''['"]((?:assets|includes)/(?:[A-Za-z0-9_.-]+/)*[A-Za-z0-9_.-]+\.(?:php|js|css))['"]''', text):
             if match[1] not in entries:
                 errors.append(f'{name}: missing packaged asset {match[1]}')
@@ -40,10 +44,15 @@ with ZipFile(archive) as release:
     names = entries['includes/acecrawl-names.php'].decode()
     if "'meta'      => '_acecrawl_'" not in names or "'plan'      => 'acecrawl_plan'" not in names:
         errors.append('Stored data names are not the acecrawl ones')
+    bootstrap = entries['includes/shared-ai/bootstrap.php'].decode()
+    if re.search(r'''\bfunction\s+ace_ai_|\$GLOBALS\[['"]ace_ai_bundles['"]\]\[''', bootstrap):
+        errors.append('A plugin-owned short global accessor or unconditional legacy bundle registration was introduced')
     old_data = re.compile(r'''_ace_seo_|(?<![A-Za-z0-9_$-])ace_seo_|(?<![A-Za-z0-9_$-])ace_retention_|ace-seo/|page=ace-seo|(?<![A-Za-z0-9_$-])ace_ai_bundles|aceSeo[A-Z]|aceSEO''')
     for name, content in entries.items():
         if name.endswith(('.php', '.js', '.json')) and not name.endswith('.asset.php'):
             for match in old_data.finditer(content.decode()):
+                if name == 'includes/shared-ai/bootstrap.php' and match[0] == 'ace_ai_bundles':
+                    continue  # The already-loaded external library owns this registry.
                 errors.append(f'{name}: old stored-data or interface name {match[0]}')
     if 'ACE_SEO_Performance' in runtime:
         errors.append('Frontend cached metadata still calls the old class')

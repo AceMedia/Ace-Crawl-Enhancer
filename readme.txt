@@ -4,7 +4,7 @@ Tags: seo, sitemap, schema, yoast, meta
 Requires at least: 6.0
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 1.0.111
+Stable tag: 1.0.112
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -51,6 +51,15 @@ Settings and SEO metadata are stored in WordPress. Optional aggregate view track
 Open an issue at https://github.com/AceMedia/Ace-Crawl-Enhancer/issues using a fictional reproduction. Code contributions are by invitation. GPL rights to use, modify and redistribute still apply.
 
 == Changelog ==
+
+= 1.0.112 =
+* Retain SEO settings, metadata, redirects, analytics and retention history when WordPress deletes the plugin. Remove disposable sitemap leases, cached files, transients and scheduled jobs.
+* Give the editor meta boxes and shared AI admin identifiers distinct prefixes. Existing shared connection settings keep their stored names. Older companion libraries use one elected bundle in either plugin load order.
+* Limit legacy sitemap cache cleanup to recognised cache hashes and validate malformed editor and export inputs before use.
+* Stop holding every page in a buffer. Share tags now print early in the head, and the page is buffered to remove duplicate share tags only when another SEO plugin is active or the `acecrawl_clean_head_output` filter asks for it. Thanks to [Faisal Ahammad](https://github.com/faisalahammad) for the proposal.
+* Explain Search Console failures (sign-in not accepted, no access to the property, address outside the property, quota spent), pause requests for ten minutes once Google reports the quota is spent, and add a "Check index status" button to the editor for administrators. Thanks to [Faisal Ahammad](https://github.com/faisalahammad) for the proposal.
+* Show the Ace Crawl breadcrumb trail in the WordPress 7.0 Breadcrumbs block, so the visible trail matches the structured data. Thanks to [Faisal Ahammad](https://github.com/faisalahammad) for the contribution.
+* Register three read-only abilities with the WordPress Abilities API (6.9 and later): post analysis, image alt coverage and the orphan page report. Thanks to [Faisal Ahammad](https://github.com/faisalahammad) for the contribution.
 
 = 1.0.111 =
 * Pass the metadata key names in the queries corrected in 1.0.110 as prepared values.

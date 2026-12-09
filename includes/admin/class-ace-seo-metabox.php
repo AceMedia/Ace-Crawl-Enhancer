@@ -56,7 +56,7 @@ class AceCrawlMetabox {
             }
             
             add_meta_box(
-                'ace-seo-metabox',
+                'acecrawl-metabox',
                 'Ace SEO',
                 array( $this, 'render_metabox' ),
                 $post_type,
@@ -67,7 +67,7 @@ class AceCrawlMetabox {
             // Add AI Analysis sidebar metabox
             if ( AceCrawlApiHelper::is_ai_enabled() ) {
                 add_meta_box(
-                    'ace-seo-ai-analysis',
+                    'acecrawl-ai-analysis',
                     'AI Content Analysis',
                     array( $this, 'render_ai_analysis_metabox' ),
                     $post_type,
@@ -81,7 +81,7 @@ class AceCrawlMetabox {
             // data lazily over REST so nothing calls Google on the page-load render path.
             if ( class_exists( 'AceCrawlSearchConsole' ) && AceCrawlSearchConsole::is_ready() ) {
                 add_meta_box(
-                    'ace-seo-search-performance',
+                    'acecrawl-search-performance',
                     'Search performance',
                     array( $this, 'render_search_performance_metabox' ),
                     $post_type,
@@ -258,9 +258,13 @@ class AceCrawlMetabox {
                 $input_name = 'yoast_wpseo_' . $field_key;
                 
                 if ( isset( $_POST[ $input_name ] ) ) {
+                    // An unexpected list must not overwrite an existing URL.
+                    if ( 'url' === $field_config['type'] && ! is_string( $_POST[ $input_name ] ) ) {
+                        continue;
+                    }
                     // URLs keep their percent-encoding; every other type is cleaned as text first.
                     $value = 'url' === $field_config['type']
-                        ? esc_url_raw( trim( (string) wp_unslash( $_POST[ $input_name ] ) ) )
+                        ? esc_url_raw( trim( wp_unslash( $_POST[ $input_name ] ) ) )
                         : map_deep( wp_unslash( $_POST[ $input_name ] ), 'sanitize_textarea_field' );
                     
                     // Sanitize based on field type

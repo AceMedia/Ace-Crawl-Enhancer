@@ -105,6 +105,8 @@ class AceCrawlPostColumns {
         // The list screen's own query string: parsed, then every value cleaned before use.
         wp_parse_str( isset( $_POST['q'] ) && is_string( $_POST['q'] ) ? wp_unslash( $_POST['q'] ) : '', $params );
         $params = map_deep( $params, 'sanitize_text_field' );
+        $orderby = is_string( $params['orderby'] ?? null ) ? sanitize_key( $params['orderby'] ) : '';
+        $order = is_string( $params['order'] ?? null ) ? strtoupper( $params['order'] ) : '';
         $post_type = sanitize_key( $params['post_type'] ?? 'post' );
         $type_obj  = get_post_type_object( $post_type );
 
@@ -120,8 +122,8 @@ class AceCrawlPostColumns {
             'posts_per_page'      => self::EXPORT_BATCH,
             'paged'               => $batch,
             'fields'              => 'ids',
-            'orderby'             => 'id' === strtolower( (string) ( $params['orderby'] ?? '' ) ) ? 'ID' : ( sanitize_key( $params['orderby'] ?? 'date' ) ?: 'date' ),
-            'order'               => 'asc' === strtolower( (string) ( $params['order'] ?? '' ) ) ? 'ASC' : 'DESC',
+            'orderby'             => 'id' === $orderby ? 'ID' : ( $orderby ?: 'date' ),
+            'order'               => 'ASC' === $order ? 'ASC' : 'DESC',
             'ignore_sticky_posts' => true,
             'suppress_filters'    => false,
             'acecrawl_export'      => true,

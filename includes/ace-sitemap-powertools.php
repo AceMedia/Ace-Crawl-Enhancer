@@ -1662,7 +1662,11 @@ function acecrawl_sitemap_purge_cache() {
         return;
     }
 
-    $wpdb->query( "DELETE FROM {$wpdb->options} WHERE option_name LIKE 'acecrawl_sitemap_cache_%'" );
+    $wpdb->query( $wpdb->prepare(
+        "DELETE FROM {$wpdb->options} WHERE option_name LIKE %s AND option_name REGEXP %s",
+        $wpdb->esc_like( 'acecrawl_sitemap_cache_' ) . '%',
+        '^acecrawl_sitemap_cache_[0-9a-f]{32}$'
+    ) );
     acecrawl_sitemap_bump_cache_version();
 }
 
@@ -1684,12 +1688,17 @@ function acecrawl_sitemap_gc_option_cache() {
         return 0;
     }
 
-    $batch       = 1000;
     $max_batches = 50; // hard cap: at most 50k rows per run, keeps locks/runtime bounded
     $deleted     = 0;
 
+    // Match the hashed legacy key format. The active cache-version option shares its prefix.
+    $sql = $wpdb->prepare(
+        "DELETE FROM {$wpdb->options} WHERE option_name LIKE %s AND option_name REGEXP %s LIMIT 1000",
+        $wpdb->esc_like( 'acecrawl_sitemap_cache_' ) . '%',
+        '^acecrawl_sitemap_cache_[0-9a-f]{32}$'
+    );
     for ( $i = 0; $i < $max_batches; $i++ ) {
-        $rows = $wpdb->query( "DELETE FROM {$wpdb->options} WHERE option_name LIKE 'acecrawl_sitemap_cache_%' LIMIT {$batch}" );
+        $rows = $wpdb->query( $sql ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- Prepared once above for this bounded batch loop.
         if ( ! $rows ) {
             break;
         }

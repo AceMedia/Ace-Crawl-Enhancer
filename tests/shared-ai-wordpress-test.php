@@ -8,7 +8,7 @@ $s = new AceMedia\SharedAI\V1\Service();
 check( 'unmanaged' === $s->status()['status'], 'No automatic connection or consent on upgrade' );
 check( true === $s->save( 'wordpress', '', array( 'text' ) ), 'Explicit core connection saves without a plugin key' );
 $messages = array( array( 'role' => 'system', 'content' => 'Write plainly.' ), array( 'role' => 'user', 'content' => 'A title' ) );
-check( 'ace_ai_wordpress_unavailable' === $s->subscription_text( $messages )->code, 'Older WordPress fails safely without direct fallback' );
+check( 'acemedia_ai_wordpress_unavailable' === $s->subscription_text( $messages )->code, 'Older WordPress fails safely without direct fallback' );
 if ( ! function_exists( 'wp_ai_client_prompt' ) ) {
     function wp_ai_client_prompt( $messages = null ) { $GLOBALS['core_messages'] = $messages; return new Ace_Core_Prompt_Test(); }
     function wp_supports_ai() { return $GLOBALS['core_enabled']; }
@@ -19,7 +19,7 @@ class Ace_Core_Prompt_Test {
     public function generate_text() { ++$GLOBALS['core_calls']; if ( $GLOBALS['core_throw'] ) { throw new RuntimeException( 'secret provider error' ); } return $GLOBALS['core_result']; }
 }
 $GLOBALS['core_enabled'] = true; $GLOBALS['core_supported'] = false; $GLOBALS['core_calls'] = 0; $GLOBALS['core_throw'] = false;
-check( 'ace_ai_wordpress_unconfigured' === $s->subscription_text( $messages )->code, 'Missing provider does not generate or fall back' );
+check( 'acemedia_ai_wordpress_unconfigured' === $s->subscription_text( $messages )->code, 'Missing provider does not generate or fall back' );
 check( 0 === $GLOBALS['core_calls'], 'Support check makes no generation request' );
 $GLOBALS['core_supported'] = true; $GLOBALS['core_result'] = 'Useful title';
 check( 'Useful title' === $s->subscription_text( $messages )['message'], 'Configured core provider supplies text' );
@@ -28,14 +28,14 @@ check( array( array( 'role' => 'user', 'parts' => array( array( 'type' => 'text'
 $GLOBALS['core_result'] = new WP_Error( 'provider_failed', 'Failed' );
 check( 'provider_failed' === $s->subscription_text( $messages )->code, 'Core provider error is returned without another provider' );
 $GLOBALS['core_throw'] = true;
-check( 'ace_ai_wordpress_failed' === $s->subscription_text( $messages )->code, 'Provider exception becomes a safe error' );
+check( 'acemedia_ai_wordpress_failed' === $s->subscription_text( $messages )->code, 'Provider exception becomes a safe error' );
 $GLOBALS['core_throw'] = false; $GLOBALS['core_result'] = '';
-check( 'ace_ai_response_failed' === $s->subscription_text( $messages )->code, 'Empty success is rejected' );
+check( 'acemedia_ai_response_failed' === $s->subscription_text( $messages )->code, 'Empty success is rejected' );
 $GLOBALS['core_enabled'] = false;
-check( 'ace_ai_wordpress_unavailable' === $s->subscription_text( $messages )->code, 'Core environment disable is honoured' );
+check( 'acemedia_ai_wordpress_unavailable' === $s->subscription_text( $messages )->code, 'Core environment disable is honoured' );
 $GLOBALS['core_enabled'] = true;
 check( true === $s->save( 'wordpress', '', array( 'images' ) ), 'Unsupported feature does not imply text consent' );
-check( 'ace_ai_feature_disabled' === $s->subscription_text( $messages )->code, 'Unticked text prevents generation' );
+check( 'acemedia_ai_feature_disabled' === $s->subscription_text( $messages )->code, 'Unticked text prevents generation' );
 check( is_wp_error( $s->api_key( 'images', 'legacy-key' ) ), 'Core mode cannot leak into an old image API connection' );
 check( true === $s->save( 'disabled', '', array() ), 'Disabled remains an explicit stop' );
 check( ! $s->subscription_selected(), 'Disabled never selects core automatically' );
