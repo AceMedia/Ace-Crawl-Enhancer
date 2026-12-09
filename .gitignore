@@ -59,7 +59,6 @@ Desktop.ini
 CLAUDE.local.md
 .codex/
 
-# Local release artifacts and private working instructions
+# Local release artifacts and private working instructions (shared rules live in AGENTS.md)
 /dist/
-AGENTS.md
-CLAUDE.md
+AGENTS.local.md
