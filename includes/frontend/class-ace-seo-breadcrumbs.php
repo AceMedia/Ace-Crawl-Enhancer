@@ -11,6 +11,94 @@ if (!defined('ABSPATH')) {
 }
 
 class AceCrawl_Breadcrumbs {
+    /** @var array|null Settings and context of the core Breadcrumbs block being rendered. */
+    private static $core_block = null;
+
+    /**
+     * Let the WordPress 7.0 Breadcrumbs block show the same trail as the plugin's
+     * BreadcrumbList schema. The hooks do nothing before 7.0, where the block does not exist.
+     */
+    public static function init() {
+        add_filter('render_block_context', [__CLASS__, 'remember_core_block'], 10, 2);
+        add_filter('block_core_breadcrumbs_items', [__CLASS__, 'sync_core_items']);
+    }
+
+    /**
+     * Keep the block's own settings and context, because the items filter does not receive them.
+     *
+     * @param array $context      Block context.
+     * @param array $parsed_block Parsed block.
+     * @return array
+     */
+    public static function remember_core_block($context, $parsed_block) {
+        if (is_array($parsed_block) && 'core/breadcrumbs' === ($parsed_block['blockName'] ?? '')) {
+            self::$core_block = [
+                'attrs'   => (array) ($parsed_block['attrs'] ?? []),
+                'context' => (array) $context,
+            ];
+        }
+
+        return $context;
+    }
+
+    /**
+     * Swap the core block's trail for the plugin trail, in the shape core expects.
+     *
+     * Core keeps the current item last and without a url. The core trail is kept in editor previews,
+     * which have no real page request, and for a block that shows another post (a Query Loop).
+     *
+     * @param array $core_items Items built by core.
+     * @return array
+     */
+    public static function sync_core_items($core_items) {
+        $block            = self::$core_block;
+        self::$core_block = null;
+
+        if (!is_array($core_items) || null === $block || is_admin() || (defined('REST_REQUEST') && REST_REQUEST)) {
+            return $core_items;
+        }
+
+        $post_id = (int) ($block['context']['postId'] ?? 0);
+        if ($post_id && is_singular() && $post_id !== (int) get_queried_object_id()) {
+            return $core_items;
+        }
+
+        /**
+         * Turn this off to keep the trail core builds.
+         *
+         * @param bool $sync Whether to use the plugin trail in the core Breadcrumbs block.
+         */
+        if (!apply_filters('acecrawl_sync_core_breadcrumbs', true)) {
+            return $core_items;
+        }
+
+        $items = self::get_items();
+        if (empty($items)) {
+            return $core_items;
+        }
+
+        if (false === ($block['attrs']['showHomeItem'] ?? true)) {
+            array_shift($items);
+        }
+
+        $last = end($items);
+        if (false === ($block['attrs']['showCurrentItem'] ?? true) && !empty($last['is_current'])) {
+            array_pop($items);
+        }
+
+        $trail = [];
+        foreach ($items as $item) {
+            // Labels are already escaped for output here, and core escapes them again.
+            $entry = ['label' => wp_specialchars_decode((string) $item['label'], ENT_QUOTES)];
+            if (empty($item['is_current']) && !empty($item['url'])) {
+                $entry['url'] = $item['url'];
+            }
+            $trail[] = $entry;
+        }
+
+        return $trail;
+    }
+
     /**
      * Build the breadcrumb list for the current context.
      *

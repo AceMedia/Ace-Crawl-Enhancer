@@ -481,6 +481,7 @@ class AceCrawlEnhancer {
      */
     private function init_frontend() {
         require_once ACECRAWL_PATH . 'includes/frontend/class-ace-seo-breadcrumbs.php';
+        AceCrawl_Breadcrumbs::init();
         // Always available so other plugins can register schema providers
         // without guarding for the frontend context.
         require_once ACECRAWL_PATH . 'includes/frontend/class-ace-seo-schema-graph.php';
