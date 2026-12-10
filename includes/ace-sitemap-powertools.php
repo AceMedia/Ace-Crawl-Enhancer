@@ -13,11 +13,15 @@ if ( ! defined( 'ACECRAWL_SITEMAP_POWERTOOLS_VERSION' ) ) {
     define( 'ACECRAWL_SITEMAP_POWERTOOLS_VERSION', '1.0.4' );
 }
 
+require_once __DIR__ . '/ace-sitemap-news-window.php';
+
 function acecrawl_sitemap_default_options() {
     return array(
         'enable_custom_routes'     => 1,
         'serve_custom_routes'      => 1,
         'enable_news_provider'     => 1,
+        'news_months'               => 0,
+        'news_terms'           => array(),
         'enable_authors_provider'  => 1,
         'enable_categories_route'  => 1,
         'enable_tags_route'        => 1,
@@ -660,6 +664,10 @@ function acecrawl_sitemap_register_settings() {
         )
     );
 
+    add_settings_field( 'news_months', 'News publication window', 'acecrawl_sitemap_field_number', 'acecrawl-sitemap', 'acecrawl_sitemap_section_providers',
+        array( 'key' => 'news_months', 'label' => 'Calendar months. Zero keeps all publication dates.' ) );
+    add_settings_field( 'news_terms', 'News age exceptions', 'acecrawl_news_terms_field', 'acecrawl-sitemap', 'acecrawl_sitemap_section_providers' );
+
     add_settings_field(
         'enable_authors_provider',
         'Authors URL',
@@ -872,6 +880,24 @@ function acecrawl_sitemap_sanitize_options( $input ) {
     );
 
     $output = array();
+
+    $previous = acecrawl_sitemap_get_options();
+    $months = filter_var( $input['news_months'] ?? null, FILTER_VALIDATE_INT, array( 'options' => array( 'min_range' => 0, 'max_range' => 1200 ) ) );
+    $output['news_months'] = false === $months ? $previous['news_months'] : $months;
+    $output['news_terms'] = $previous['news_terms'];
+    foreach ( acecrawl_news_taxonomies() as $taxonomy => $object ) {
+        $submitted = $input['news_terms'][ $taxonomy ] ?? null;
+        if ( ! is_array( $submitted ) ) {
+            continue;
+        }
+        $terms = array();
+        foreach ( $submitted as $value ) {
+            if ( is_scalar( $value ) && ctype_digit( (string) $value ) && (int) $value > 0 && get_term( (int) $value, $taxonomy ) instanceof WP_Term ) {
+                $terms[] = (int) $value;
+            }
+        }
+        $output['news_terms'][ $taxonomy ] = array_values( array_unique( $terms ) );
+    }
 
     foreach ( $checkboxes as $key ) {
         $output[ $key ] = ! empty( $input[ $key ] ) ? 1 : 0;
@@ -1211,6 +1237,11 @@ function acecrawl_sitemap_get_provider() {
             }
 
             public function get_url_list( $page_num, $object_subtype = '' ) {
+                $ids = acecrawl_news_window_ids();
+                if ( null !== $ids ) {
+                    $size = acecrawl_sitemap_effective_post_max_urls();
+                    return acecrawl_sitemap_build_posts_sitemap_url_list( 'post', $page_num, array_slice( $ids, ( max( 1, (int) $page_num ) - 1 ) * $size, $size ) );
+                }
                 add_filter( 'wp_sitemaps_posts_query_args', array( $this, 'news_query_args' ), 20, 2 );
                 $list = parent::get_url_list( $page_num, 'post' );
                 remove_filter( 'wp_sitemaps_posts_query_args', array( $this, 'news_query_args' ), 20 );
@@ -1218,6 +1249,10 @@ function acecrawl_sitemap_get_provider() {
             }
 
             public function get_max_num_pages( $object_subtype = '' ) {
+                $ids = acecrawl_news_window_ids();
+                if ( null !== $ids ) {
+                    return (int) ceil( count( $ids ) / acecrawl_sitemap_effective_post_max_urls() );
+                }
                 add_filter( 'wp_sitemaps_posts_query_args', array( $this, 'news_query_args' ), 20, 2 );
                 $pages = parent::get_max_num_pages( 'post' );
                 remove_filter( 'wp_sitemaps_posts_query_args', array( $this, 'news_query_args' ), 20 );
@@ -2037,7 +2072,7 @@ function acecrawl_sitemap_serve_custom_routes() {
         if ( acecrawl_sitemap_should_render_human_view() ) {
             acecrawl_sitemap_render_sitemap_html( $url_list );
         } else {
-            acecrawl_sitemap_render_sitemap_xml( $wp_sitemaps, $url_list );
+            acecrawl_sitemap_render_sitemap_xml( $wp_sitemaps, $url_list, 'news' === $route['provider'] );
         }
         exit;
     }
@@ -2118,7 +2153,7 @@ function acecrawl_sitemap_serve_custom_routes() {
     if ( acecrawl_sitemap_should_render_human_view() ) {
         acecrawl_sitemap_render_sitemap_html( $url_list );
     } else {
-        acecrawl_sitemap_render_sitemap_xml( $wp_sitemaps, $url_list );
+        acecrawl_sitemap_render_sitemap_xml( $wp_sitemaps, $url_list, 'news' === $route['provider'] );
     }
     exit;
 }
@@ -2231,7 +2266,7 @@ function acecrawl_sitemap_get_cached_index_list( $wp_sitemaps ) {
     $sitemap_list = null;
 
     if ( acecrawl_sitemap_cache_enabled() ) {
-        $cache_key    = 'index_list_v' . acecrawl_sitemap_get_cache_version();
+        $cache_key    = 'index_list_v' . acecrawl_sitemap_get_cache_version() . acecrawl_news_window_signature( 'index' );
         $sitemap_list = acecrawl_sitemap_cache_get( $cache_key );
     }
 
@@ -2266,6 +2301,7 @@ function acecrawl_sitemap_get_cached_url_list( $provider, $route, $page ) {
             sanitize_key( (string) $route['subtype'] ),
             (int) $page
         );
+        $cache_key .= acecrawl_news_window_signature( $route['provider'] );
         $url_list = acecrawl_sitemap_cache_get( $cache_key );
     }
 
@@ -2358,7 +2394,7 @@ function acecrawl_sitemap_render_index_xml( $wp_sitemaps, $sitemap_list ) {
         return;
     }
 
-    acecrawl_sitemap_send_response_cache_headers();
+    acecrawl_sitemap_send_response_cache_headers( true );
     acecrawl_sitemap_send_success_status();
     header( 'Content-Type: application/xml; charset=UTF-8' );
     $xml = $wp_sitemaps->renderer->get_sitemap_index_xml( $sitemap_list );
@@ -2367,12 +2403,12 @@ function acecrawl_sitemap_render_index_xml( $wp_sitemaps, $sitemap_list ) {
     }
 }
 
-function acecrawl_sitemap_render_sitemap_xml( $wp_sitemaps, $url_list ) {
+function acecrawl_sitemap_render_sitemap_xml( $wp_sitemaps, $url_list, $news = false ) {
     if ( ! isset( $wp_sitemaps->renderer ) || ! is_object( $wp_sitemaps->renderer ) ) {
         return;
     }
 
-    acecrawl_sitemap_send_response_cache_headers();
+    acecrawl_sitemap_send_response_cache_headers( $news );
     acecrawl_sitemap_send_success_status();
     header( 'Content-Type: application/xml; charset=UTF-8' );
     $xml = $wp_sitemaps->renderer->get_sitemap_xml( $url_list );
@@ -2391,7 +2427,7 @@ function acecrawl_sitemap_send_success_status() {
     status_header( 200 );
 }
 
-function acecrawl_sitemap_send_response_cache_headers() {
+function acecrawl_sitemap_send_response_cache_headers( $includes_news = false ) {
     $ttl = (int) apply_filters(
         'acecrawl_sitemap_response_cache_ttl',
         acecrawl_sitemap_get_cache_ttl()
@@ -2399,6 +2435,11 @@ function acecrawl_sitemap_send_response_cache_headers() {
 
     if ( $ttl < 60 ) {
         $ttl = 60;
+    }
+
+    // News membership can change when time passes without any post being saved.
+    if ( $includes_news && acecrawl_sitemap_is_enabled( 'enable_news_provider' ) && acecrawl_sitemap_get_option( 'news_months' ) > 0 ) {
+        $ttl = 0;
     }
 
     if ( ! headers_sent() ) {
@@ -3488,9 +3529,9 @@ function acecrawl_sitemap_page_map_post_key( $key, $post ) {
 }
 add_filter( 'acecrawl_sitemap_generation_post_key', 'acecrawl_sitemap_page_map_post_key', 10, 2 );
 
-function acecrawl_sitemap_build_posts_sitemap_url_list( $post_type, $page_num ) {
+function acecrawl_sitemap_build_posts_sitemap_url_list( $post_type, $page_num, $post_ids = null ) {
     $per_page = acecrawl_sitemap_effective_post_max_urls();
-    $post_ids = acecrawl_sitemap_get_visible_post_ids_for_page( $post_type, $page_num, $per_page );
+    $post_ids ??= acecrawl_sitemap_get_visible_post_ids_for_page( $post_type, $page_num, $per_page );
 
     if ( empty( $post_ids ) ) {
         $url_list = array();
@@ -3987,6 +4028,13 @@ function acecrawl_sitemap_get_index_entry_lastmod( $provider, $subtype, $page ) 
 
 function acecrawl_sitemap_get_max_pages_for_route( $provider, $subtype ) {
     static $cache = array();
+
+    if ( 'news' === $provider ) {
+        $ids = acecrawl_news_window_ids();
+        if ( null !== $ids ) {
+            return (int) ceil( count( $ids ) / acecrawl_sitemap_effective_post_max_urls() );
+        }
+    }
 
     $key = get_current_blog_id() . '|' . $provider . '|' . (string) $subtype;
     if ( isset( $cache[ $key ] ) ) {

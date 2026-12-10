@@ -340,8 +340,9 @@ class AceCrawlSettings {
         }
 
         // The suite-wide save bar on its own, for other Ace plugins' settings pages to enqueue.
-        if ( file_exists( ACECRAWL_PATH . 'build/savebar.js' ) && ! wp_script_is( 'acecrawl-savebar', 'registered' ) ) {
-            wp_register_script( 'acecrawl-savebar', ACECRAWL_URL . 'build/savebar.js', array( 'jquery' ), ACECRAWL_VERSION, true );
+        $settings_scripts = require ACECRAWL_PATH . 'build/settings-scripts.asset.php';
+        if ( file_exists( ACECRAWL_PATH . $settings_scripts['savebar'] ) && ! wp_script_is( 'acecrawl-savebar', 'registered' ) ) {
+            wp_register_script( 'acecrawl-savebar', ACECRAWL_URL . $settings_scripts['savebar'], array( 'jquery' ), ACECRAWL_VERSION, true );
         }
         wp_enqueue_script(
             'acecrawl-admin',

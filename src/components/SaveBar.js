@@ -162,6 +162,11 @@ class SaveBar {
             formData[field.name] = field.value;
         });
 
+        // A multiple select keeps every chosen value, not only the last one serialised.
+        $form.find('select[multiple][name]').each(function () {
+            formData[this.name] = $(this).val() || [];
+        });
+
         $form.find('input[type="checkbox"]').each(function() {
             const name = $(this).attr('name');
             if (name) {

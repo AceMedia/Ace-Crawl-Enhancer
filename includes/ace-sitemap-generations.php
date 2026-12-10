@@ -274,6 +274,15 @@ function acecrawl_sitemap_gen_read( $key ) {
     return acecrawl_sitemap_gen_read_file( acecrawl_sitemap_gen_file( $key ) );
 }
 
+function acecrawl_sitemap_gen_policy_signature( $provider ) {
+    return function_exists( 'acecrawl_news_window_signature' ) ? acecrawl_news_window_signature( $provider ) : '';
+}
+
+function acecrawl_sitemap_gen_read_for_policy( $key, $signature ) {
+    $artifact = acecrawl_sitemap_gen_read( $key );
+    return $artifact && ( $artifact['policy'] ?? '' ) === $signature ? $artifact : null;
+}
+
 /**
  * Publish an artifact atomically. Refuses to replace an artifact built at a later sequence,
  * so a slow or resumed builder can never overwrite newer output.
@@ -533,7 +542,7 @@ function acecrawl_sitemap_gen_scopes_for( $provider, $subtype ) {
     } elseif ( 'posts' === $provider ) {
         $scopes = array( 'posts:' . ( $subtype ? $subtype : 'post' ) );
     } elseif ( 'news' === $provider ) {
-        $scopes = array( 'posts:post' );
+        $scopes = array( 'posts:post', 'news' );
     } elseif ( 'taxonomies' === $provider ) {
         $scopes = array( 'taxonomies:' . $subtype );
     } elseif ( 'users' === $provider || 'authors' === $provider ) {
@@ -809,7 +818,12 @@ add_action( 'deleted_user', 'acecrawl_sitemap_gen_on_user_change', 20, 0 );
 
 // Settings or permalink changes alter every URL.
 add_action( 'update_option_permalink_structure', function () { acecrawl_sitemap_gen_mark_dirty( 'all' ); } );
-add_action( 'update_option_acecrawl_sitemap_options', function () { acecrawl_sitemap_gen_mark_dirty( 'all' ); } );
+add_action( 'update_option_acecrawl_sitemap_options', function ( $old, $new ) {
+    $policy = array( 'news_months' => true, 'news_terms' => true );
+    $news_only = is_array( $old ) && is_array( $new )
+        && array_diff_key( $old, $policy ) == array_diff_key( $new, $policy );
+    acecrawl_sitemap_gen_mark_dirty( $news_only ? 'news' : 'all' );
+}, 10, 2 );
 
 /* ------------------------------------------------------------------ Reading */
 
@@ -827,7 +841,8 @@ add_action( 'update_option_acecrawl_sitemap_options', function () { acecrawl_sit
  * @return array|null
  */
 function acecrawl_sitemap_gen_get( $key, array $meta, callable $builder ) {
-    $artifact = acecrawl_sitemap_gen_read( $key );
+    $signature = acecrawl_sitemap_gen_policy_signature( $meta['provider'] );
+    $artifact = acecrawl_sitemap_gen_read_for_policy( $key, $signature );
 
     if ( $artifact ) {
         $grace = (int) apply_filters( 'acecrawl_sitemap_generation_gone_grace', HOUR_IN_SECONDS );
@@ -866,7 +881,7 @@ function acecrawl_sitemap_gen_get( $key, array $meta, callable $builder ) {
         for ( $i = 0; $i < 12; $i++ ) {
             usleep( 250000 );
             clearstatcache();
-            $artifact = acecrawl_sitemap_gen_read( $key );
+            $artifact = acecrawl_sitemap_gen_read_for_policy( $key, $signature );
             if ( $artifact ) {
                 acecrawl_sitemap_gen_note( 'waited' );
                 return acecrawl_sitemap_gen_filter_withheld( $artifact['data'] );
@@ -878,7 +893,7 @@ function acecrawl_sitemap_gen_get( $key, array $meta, callable $builder ) {
 
     try {
         clearstatcache();
-        $artifact = acecrawl_sitemap_gen_read( $key );
+        $artifact = acecrawl_sitemap_gen_read_for_policy( $key, $signature );
         if ( ! $artifact ) {
             $artifact = acecrawl_sitemap_gen_build( $key, $meta, $builder );
         }
@@ -896,7 +911,8 @@ function acecrawl_sitemap_gen_get( $key, array $meta, callable $builder ) {
  */
 function acecrawl_sitemap_gen_build( $key, array $meta, callable $builder ) {
     $seqs     = acecrawl_sitemap_gen_seqs();
-    $previous = acecrawl_sitemap_gen_read( $key );
+    $signature = acecrawl_sitemap_gen_policy_signature( $meta['provider'] );
+    $previous = acecrawl_sitemap_gen_read_for_policy( $key, $signature );
     $started  = microtime( true );
     $queries  = function_exists( 'get_num_queries' ) ? get_num_queries() : 0;
 
@@ -925,6 +941,7 @@ function acecrawl_sitemap_gen_build( $key, array $meta, callable $builder ) {
     }
 
     $artifact = array(
+        'policy' => $signature,
         'format' => ACECRAWL_SITEMAP_GEN_FORMAT,
         'seq'    => $seqs['seq'],
         'key'    => $key,
@@ -947,7 +964,7 @@ function acecrawl_sitemap_gen_build( $key, array $meta, callable $builder ) {
     if ( ! acecrawl_sitemap_gen_write( $artifact ) ) {
         acecrawl_sitemap_gen_record_failure( $key, 'write' );
         clearstatcache();
-        return acecrawl_sitemap_gen_read( $key );
+        return acecrawl_sitemap_gen_read_for_policy( $key, $signature );
     }
 
     acecrawl_sitemap_gen_clear_failure( $key );
