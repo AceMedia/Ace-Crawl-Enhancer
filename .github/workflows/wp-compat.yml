@@ -1,6 +1,6 @@
-# Full suite on the release ZIP against stable and nightly WordPress, including the
-# WordPress Core plugin compatibility runner. Not a required check: it runs weekly to catch
-# upstream changes, and by hand before a release. See docs/TESTING.md.
+# Full suite on the release ZIP against stable and nightly WordPress, including the WordPress Core
+# plugin compatibility runner, via https://github.com/AceMedia/Ace-Plugin-QA (settings in .ace-plugin-qa.json).
+# Not a required check: it runs weekly to catch upstream changes, and by hand before a release.
 name: WordPress compatibility
 
 on:
@@ -17,8 +17,9 @@ permissions:
 
 jobs:
   qa:
-    uses: AceMedia/Ace-Plugin-QA/.github/workflows/plugin-qa.yml@main
+    uses: AceMedia/Ace-Plugin-QA/.github/workflows/plugin-qa.yml@b1627802aa73f60ed95aee1d3858d620a5b18d46
     with:
       build: python3 scripts/build-release.py
       zip: dist/ace-crawl-enhancer-*.zip
       wp: ${{ inputs.wp || '' }}
+      qa-ref: b1627802aa73f60ed95aee1d3858d620a5b18d46
