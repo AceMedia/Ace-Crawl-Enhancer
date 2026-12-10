@@ -1,0 +1,13 @@
+<?php
+if (!defined('WP_CLI') || !WP_CLI || getenv('ACECRAWL_DISPOSABLE_TEST') !== '1' || wp_get_environment_type() !== 'local' || get_option('acecrawl_disposable_fixture') !== 'YES') throw new RuntimeException('Explicit disposable local test setup required');
+global $wpdb; $old=$wpdb->prefix.'ace_seo_analytics'; $new=$wpdb->prefix.'acecrawl_analytics'; $marker='acecrawl_analytics_destination_checked'; $user=get_current_user_id();
+foreach(array($old,$new) as $t) if($wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s',$wpdb->esc_like($t)))===$t) throw new RuntimeException('Clean disposable site required');
+if(get_option($marker,false)) throw new RuntimeException('Existing marker: refusing fixture');
+try {
+ wp_set_current_user(1); AceCrawlActivator::maybe_prepare_legacy_analytics_destination(); if(get_option($marker,false)) throw new RuntimeException('No old table marker');
+ $wpdb->query("CREATE TABLE `$old` (id bigint NOT NULL PRIMARY KEY, post_id bigint NOT NULL)"); $wpdb->query("INSERT INTO `$old` VALUES (1,12345)"); wp_set_current_user(0); AceCrawlActivator::maybe_prepare_legacy_analytics_destination(); if($wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s',$wpdb->esc_like($new)))===$new) throw new RuntimeException('Nonadmin created table');
+ wp_set_current_user(1); $f=function($sql){ return stripos($sql,'CREATE TABLE IF NOT EXISTS')!==false && strpos($sql,'acecrawl_analytics')!==false ? 'SELECT * FROM acecrawl_missing_fixture_table' : $sql; }; add_filter('query',$f); $s=$wpdb->suppress_errors(true); AceCrawlActivator::maybe_prepare_legacy_analytics_destination(); $wpdb->suppress_errors($s); remove_filter('query',$f); if(get_option($marker,false)) throw new RuntimeException('Failed DDL wrote marker');
+ AceCrawlActivator::maybe_prepare_legacy_analytics_destination(); if(!get_option($marker,false) || (int)$wpdb->get_var("SELECT COUNT(*) FROM `$new`")!==0 || (int)$wpdb->get_var("SELECT COUNT(*) FROM `$old`")!==1) throw new RuntimeException('Incorrect target creation');
+ $wpdb->query("INSERT INTO `$new` (post_id,seo_score) VALUES (12345,88)"); AceCrawlActivator::maybe_prepare_legacy_analytics_destination(); if((int)$wpdb->get_var("SELECT seo_score FROM `$new` WHERE post_id=12345")!==88) throw new RuntimeException('Target altered');
+ $wpdb->query("DROP TABLE `$new`"); AceCrawlActivator::maybe_prepare_legacy_analytics_destination(); if($wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s',$wpdb->esc_like($new)))===$new) throw new RuntimeException('Target resurrected'); echo "PASS analytics initializer no-old, authorization, DDL failure, preservation and tombstone\n";
+} finally { $wpdb->query("DROP TABLE IF EXISTS `$new`"); $wpdb->query("DROP TABLE IF EXISTS `$old`"); delete_option($marker); wp_set_current_user($user); }

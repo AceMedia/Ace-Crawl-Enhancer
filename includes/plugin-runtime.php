@@ -12,6 +12,12 @@ if ( file_exists( ACECRAWL_PATH . 'compat/legacy-names.php' ) ) {
     }
 }
 // acecrawl-source-only:end
+// acecrawl-source-only:start
+if ( function_exists( 'acecrawl_recovery_load_runtime' ) ) {
+    acecrawl_recovery_load_runtime();
+}
+// acecrawl-source-only:end
+require_once ACECRAWL_PATH . 'includes/acecrawl-noindex-safety.php';
 require_once ACECRAWL_PATH . 'includes/class-ace-seo-assets.php';
 require_once ACECRAWL_PATH . 'includes/class-ace-seo-input.php';
 require_once ACECRAWL_PATH . 'includes/class-ace-seo-abilities.php';
@@ -531,14 +537,18 @@ class AceCrawlEnhancer {
             'render_callback' => [$this, 'render_breadcrumbs_block'],
         ]);
         // acecrawl-source-only:start
-        // Templates and saved content from before the rename hold the block under its old name; it
-        // still renders on the front end until `wp acecrawl convert-names` has rewritten them.
-        $block_json = json_decode( (string) file_get_contents( ACECRAWL_PATH . 'block.json' ), true );
-        register_block_type( 'ace-seo/breadcrumbs', [
-            'attributes'      => (array) ( $block_json['attributes'] ?? [] ),
-            'supports'        => [ 'inserter' => false ],
-            'render_callback' => [$this, 'render_breadcrumbs_block'],
-        ] );
+        // Existing saved posts and templates contain this former block name. Keep it
+        // available for rendering, but hide it from the inserter for new content.
+        // The legacy namespace is required to match those saved block comments.
+        if ( ! WP_Block_Type_Registry::get_instance()->is_registered( 'ace-seo/breadcrumbs' ) ) {
+            $block_json = json_decode( (string) file_get_contents( ACECRAWL_PATH . 'block.json' ), true );
+            register_block_type( 'ace-seo/breadcrumbs', [
+                'attributes'      => (array) ( $block_json['attributes'] ?? [] ),
+                'supports'        => array_merge( (array) ( $block_json['supports'] ?? [] ), [ 'inserter' => false ] ),
+                'uses_context'    => (array) ( $block_json['usesContext'] ?? [] ),
+                'render_callback' => [$this, 'render_breadcrumbs_block'],
+            ] );
+        }
         // acecrawl-source-only:end
     }
 
@@ -937,6 +947,14 @@ class AceCrawlEnhancer {
     }
 
     public static function get_meta_value($post_id, $key) {
+        // Materialize supported legacy values before consulting the per-request SQL cache.
+        if ('title' === $key) {
+            $logical_value = get_post_meta($post_id, ACECRAWL_META_PREFIX . $key, true);
+            if (!empty($logical_value)) { return self::maybe_expand($post_id, $key, $logical_value, 'post'); }
+        } elseif (in_array($key, array('metadesc','canonical','opengraph-title','opengraph-description','opengraph-image','twitter-title','twitter-description','twitter-image'), true)) {
+            $logical_value = get_post_meta($post_id, ACECRAWL_META_PREFIX . $key, true);
+            if (is_string($logical_value) && !empty($logical_value)) { return self::maybe_expand($post_id, $key, $logical_value, 'post'); }
+        }
         // On frontend, try to use cached data first for better performance
         if (!is_admin() && class_exists('AceCrawl_Frontend_Performance')) {
             $cached_value = AceCrawl_Frontend_Performance::get_meta($post_id, $key);
@@ -2127,7 +2145,7 @@ class AceCrawlEnhancer {
                 // Sync page meta to plugin settings if different
                 if ($page_meta_title !== $settings_title) {
                     $options['general']['home_title'] = $page_meta_title;
-                    update_option('acecrawl_options', $options);
+                    if ( apply_filters( 'acecrawl_allow_automatic_general_options', true ) ) { update_option( 'acecrawl_options', $options ); }
                 }
                 return $page_meta_title;
             } elseif (!empty($yoast_title)) {
@@ -2222,7 +2240,7 @@ class AceCrawlEnhancer {
                 // Sync page meta to plugin settings if different
                 if ($page_meta_desc !== $settings_desc) {
                     $options['general']['home_description'] = $page_meta_desc;
-                    update_option('acecrawl_options', $options);
+                    if ( apply_filters( 'acecrawl_allow_automatic_general_options', true ) ) { update_option( 'acecrawl_options', $options ); }
                 }
                 return $page_meta_desc;
             } elseif (!empty($settings_desc)) {
@@ -2239,7 +2257,7 @@ class AceCrawlEnhancer {
                         // Save auto-generated description to both places
                         update_post_meta($page_on_front, ACECRAWL_META_PREFIX . 'metadesc', $auto_desc);
                         $options['general']['home_description'] = $auto_desc;
-                        update_option('acecrawl_options', $options);
+                        if ( apply_filters( 'acecrawl_allow_automatic_general_options', true ) ) { update_option( 'acecrawl_options', $options ); }
                         return $auto_desc;
                     }
                 }
@@ -2277,13 +2295,13 @@ class AceCrawlEnhancer {
         // Sync title changes
         if ($meta_key === ACECRAWL_META_PREFIX . 'title') {
             $options['general']['home_title'] = $meta_value;
-            update_option('acecrawl_options', $options);
+            if ( apply_filters( 'acecrawl_allow_automatic_general_options', true ) ) { update_option( 'acecrawl_options', $options ); }
         }
         
         // Sync description changes
         if ($meta_key === ACECRAWL_META_PREFIX . 'metadesc') {
             $options['general']['home_description'] = $meta_value;
-            update_option('acecrawl_options', $options);
+            if ( apply_filters( 'acecrawl_allow_automatic_general_options', true ) ) { update_option( 'acecrawl_options', $options ); }
         }
     }
     
@@ -2861,12 +2879,52 @@ class AceCrawlEnhancer {
      * The meta tag only helps for HTML. A header covers feeds, and reaches
      * anything that reads headers without parsing the body.
      */
+    /** Preserve stricter stored directives when a request variant is forced noindex. */
+    private static function forced_noindex_directives() {
+        $robots = array('noindex');
+        if (is_singular()) {
+            $post = get_queried_object();
+            if ($post instanceof WP_Post) {
+                $nofollow = acecrawl_has_protective_nofollow($post->ID, 'post');
+                if (!$nofollow) {
+                    $yoast_nofollow = get_post_meta($post->ID, '_yoast_wpseo_meta-robots-nofollow', true);
+                    $nofollow = is_scalar($yoast_nofollow) && '1' === (string) $yoast_nofollow;
+                }
+                if ($nofollow) { $robots[] = 'nofollow'; }
+                // Read only: generating a header must not trigger Yoast metadata migration.
+                $advanced = get_post_meta($post->ID, ACECRAWL_META_PREFIX . 'meta-robots-adv', true);
+                if (empty($advanced)) { $advanced = get_post_meta($post->ID, '_yoast_wpseo_meta-robots-adv', true); }
+                $advanced = is_string($advanced) ? explode(',', $advanced) : array();
+                $advanced = array_merge($advanced, (array) apply_filters( 'acecrawl_restrictive_robots', array(), $post->ID ));
+                foreach ($advanced as $directive) {
+                    $directive = strtolower(trim((string) $directive));
+                    if ('none' === $directive) { $robots[] = 'nofollow'; }
+                    elseif (in_array($directive, array('nofollow', 'noarchive', 'nosnippet', 'noimageindex'), true)) { $robots[] = $directive; }
+                }
+            }
+        } elseif (is_category() || is_tag() || is_tax()) {
+            $term = get_queried_object();
+            if ($term instanceof WP_Term) {
+                $nofollow = acecrawl_has_protective_nofollow($term->term_id, 'term');
+                if (!$nofollow) {
+                    // Match the existing Yoast taxonomy fallback without migrating during header generation.
+                    $yoast = get_option('wpseo_taxonomy_meta', array());
+                    $value = is_array($yoast) ? ($yoast[$term->taxonomy][$term->term_id]['wpseo_meta-robots-nofollow'] ?? '') : '';
+                    $nofollow = is_scalar($value) && '1' === (string) $value;
+                }
+                if ($nofollow) { $robots[] = 'nofollow'; }
+            }
+        }
+        if (!in_array('nofollow', $robots, true)) { $robots[] = 'follow'; }
+        return array_values(array_unique($robots));
+    }
+
     public function send_robots_header() {
         if (headers_sent() || !self::force_noindex()) {
             return;
         }
 
-        header('X-Robots-Tag: noindex, follow', true);
+        header('X-Robots-Tag: ' . implode(', ', self::forced_noindex_directives()), true);
     }
 
     public function output_robots_meta() {
@@ -2881,10 +2939,9 @@ class AceCrawlEnhancer {
         // toggle, anything reached by a query argument nobody should land on
         // from search. Those must say noindex whatever kind of page they are,
         // so this runs before the is_singular() branch below (archives and the
-        // homepage never reach it otherwise). "follow" is deliberate: the
-        // content is a duplicate, not something to stop crawling through.
+        // homepage never reach it otherwise). Stored restrictive directives still apply.
         if (self::force_noindex()) {
-            echo '<meta name="robots" content="noindex, follow">' . "\n";
+            echo '<meta name="robots" content="' . esc_attr(implode(', ', self::forced_noindex_directives())) . '">' . "\n";
 
             return;
         }
@@ -2895,10 +2952,11 @@ class AceCrawlEnhancer {
             global $post;
 
             $robots = self::collect_robots_directives(
-                self::get_meta_value($post->ID, 'meta-robots-noindex'),
-                self::get_meta_value($post->ID, 'meta-robots-nofollow'),
+                acecrawl_has_protective_noindex($post->ID, 'post') ? '1' : self::get_meta_value($post->ID, 'meta-robots-noindex'),
+                acecrawl_has_protective_nofollow($post->ID, 'post') ? '1' : self::get_meta_value($post->ID, 'meta-robots-nofollow'),
                 self::get_meta_value($post->ID, 'meta-robots-adv')
             );
+            $robots = array_merge($robots, (array) apply_filters( 'acecrawl_restrictive_robots', array(), $post->ID ));
         } elseif (is_category() || is_tag() || is_tax()) {
             // A term's Search Engine Visibility setting was being collected in
             // the admin and then never emitted, because this method only ever
@@ -2909,11 +2967,11 @@ class AceCrawlEnhancer {
             if ($term instanceof WP_Term) {
                 $visibility = self::get_taxonomy_meta($term->term_id, $term->taxonomy, 'noindex');
 
-                if ('noindex' === $visibility) {
+                if ('noindex' === $visibility || acecrawl_has_protective_noindex($term->term_id, 'term', $term->taxonomy)) {
                     $robots[] = 'noindex';
                 }
 
-                if ('1' === self::get_taxonomy_meta($term->term_id, $term->taxonomy, 'meta-robots-nofollow')) {
+                if (acecrawl_has_protective_nofollow($term->term_id, 'term') || '1' === self::get_taxonomy_meta($term->term_id, $term->taxonomy, 'meta-robots-nofollow')) {
                     $robots[] = 'nofollow';
                 }
             }

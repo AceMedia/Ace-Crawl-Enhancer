@@ -684,7 +684,7 @@ class AceCrawlTracking {
         foreach ( $google['definitions'] as $definition ) { $columns[] = $definition['label']; }
         foreach ( AceCrawlTrackingClarity::definitions() as $definition ) { $columns[] = 'Clarity ' . $definition[0] . ' (24h)'; }
         $columns[] = 'Clarity window start UTC'; $columns[] = 'Clarity window end UTC';
-        fputcsv( $fh, $columns );
+        fputcsv( $fh, array_map( array( 'AceCrawlInput', 'csv_cell' ), $columns ), ',', '"', '' );
         foreach ( $s['days'] as $d ) {
             $row = array( $d['date'], $d['ga_users'] ?? '', $d['ga_views'] ?? '', $d['jp_visitors'] ?? '', $d['jp_views'] ?? '' );
             if ( $commerce['ok'] ) { $row = array_merge( $row, array( $commerce['days'][ $d['date'] ]['wc_orders'], $commerce['days'][ $d['date'] ]['wc_value'], $commerce['currency'] ) ); }
@@ -693,7 +693,7 @@ class AceCrawlTracking {
             foreach ( AceCrawlTrackingClarity::definitions() as $key => $definition ) { $row[] = $saved['values'][ $key ] ?? ''; }
             $row[] = isset( $saved['at'] ) ? gmdate( 'c', $saved['at'] - 86400 ) : '';
             $row[] = isset( $saved['at'] ) ? gmdate( 'c', $saved['at'] ) : '';
-            fputcsv( $fh, $row );
+            fputcsv( $fh, array_map( array( 'AceCrawlInput', 'csv_cell' ), $row ), ',', '"', '' );
         }
         fclose( $fh ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose -- closing the php://output CSV stream, not a filesystem path.
         exit;

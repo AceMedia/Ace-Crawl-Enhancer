@@ -48,7 +48,7 @@ jobs:
           status=0
           for name in \
             abilities aggregate-views assets-buffer core-breadcrumbs export-retention-context \
-            json-diagnostics legacy-prefix multisite-retention-cache multisite-seo-cache \
+            json-diagnostics legacy-prefix multisite-retention-cache noindex-safety multisite-seo-cache \
             multisite-sitemap-cache orphan-reachability retention-dated-traffic \
             retention-event-provider retention-evidence retention-snapshot \
             retention-worker-recovery review-access search-console seasonal-window \

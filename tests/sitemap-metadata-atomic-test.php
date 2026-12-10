@@ -48,6 +48,7 @@ try {
     $code = \preg_replace('/^<\?php\s*/', '', \file_get_contents($source), 1);
     require_once \dirname(__DIR__) . '/includes/ace-json.php';
     $code = \str_replace("require_once __DIR__ . '/ace-json.php';", '', $code);
+    $code = \str_replace("require_once __DIR__ . '/acecrawl-noindex-safety.php';", '', $code);
     eval('namespace AceCrawl_Metadata_Test;' . $code);
     \mkdir($root . '/uploads/ace-crawl-enhancer', 0755, true);
     \file_put_contents($root . '/uploads/ace-crawl-enhancer/index.php', '<?php // Existing protective file.');

@@ -11,7 +11,7 @@
  * Plugin Name: Ace Crawl Enhancer
  * Plugin URI: https://github.com/AceMedia/Ace-Crawl-Enhancer
  * Description: Advanced SEO plugin with seamless Yoast migration, modern interface, AI-powered optimization, and comprehensive SEO features.
- * Version: 1.0.114
+ * Version: 1.0.115
  * Author: AceMedia
  * Text Domain: ace-crawl-enhancer
  * Domain Path: /languages
@@ -34,12 +34,18 @@ if (version_compare(PHP_VERSION, '7.4', '<') || version_compare($GLOBALS['wp_ver
 }
 
 // Define plugin constants
-define('ACECRAWL_VERSION', '1.0.114');
+define('ACECRAWL_VERSION', '1.0.115');
 define('ACECRAWL_FILE', __FILE__);
 define('ACECRAWL_PATH', plugin_dir_path(__FILE__));
 define('ACECRAWL_URL', plugin_dir_url(__FILE__));
 define('ACECRAWL_BASENAME', plugin_basename(__FILE__));
 require_once ACECRAWL_PATH . 'includes/acecrawl-names.php';
+// acecrawl-source-only:start
+// Our own installs from before the acecrawl prefix recover their old-name data. The release build leaves this out.
+if ( file_exists( ACECRAWL_PATH . 'compat/recovery/loader.php' ) ) {
+    require_once ACECRAWL_PATH . 'compat/recovery/loader.php';
+}
+// acecrawl-source-only:end
 
 // The public view counter is one INSERT. Answer a plain hit here, before the rest of WordPress
 // loads; anything unusual carries on to the normal REST route.

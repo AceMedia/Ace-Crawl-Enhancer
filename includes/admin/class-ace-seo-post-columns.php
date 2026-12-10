@@ -232,7 +232,7 @@ class AceCrawlPostColumns {
 
             var cell = function (v) {
                 v = v === null || v === undefined ? \'\' : String(v);
-                if (/^[=+\\-@]/.test(v)) { v = "\'" + v; }
+                if (/^[=+\\-@\\t\\r]/.test(v) && isNaN(Number(v))) { v = "\'" + v; }
                 return /[",\\r\\n]/.test(v) ? \'"\' + v.replace(/"/g, \'""\') + \'"\' : v;
             };
             var fmt = function (n) { return Number(n).toLocaleString(); };

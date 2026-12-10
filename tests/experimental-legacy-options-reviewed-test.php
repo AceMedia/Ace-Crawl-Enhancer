@@ -1,0 +1,14 @@
+<?php
+if ( ! defined('WP_CLI') || ! WP_CLI || getenv('ACECRAWL_DISPOSABLE_TEST') !== '1' || wp_get_environment_type() !== 'local' || get_option('acecrawl_disposable_fixture') !== 'YES' ) { throw new RuntimeException('Explicit disposable local test setup required'); }
+require __DIR__ . '/experimental-legacy-options-reviewed.php'; global $wpdb;
+function opt_hash($k){return acecrawl_experimental_option_hash($k,acecrawl_experimental_option_rows($k));}
+foreach(acecrawl_experimental_option_map() as $a=>$b){delete_option($a); delete_option($b); delete_option('acecrawl_restore_'.md5($a));}
+update_option('ace_ai_connection_v1',['mode'=>'disabled']);
+$k='ace_seo_social_settings'; $new='acecrawl_social_settings'; add_option($k,'old', '', 'yes'); add_option($new,'new', '', 'yes'); $h=opt_hash($k); $conflict=acecrawl_experimental_option_apply($k,$h); $replaced=acecrawl_experimental_option_apply($k,$h,true); $marker=get_option('acecrawl_restore_'.md5($k)); $backup=json_decode($marker,true); $backup_value=base64_decode($backup['previous']['value_base64']); $backup_auto=$backup['previous']['autoload']; delete_option($new); $seen=acecrawl_experimental_option_apply($k,opt_hash($k),true); $deleted=get_option($new,null)===null;
+$a='ace_seo_advanced_settings'; add_option($a,'old2'); $copied=acecrawl_experimental_option_apply($a,opt_hash($a));
+$b='ace_seo_options'; add_option($b,'old3'); $stale=opt_hash($b); update_option($b,'changed'); $changed=acecrawl_experimental_option_apply($b,$stale);
+$c='ace_seo_settings'; add_option($c,'rollback'); $fault=function($sql){return stripos($sql,'INSERT')===0 && strpos($sql,'acecrawl_settings')!==false ? 'INSERT INTO acecrawl_missing_fixture_table VALUES (1)' : $sql;}; $hc=opt_hash($c); add_filter('query',$fault); $s=$wpdb->suppress_errors(true); $failed=acecrawl_experimental_option_apply($c,$hc); $wpdb->suppress_errors($s); remove_filter('query',$fault); $rollback=get_option('acecrawl_restore_'.md5($c),null)===null;
+$d='ace_seo_retention_options'; add_option($d,'x'); $wpdb->query("UPDATE {$wpdb->options} SET option_value=UNHEX('FFFE') WHERE option_name='ace_seo_retention_options'"); $vr=acecrawl_experimental_option_rows($d); $binary=bin2hex($vr[$d]['value']); $binary_copy=acecrawl_experimental_option_apply($d,acecrawl_experimental_option_hash($d,$vr)); $roundtrip=bin2hex(acecrawl_experimental_option_rows($d)['acecrawl_retention_options']['value']); $ai=get_option('ace_ai_connection_v1');
+$out=compact('conflict','replaced','backup_value','backup_auto','seen','deleted','copied','changed','failed','rollback','binary','binary_copy','ai'); echo wp_json_encode($out); if($conflict!=='conflict'||$replaced!=='copied'||$backup_value!=='new'||$seen!=='seen'||!$deleted||$copied!=='copied'||$changed!=='changed'||$failed!=='failed'||!$rollback||$binary_copy!=='copied'||$roundtrip!==$binary||$ai['mode']!=='disabled') throw new Exception('options fixture failed');
+
+

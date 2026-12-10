@@ -39,6 +39,7 @@ class AceCrawlViewTracker {
     const ROLLUP_HOOK  = 'acecrawl_hits_rollup';
     const META_LAST    = ACECRAWL_META_PREFIX . 'last_viewed';
     const KEEP_DAYS    = 400;
+    private static $tables_ready_cache = array();
 
     public static function init() {
         add_action( self::ROLLUP_HOOK, array( __CLASS__, 'rollup' ) );
@@ -75,7 +76,20 @@ class AceCrawlViewTracker {
             return false;
         }
         $o = AceCrawlRetentionActions::options();
-        return ! empty( $o['track_views'] ) && (int) get_option( self::DB_OPTION, 0 ) >= self::DB_VERSION;
+        return ! empty( $o['track_views'] ) && (int) get_option( self::DB_OPTION, 0 ) >= self::DB_VERSION && self::tables_ready();
+    }
+
+    /** The old version marker can exist even when neither renamed table does. */
+    private static function tables_ready() {
+        global $wpdb;
+        $site_key = $wpdb->prefix;
+        if ( array_key_exists( $site_key, self::$tables_ready_cache ) ) { return self::$tables_ready_cache[ $site_key ]; }
+        foreach ( array( self::table(), self::ref_table() ) as $table ) {
+            $found = $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $wpdb->esc_like( $table ) ) );
+            if ( $wpdb->last_error || $found !== $table ) { self::$tables_ready_cache[ $site_key ] = false; return false; }
+        }
+        self::$tables_ready_cache[ $site_key ] = true;
+        return true;
     }
 
     /** Create or upgrade the table, only when tracking is switched on. */
@@ -83,10 +97,17 @@ class AceCrawlViewTracker {
         if ( ! class_exists( 'AceCrawlRetentionActions' ) || empty( AceCrawlRetentionActions::options()['track_views'] ) ) {
             return;
         }
-        if ( (int) get_option( self::DB_OPTION, 0 ) >= self::DB_VERSION ) {
+        global $wpdb;
+        // Older installations can carry the same version marker while their tables
+        // still have legacy names. A marker alone does not establish current tables.
+        $table = self::table(); $refs = self::ref_table();
+        $table_found = $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $wpdb->esc_like( $table ) ) );
+        if ( $wpdb->last_error ) { return; }
+        $refs_found = $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $wpdb->esc_like( $refs ) ) );
+        if ( $wpdb->last_error ) { return; }
+        if ( (int) get_option( self::DB_OPTION, 0 ) >= self::DB_VERSION && $table_found === $table && $refs_found === $refs ) {
             return;
         }
-        global $wpdb;
         require_once ABSPATH . 'wp-admin/includes/upgrade.php';
         $charset = $wpdb->get_charset_collate();
         $table   = self::table();
@@ -108,7 +129,14 @@ class AceCrawlViewTracker {
   PRIMARY KEY  (post_id,day,host),
   KEY day (day)
 ) {$charset};" );
-        update_option( self::DB_OPTION, self::DB_VERSION, false );
+        if ( $wpdb->last_error ) { return; }
+        $table_found = $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $wpdb->esc_like( $table ) ) );
+        if ( $wpdb->last_error ) { return; }
+        $refs_found = $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $wpdb->esc_like( $refs ) ) );
+        if ( ! $wpdb->last_error && $table_found === $table && $refs_found === $refs ) {
+            update_option( self::DB_OPTION, self::DB_VERSION, false );
+            unset( self::$tables_ready_cache[ $wpdb->prefix ] );
+        }
     }
 
     /** Is this post one we count? Published, a report post type, older than the cutoff. */
@@ -379,6 +407,10 @@ class AceCrawlViewTracker {
             "SELECT post_id, MAX(day) AS last FROM {$table} WHERE day >= %s AND humans > 0 GROUP BY post_id",
             gmdate( 'Y-m-d', strtotime( '-2 days' ) )
         ) );
+        // A failed read is not an empty set; leave the saved rollup and history intact.
+        if ( $wpdb->last_error || ! is_array( $rows ) ) {
+            return;
+        }
         foreach ( $rows as $row ) {
             if ( (string) get_post_meta( (int) $row->post_id, self::META_LAST, true ) !== $row->last ) {
                 update_post_meta( (int) $row->post_id, self::META_LAST, $row->last );
@@ -392,12 +424,19 @@ class AceCrawlViewTracker {
             "SELECT post_id, SUM(humans) AS humans, SUM(bots) AS bots FROM {$table} WHERE day >= %s GROUP BY post_id",
             $window
         ), OBJECT_K );
+        // Never treat a database failure as zero views: that would delete every saved total.
+        if ( $wpdb->last_error || ! is_array( $totals ) ) {
+            return;
+        }
         foreach ( $totals as $post_id => $t ) {
             $all = (int) $t->humans + (int) $t->bots;
             update_post_meta( (int) $post_id, self::META_HUMANS, (int) $t->humans );
             update_post_meta( (int) $post_id, self::META_BOT_PCT, $all > 0 ? (int) round( 100 * (int) $t->bots / $all ) : 0 );
         }
         $stale = $wpdb->get_col( $wpdb->prepare( "SELECT post_id FROM {$wpdb->postmeta} WHERE meta_key = %s", self::META_HUMANS ) );
+        if ( $wpdb->last_error || ! is_array( $stale ) ) {
+            return;
+        }
         foreach ( $stale as $post_id ) {
             if ( ! isset( $totals[ $post_id ] ) ) {
                 delete_post_meta( (int) $post_id, self::META_HUMANS );

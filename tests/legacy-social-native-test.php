@@ -1,0 +1,8 @@
+<?php
+if (!defined('WP_CLI') || !WP_CLI || getenv('ACECRAWL_DISPOSABLE_TEST')!=='1' || wp_get_environment_type()!=='local' || get_option('acecrawl_disposable_fixture')!=='YES') throw new RuntimeException('Explicit disposable local test setup required');
+require_once WP_PLUGIN_DIR.'/ace-crawl-enhancer/compat/recovery/acecrawl-legacy-restore.php';
+function social_hash($id,$kind){return acecrawl_legacy_review_hash($id,$kind,acecrawl_legacy_review_rows($id,$kind));}
+$kinds=['opengraph-title','opengraph-description','opengraph-image','twitter-title','twitter-description','twitter-image']; $passed=[];
+foreach($kinds as $kind){$p=wp_insert_post(['post_title'=>'Social restore fixture','post_status'=>'publish']); $old='_ace_seo_'.$kind; $new='_acecrawl_'.$kind; update_post_meta($p,$old,'https://example.test/old'); $copy=acecrawl_legacy_review_apply($p,$kind,social_hash($p,$kind)); if($copy!=='copied'||get_post_meta($p,$new,true)!=='https://example.test/old')throw new Exception('copy failed '.$kind); delete_post_meta($p,$new); if(acecrawl_legacy_review_apply($p,$kind,social_hash($p,$kind))!=='seen'||metadata_exists('post',$p,$new))throw new Exception('resurrection '.$kind);
+$q=wp_insert_post(['post_title'=>'Social conflict fixture','post_status'=>'publish']); update_post_meta($q,$old,'old'); $h=social_hash($q,$kind); update_post_meta($q,$new,'new'); if(acecrawl_legacy_review_apply($q,$kind,$h)!=='changed'||acecrawl_legacy_review_apply($q,$kind,social_hash($q,$kind))!=='conflict'||get_post_meta($q,$new,true)!=='new')throw new Exception('conflict '.$kind); $passed[]=$kind;}
+echo wp_json_encode(['passed'=>$passed,'copy_no_resurrection_stale_conflict'=>true]);

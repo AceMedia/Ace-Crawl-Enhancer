@@ -48,7 +48,7 @@ load_stock_function($core,'switch_to_blog');load_stock_function($core,'restore_c
 try{
     require_once \dirname(__DIR__).'/includes/ace-json.php';
     $source=\getenv('ACECRAWL_MULTISITE_SOURCE')?:\dirname(__DIR__).'/includes/ace-sitemap-generations.php';
-    $code=\preg_replace('/^<\?php\s*/','',\file_get_contents($source),1);$code=\str_replace("require_once __DIR__ . '/ace-json.php';",'',$code);
+    $code=\preg_replace('/^<\?php\s*/','',\file_get_contents($source),1);$code=\str_replace("require_once __DIR__ . '/ace-json.php';",'',$code);$code=\str_replace("require_once __DIR__ . '/acecrawl-noindex-safety.php';",'',$code);
     eval('namespace AceCrawl_Multisite_Test;'.$code);
     $one=acecrawl_sitemap_gen_dir();check($one!=='','first blog gets its sitemap store');
     acecrawl_sitemap_gen_meta_update('state',static function(){return ['brand'=>1];},$saved);check($saved,'first brand metadata saved');

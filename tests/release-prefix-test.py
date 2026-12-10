@@ -50,10 +50,12 @@ with ZipFile(archive) as release:
     old_data = re.compile(r'''_ace_seo_|(?<![A-Za-z0-9_$-])ace_seo_|(?<![A-Za-z0-9_$-])ace_retention_|ace-seo/|page=ace-seo|(?<![A-Za-z0-9_$-])ace_ai_bundles|aceSeo[A-Z]|aceSEO''')
     for name, content in entries.items():
         if name.endswith(('.php', '.js', '.json')) and not name.endswith('.asset.php'):
-            for match in old_data.finditer(content.decode()):
-                if name == 'includes/shared-ai/bootstrap.php' and match[0] == 'ace_ai_bundles':
-                    continue  # The already-loaded external library owns this registry.
+            checked_text = content.decode()
+            for match in old_data.finditer(checked_text):
                 errors.append(f'{name}: old stored-data or interface name {match[0]}')
+    settings_view = entries['includes/admin/views/settings.php'].decode()
+    if 'window.aceYoastRefresh' in settings_view or settings_view.count('window.acecrawlYoastRefresh') != 3:
+        errors.append('Yoast refresh must use the distinct Crawl-owned window global in both registrations and listeners')
     if 'ACE_SEO_Performance' in runtime:
         errors.append('Frontend cached metadata still calls the old class')
 if errors:

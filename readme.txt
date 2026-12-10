@@ -4,7 +4,7 @@ Tags: seo, sitemap, schema, yoast, meta
 Requires at least: 6.0
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.0.114
+Stable tag: 1.0.115
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -22,7 +22,7 @@ Core local SEO output does not need an external account. The optional connection
 
 * WordPress AI Client: the recommended text connection uses the provider and model configured in WordPress, on versions supporting that API. After saving this connection and enabling text, writing requests send the selected prompt, title, excerpt, content and instructions to that provider. White hat classification also requires selecting this connection in its own settings. The provider's own terms and privacy policy apply; review the provider plugin and WordPress connection settings before enabling it. Existing explicit API keys and ChatGPT connections are retained until changed. Missing providers and failed requests do not fall back to a different account.
 * OpenAI (api.openai.com and auth.openai.com): explicit OpenAI connections send selected prompts, content, model identifiers and authorisation credentials for writing, connection checks, model listing and optional image generation. Requested images are downloaded from the URL returned by OpenAI. White hat checks send a headline and short excerpt when OpenAI is selected. Account sign-in refreshes tokens with OpenAI; a host-supplied Codex runner may handle sign-in and text generation when configured by the operator. No runner or account is supplied by this plugin. API terms: https://openai.com/policies/services-agreement/ Account terms: https://openai.com/policies/terms-of-use/ Privacy: https://openai.com/policies/privacy-policy/
-* Google PageSpeed Insights (www.googleapis.com): requested performance tests send the chosen page URL, test parameters and a configured API key or authorised token. Google fetches the page to measure it. Google Search Console (www.googleapis.com and searchconsole.googleapis.com) and Analytics (analyticsdata.googleapis.com): configured reports send property identifiers, date ranges, filters and authorisation tokens; requested sitemap submission and URL inspection also send the sitemap or page URL. Google Sheets (sheets.googleapis.com and oauth2.googleapis.com): configured imports and exports send spreadsheet identifiers, ranges, selected SEO/report rows and authorisation credentials; scheduled exports run only when enabled. Site Kit can supply Google authorisation; Sheets also supports a configured service account. Terms: https://policies.google.com/terms Privacy: https://policies.google.com/privacy
+* Google PageSpeed Insights (www.googleapis.com): requested performance tests send the chosen page URL and test parameters, with a configured API key if present; otherwise the request is anonymous. Google fetches the page to measure it. Google Search Console (www.googleapis.com and searchconsole.googleapis.com) and Analytics (analyticsdata.googleapis.com): configured reports send property identifiers, date ranges, filters and authorisation tokens; requested sitemap submission and URL inspection also send the sitemap or page URL. Google Sheets (sheets.googleapis.com and oauth2.googleapis.com): configured imports and exports send spreadsheet identifiers, ranges, selected SEO/report rows and authorisation credentials; scheduled exports run only when enabled. Site Kit can supply Google authorisation; Sheets also supports a configured service account. Terms: https://policies.google.com/terms Privacy: https://policies.google.com/privacy
 * Anthropic (api.anthropic.com): when White hat classification is enabled with Anthropic selected, manual and scheduled checks send the post headline, short excerpt, classification instructions, model identifier and configured API key. Terms: https://www.anthropic.com/legal/commercial-terms Privacy: https://www.anthropic.com/legal/privacy
 * Wikipedia and Wikimedia (en.wikipedia.org and wikimedia.org): the optional Trending topics report sends the English Wikipedia article titles configured by the operator, a date range and a descriptive user agent containing the site's URL to the summary and pageviews APIs. Configured topics are refreshed by the weekly job and when a refresh is requested. Terms: https://foundation.wikimedia.org/wiki/Policy:Terms_of_Use Privacy: https://foundation.wikimedia.org/wiki/Policy:Privacy_policy
 * Microsoft Clarity (www.clarity.ms): configured reporting requests send the saved project API credential and reporting period to retrieve project insights when the report refreshes. The plugin does not install the Clarity visitor tracking script. Terms: https://clarity.microsoft.com/terms Privacy: https://privacy.microsoft.com/privacystatement
@@ -35,7 +35,7 @@ The compiled block editor files in `build/` are built from the readable source i
 
 = Local data =
 
-Settings and SEO metadata are stored in WordPress. Optional aggregate view tracking and reporting create local data; review the controls and retention policy before enabling them. Sitemap generations are cached as files in a private, access-denied folder inside the uploads directory (uploads/ace-crawl-enhancer) and are removed on uninstall. Uninstall retains metadata, settings and analytics so that removal does not silently erase SEO work. Export and remove retained data separately if required.
+Settings and SEO metadata are stored in WordPress. Optional aggregate view tracking and reporting create local data; review the controls and retention policy before enabling them. Sitemaps are generated for each request to reflect current visibility settings. This can increase server work on larger sites. Existing sitemap cache files in uploads/ace-crawl-enhancer are removed on uninstall. Uninstall retains metadata, settings and analytics so that removal does not silently erase SEO work. Export and remove retained data separately if required.
 
 == Installation ==
 
@@ -51,6 +51,13 @@ Settings and SEO metadata are stored in WordPress. Optional aggregate view track
 Open an issue at https://github.com/AceMedia/Ace-Crawl-Enhancer/issues using a fictional reproduction. Code contributions are by invitation. GPL rights to use, modify and redistribute still apply.
 
 == Changelog ==
+
+= 1.0.115 =
+* Write spreadsheet-safe CSV exports: a retention report or tracking cell that starts with =, +, -, @, a tab or a carriage return is saved as text, so it never runs as a formula.
+* Keep the retention report counts for an hour without a persistent object cache too, and read the stored report rows in pages of 1,000, so large sites no longer load every report row on each admin page.
+* Clear the plugin's scheduled jobs when it is deactivated.
+* Let sites add stored noindex and nofollow keys through the `acecrawl_noindex_post_keys`, `acecrawl_noindex_post_advanced_keys`, `acecrawl_noindex_term_keys` and `acecrawl_nofollow_keys` filters, and extra robots directives through `acecrawl_restrictive_robots`.
+* Keep tracking totals when a rollup query fails, report sitemap query failures, and check the tracking and retention queue tables before enabling them. Correct term redirect routing for plain and pretty permalinks.
 
 = 1.0.114 =
 * Remove duplicate share tags whenever the page is being buffered anyway, for example by a page cache. This restores the tidy-up for themes and site plugins that print their own `og:title` or `og:description`, without bringing back a buffer on sites that do not have one.
@@ -172,3 +179,5 @@ Open an issue at https://github.com/AceMedia/Ace-Crawl-Enhancer/issues using a f
 
 = 1.0.62 =
 * Initial public release.
+
+On database connection failure in debug mode, custom PHP error handlers may receive the native WordPress database connection warning.

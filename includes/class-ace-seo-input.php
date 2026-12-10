@@ -97,4 +97,19 @@ final class AceCrawlInput {
     public static function json_string( $value ) {
         return is_string( $value ) ? wp_check_invalid_utf8( wp_kses_no_null( $value ) ) : $value;
     }
+
+    /**
+     * One CSV cell that a spreadsheet will show as text: a value that starts with =, +, -, @, a tab or a
+     * carriage return gets a leading apostrophe so it is never run as a formula. Plain numbers pass as they are.
+     */
+    public static function csv_cell( $value ) {
+        if ( null === $value || is_bool( $value ) ) {
+            return $value ? '1' : '';
+        }
+        if ( is_int( $value ) || is_float( $value ) ) {
+            return $value;
+        }
+        $value = (string) $value;
+        return preg_match( '/^[=+\-@\t\r]/', $value ) && ! is_numeric( $value ) ? "'" . $value : $value;
+    }
 }

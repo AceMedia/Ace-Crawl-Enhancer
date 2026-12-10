@@ -77,6 +77,8 @@ class AceCrawlRetentionReport {
     const META_BUILT = ACECRAWL_META_PREFIX . 'ret_built';
     /** Admin query cache tag (Ace Redis Cache) for the report's counts; bumped wherever the meta is written. */
     const CACHE_TAG  = 'acecrawl_retention';
+    const COUNTS_GENERATION_OPTION = 'acecrawl_retention_counts_generation';
+    const COUNT_PAGE_SIZE = 1000;
 
     const WEEKLY_HOOK = 'acecrawl_retention_weekly';
 
@@ -1305,11 +1307,21 @@ class AceCrawlRetentionReport {
             return ace_rc_admin_cache_remember( 'acecrawl_retention:' . $key, $compute, array( self::CACHE_TAG ), HOUR_IN_SECONDS );
         }
         // acecrawl-source-only:end
-        return $compute();
+        // Without that plugin, keep the counts in a transient for the same hour. The generation number
+        // changes on every write of the report's meta, so a stale count is never read back.
+        $transient = 'acecrawl_retention_' . $key . '_' . (int) get_option( self::COUNTS_GENERATION_OPTION, 0 );
+        $value     = get_transient( $transient );
+        if ( false !== $value ) {
+            return $value;
+        }
+        $value = $compute();
+        set_transient( $transient, $value, HOUR_IN_SECONDS );
+        return $value;
     }
 
     /** Drop the cached counts after the report's meta changes. */
     public static function forget_counts() {
+        update_option( self::COUNTS_GENERATION_OPTION, (int) get_option( self::COUNTS_GENERATION_OPTION, 0 ) + 1, false );
         if ( function_exists( 'aceredis_admin_cache_bump' ) ) {
             aceredis_admin_cache_bump( self::CACHE_TAG );
             return;
@@ -1557,16 +1569,23 @@ class AceCrawlRetentionReport {
         return self::cached( 'counts', static function () {
             global $wpdb;
             $counts = array_fill_keys( self::BUCKETS, 0 );
-            $rows   = $wpdb->get_results( $wpdb->prepare(
-                "SELECT meta_value FROM {$wpdb->postmeta} WHERE meta_key = %s",
-                self::META
-            ) );
-            foreach ( $rows as $row ) {
-                $v = maybe_unserialize( $row->meta_value );
-                if ( is_array( $v ) && isset( $counts[ $v['bucket'] ?? '' ] ) ) {
-                    $counts[ $v['bucket'] ]++;
+            // Read the stored rows in fixed-size pages so a large site never holds them all in memory.
+            $after = 0;
+            do {
+                $rows = $wpdb->get_results( $wpdb->prepare(
+                    "SELECT meta_id, meta_value FROM {$wpdb->postmeta} WHERE meta_key = %s AND meta_id > %d ORDER BY meta_id ASC LIMIT %d",
+                    self::META,
+                    $after,
+                    self::COUNT_PAGE_SIZE
+                ) );
+                foreach ( (array) $rows as $row ) {
+                    $after = (int) $row->meta_id;
+                    $v     = maybe_unserialize( $row->meta_value );
+                    if ( is_array( $v ) && isset( $counts[ $v['bucket'] ?? '' ] ) ) {
+                        $counts[ $v['bucket'] ]++;
+                    }
                 }
-            }
+            } while ( is_array( $rows ) && count( $rows ) === self::COUNT_PAGE_SIZE );
             return $counts;
         } );
     }
@@ -1624,13 +1643,13 @@ class AceCrawlRetentionReport {
     public static function csv( $bucket = '' ) {
         $cols = array( 'id', 'tier', 'rank', 'bucket', 'title', 'url', 'published', 'clicks', 'impressions', 'position', 'links_in', 'views', 'words', 'backlinks', 'reason' );
         $fh   = fopen( 'php://temp', 'w+' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fopen -- in-memory stream, not a filesystem path.
-        fputcsv( $fh, $cols );
+        fputcsv( $fh, $cols, ',', '"', '' );
         foreach ( self::rows( $bucket, 0 ) as $row ) {
             $line = array();
             foreach ( $cols as $c ) {
                 $line[] = isset( $row[ $c ] ) && null !== $row[ $c ] ? $row[ $c ] : '';
             }
-            fputcsv( $fh, $line );
+            fputcsv( $fh, array_map( array( 'AceCrawlInput', 'csv_cell' ), $line ), ',', '"', '' );
         }
         rewind( $fh );
         $csv = stream_get_contents( $fh );

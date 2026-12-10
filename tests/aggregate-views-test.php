@@ -29,6 +29,9 @@ class DB {
     public function prepare( $q, ...$args ) { return array( $q, $args ); }
     public function query( $q ) { $this->queries[]=$q; return $this->fail ? false : 1; }
     public function get_results( $q, $format ) { return $this->rows; }
+    public $last_error = '';
+    public function esc_like( $s ) { return $s; }
+    public function get_var( $q ) { return $this->prefix . 'acecrawl_daily_views'; }
 }
 $wpdb = new DB(); $n=0;
 function check( $label, $ok ) { if ( ! $ok ) { fwrite( STDERR, 'FAIL '.$label.PHP_EOL ); exit(1); } ++$GLOBALS['n'];echo 'PASS '.$label.PHP_EOL; }

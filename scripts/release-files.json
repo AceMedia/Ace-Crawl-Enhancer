@@ -42,6 +42,7 @@
   "includes/ace-sitemap-generations.php",
   "includes/ace-sitemap-powertools.php",
   "includes/acecrawl-names.php",
+  "includes/acecrawl-noindex-safety.php",
   "includes/admin/ace-seo-robots-file.php",
   "includes/admin/class-ace-seo-admin.php",
   "includes/admin/class-ace-seo-ai-assistant.php",

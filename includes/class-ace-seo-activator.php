@@ -28,8 +28,8 @@ class AceCrawlActivator {
             return;
         }
         
-        // Set default options
-        self::set_default_options();
+        // Do not create an apparent user-owned value while a companion recovery step is deferred.
+        self::set_default_options( (bool) apply_filters( 'acecrawl_allow_automatic_general_options', true ) );
 
         // Tune sitemap defaults for large sites.
         self::maybe_configure_sitemap_defaults();
@@ -118,9 +118,9 @@ class AceCrawlActivator {
     /**
      * Set default plugin options
      */
-    private static function set_default_options() {
+    private static function set_default_options( $seed_unified_options = true ) {
         // Unified settings structure
-        if ( ! get_option( 'acecrawl_options' ) ) {
+        if ( $seed_unified_options && ! get_option( 'acecrawl_options' ) ) {
             $default_options = array(
                 'general' => array(
                     'separator' => '|',
@@ -330,12 +330,20 @@ class AceCrawlDeactivator {
     private static function clear_scheduled_events() {
         foreach ( (array) _get_cron_array() as $events ) {
             foreach ( $events as $hook => $instances ) {
-                if ( preg_match( '/^ace_(?:seo|sitemap|retention)_/', $hook ) ) {
+                if ( preg_match( '/^(?:acecrawl_|ace_(?:seo|sitemap|retention)_)/', $hook ) ) {
                     wp_unschedule_hook( $hook );
                 }
             }
         }
         
+        // Stop bounded legacy-recovery workers; keep cursors and ownership markers for reactivation.
+        foreach ( array( 'acecrawl_auto_title_batch', 'acecrawl_auto_redirect_batch', 'acecrawl_auto_scalar_batch' ) as $hook ) {
+            wp_clear_scheduled_hook( $hook );
+        }
+        delete_transient( 'acecrawl_auto_title_schedule_check_v1' );
+        delete_transient( 'acecrawl_auto_redirect_schedule_check_v1' );
+        delete_transient( 'acecrawl_auto_scalar_schedule_check_v1' );
+
         // Clear optimization flags
         delete_option( 'acecrawl_db_optimization_pending' );
     }
