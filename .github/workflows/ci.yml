@@ -40,30 +40,21 @@ jobs:
           done < <(python3 -c "import json; print('\n'.join(f for f in json.load(open('scripts/release-files.json')) if f.endswith('.php')))")
           exit $status
 
-      # Only the tests that stub WordPress themselves. The rest need a WordPress install,
+      # Only the tests that stub WordPress themselves, listed in tests/standalone.txt. The rest need a WordPress install,
       # a database or a second plugin, and some of those exit 0 with a notice when they
       # have none, which would read as a pass here.
       - name: Standalone PHP tests
         run: |
           status=0
-          for name in \
-            abilities aggregate-views assets-buffer core-breadcrumbs export-retention-context \
-            json-diagnostics legacy-prefix multisite-retention-cache noindex-safety multisite-seo-cache \
-            multisite-sitemap-cache orphan-reachability retention-dated-traffic \
-            retention-event-provider retention-evidence retention-snapshot \
-            retention-worker-recovery review-access search-console seasonal-window \
-            shared-ai-codex shared-ai-connection shared-ai-subscription shared-ai-wordpress \
-            sheets-export sheets-schedule sheets-snapshot-api sitemap-metadata-atomic \
-            sql-constant stream-write-diagnostics timing-suggestions title-ellipsis \
-            tracking-data tracking-google tracking
-          do
+          while IFS= read -r name; do
+            case "$name" in ''|'#'*) continue ;; esac
             echo "::group::$name"
             if ! php "tests/$name-test.php" < /dev/null; then
               echo "::error file=tests/$name-test.php::$name failed"
               status=1
             fi
             echo "::endgroup::"
-          done
+          done < tests/standalone.txt
           exit $status
 
   javascript:

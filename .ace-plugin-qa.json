@@ -1,0 +1,106 @@
+{
+  "$comment": "Read by ace-plugin-test (AceMedia/Ace-Plugin-QA). See docs/TESTING.md.",
+  "slug": "ace-crawl-enhancer",
+  "build": "python3 scripts/build-release.py",
+  "zip": "dist/ace-crawl-enhancer-{version}.zip",
+  "package_checks": [
+    "python3 scripts/check-release.py --zip {zip}",
+    "python3 tests/release-prefix-test.py {zip}"
+  ],
+  "source_tests": {
+    "standalone_list": "tests/standalone.txt",
+    "standalone_cmd": "php tests/{name}-test.php",
+    "commands": [
+      "node tests/aggregate-views-test.js",
+      "node tests/shared-ai-login-test.mjs"
+    ]
+  },
+  "activation": {
+    "options": [
+      "acecrawl_options",
+      "acecrawl_settings",
+      "acecrawl_version"
+    ],
+    "cron": [
+      "acecrawl_orphan_daily",
+      "acecrawl_tracking_check"
+    ],
+    "rest": [
+      "/acecrawl/v1"
+    ],
+    "cli": [
+      "help ace-crawl sitemaps"
+    ]
+  },
+  "deactivation": {
+    "cron_cleared": [
+      "acecrawl_orphan_daily",
+      "acecrawl_tracking_check"
+    ]
+  },
+  "frontend": [
+    {
+      "path": "/sitemap.xml",
+      "status": 200,
+      "contains": [
+        "<sitemapindex"
+      ]
+    },
+    {
+      "path": "/qa-sample-post/",
+      "status": 200,
+      "contains": [
+        "rel=\"canonical\""
+      ]
+    }
+  ],
+  "functional": {
+    "env": {
+      "ACECRAWL_DISPOSABLE_TEST": "1"
+    },
+    "setup": [
+      "option update acecrawl_disposable_fixture YES"
+    ],
+    "teardown": [
+      "option delete acecrawl_disposable_fixture"
+    ],
+    "files": [
+      "tests/aggregate-upgrade-native-test.php",
+      "tests/assets-native-test.php",
+      "tests/retention-schema-native-test.php",
+      "tests/retention-tick-errors-native-test.php",
+      "tests/sitemap-disabled-cache-lease-native-test.php",
+      "tests/sitemap-sql-failures-native-test.php",
+      "tests/term-redirect-routing-native-test.php",
+      {
+        "file": "tests/tracker-rollup-sql-failure-native-test.php",
+        "args": [
+          "--skip-plugins"
+        ]
+      },
+      "tests/tracker-schema-native-test.php",
+      "tests/pagespeed-disclosure-native.php"
+    ]
+  },
+  "a11y": [
+    "/",
+    "/qa-sample-post/"
+  ],
+  "multisite": true,
+  "upgrade_from": [
+    {
+      "github_release": "AceMedia/Ace-Crawl-Enhancer"
+    }
+  ],
+  "uninstall": {
+    "$comment": "Uninstall keeps settings and SEO data on purpose (readme.txt) and clears scheduled tasks.",
+    "options_kept": [
+      "acecrawl_options",
+      "acecrawl_settings"
+    ],
+    "cron_cleared": [
+      "acecrawl_orphan_daily",
+      "acecrawl_tracking_check"
+    ]
+  }
+}

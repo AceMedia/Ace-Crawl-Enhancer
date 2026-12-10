@@ -1,0 +1,37 @@
+# Tests that stub WordPress themselves; run as php tests/<name>-test.php.
+# Read by .github/workflows/ci.yml and by ace-plugin-test (.ace-plugin-qa.json).
+abilities
+aggregate-views
+assets-buffer
+core-breadcrumbs
+export-retention-context
+json-diagnostics
+legacy-prefix
+multisite-retention-cache
+noindex-safety
+multisite-seo-cache
+multisite-sitemap-cache
+orphan-reachability
+retention-dated-traffic
+retention-event-provider
+retention-evidence
+retention-snapshot
+retention-worker-recovery
+review-access
+search-console
+seasonal-window
+shared-ai-codex
+shared-ai-connection
+shared-ai-subscription
+shared-ai-wordpress
+sheets-export
+sheets-schedule
+sheets-snapshot-api
+sitemap-metadata-atomic
+sql-constant
+stream-write-diagnostics
+timing-suggestions
+title-ellipsis
+tracking-data
+tracking-google
+tracking

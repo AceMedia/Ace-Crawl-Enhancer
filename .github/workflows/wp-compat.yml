@@ -1,0 +1,24 @@
+# Full suite on the release ZIP against stable and nightly WordPress, including the
+# WordPress Core plugin compatibility runner. Not a required check: it runs weekly to catch
+# upstream changes, and by hand before a release. See docs/TESTING.md.
+name: WordPress compatibility
+
+on:
+  schedule:
+    - cron: '17 5 * * 1'
+  workflow_dispatch:
+    inputs:
+      wp:
+        description: WordPress versions, comma separated (blank = latest,nightly)
+        default: ''
+
+permissions:
+  contents: read
+
+jobs:
+  qa:
+    uses: AceMedia/Ace-Plugin-QA/.github/workflows/plugin-qa.yml@main
+    with:
+      build: python3 scripts/build-release.py
+      zip: dist/ace-crawl-enhancer-*.zip
+      wp: ${{ inputs.wp || '' }}
