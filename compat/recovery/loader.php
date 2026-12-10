@@ -8,44 +8,57 @@
  */
 defined( 'ABSPATH' ) || exit;
 
+/**
+ * Automatic recovery hooks every metadata read, so it runs only on a site whose data has not been
+ * converted yet (`wp acecrawl convert-data` sets acecrawl_data_converted, and a site with no old data
+ * gets it on first run). The reviewed WP-CLI recovery commands stay available on every site.
+ */
+function acecrawl_recovery_automatic() {
+    return ! get_option( 'acecrawl_data_converted' );
+}
+
 require_once __DIR__ . '/acecrawl-legacy-dedicated-db.php';
 require_once __DIR__ . '/acecrawl-legacy-general-settings.php';
-$acecrawl_general_recovery_status = acecrawl_auto_general_settings();
-if ($acecrawl_general_recovery_status === 'unsupported_cache') { add_action('admin_notices', static function () { if (current_user_can('manage_options')) echo '<div class="notice notice-warning"><p>' . esc_html__('Legacy general settings need review: automatic recovery is deferred while an object-cache drop-in is active.', 'ace-crawl-enhancer') . '</p></div>'; }); }
-elseif ( ! acecrawl_general_defaults_allowed( $acecrawl_general_recovery_status ) && ! in_array( $acecrawl_general_recovery_status, array( 'copied', 'owned_current' ), true ) ) { add_action( 'admin_notices', static function () { if ( current_user_can( 'manage_options' ) ) echo '<div class="notice notice-warning"><p>' . esc_html__( 'Legacy general settings could not be recovered automatically. Review the legacy data before creating new settings.', 'ace-crawl-enhancer' ) . '</p></div>'; } ); }
+if ( acecrawl_recovery_automatic() ) {
+    $acecrawl_general_recovery_status = acecrawl_auto_general_settings();
+    if ($acecrawl_general_recovery_status === 'unsupported_cache') { add_action('admin_notices', static function () { if (current_user_can('manage_options')) echo '<div class="notice notice-warning"><p>' . esc_html__('Legacy general settings need review: automatic recovery is deferred while an object-cache drop-in is active.', 'ace-crawl-enhancer') . '</p></div>'; }); }
+    elseif ( ! acecrawl_general_defaults_allowed( $acecrawl_general_recovery_status ) && ! in_array( $acecrawl_general_recovery_status, array( 'copied', 'owned_current' ), true ) ) { add_action( 'admin_notices', static function () { if ( current_user_can( 'manage_options' ) ) echo '<div class="notice notice-warning"><p>' . esc_html__( 'Legacy general settings could not be recovered automatically. Review the legacy data before creating new settings.', 'ace-crawl-enhancer' ) . '</p></div>'; } ); }
 
-/** Hold back automatic writes of the general settings while old settings still await recovery. */
-add_filter( 'acecrawl_allow_automatic_general_options', static function ( $allowed ) {
-    if ( $allowed && false === get_option( 'acecrawl_options', false ) ) {
-        return acecrawl_general_defaults_allowed( acecrawl_auto_general_settings() );
-    }
-    return $allowed;
-} );
+    /** Hold back automatic writes of the general settings while old settings still await recovery. */
+    add_filter( 'acecrawl_allow_automatic_general_options', static function ( $allowed ) {
+        if ( $allowed && false === get_option( 'acecrawl_options', false ) ) {
+            return acecrawl_general_defaults_allowed( acecrawl_auto_general_settings() );
+        }
+        return $allowed;
+    } );
 
-/** Old-name robots keys stay effective until that metadata has been converted. */
-add_filter( 'acecrawl_noindex_post_keys', static function ( $keys ) { return array_merge( (array) $keys, array( '_ace_seo_meta-robots-noindex', '_acecrawl_meta-robots-noindex' ) ); } );
-add_filter( 'acecrawl_noindex_post_advanced_keys', static function ( $keys ) { return array_merge( (array) $keys, array( '_ace_seo_meta-robots-adv', '_acecrawl_meta-robots-adv' ) ); } );
-add_filter( 'acecrawl_noindex_term_keys', static function ( $keys ) { return array_merge( (array) $keys, array( '_ace_seo_noindex', '_acecrawl_noindex' ) ); } );
-add_filter( 'acecrawl_nofollow_keys', static function ( $keys ) { return array_merge( (array) $keys, array( '_ace_seo_meta-robots-nofollow', '_acecrawl_meta-robots-nofollow' ) ); } );
-add_filter( 'acecrawl_restrictive_robots', static function ( $robots, $post_id ) { return array_merge( (array) $robots, acecrawl_legacy_restrictive_robots( $post_id ) ); }, 10, 2 );
-add_action( 'admin_init', 'acecrawl_recovery_prepare_analytics_destination' );
+    /** Old-name robots keys stay effective until that metadata has been converted. */
+    add_filter( 'acecrawl_noindex_post_keys', static function ( $keys ) { return array_merge( (array) $keys, array( '_ace_seo_meta-robots-noindex', '_acecrawl_meta-robots-noindex' ) ); } );
+    add_filter( 'acecrawl_noindex_post_advanced_keys', static function ( $keys ) { return array_merge( (array) $keys, array( '_ace_seo_meta-robots-adv', '_acecrawl_meta-robots-adv' ) ); } );
+    add_filter( 'acecrawl_noindex_term_keys', static function ( $keys ) { return array_merge( (array) $keys, array( '_ace_seo_noindex', '_acecrawl_noindex' ) ); } );
+    add_filter( 'acecrawl_nofollow_keys', static function ( $keys ) { return array_merge( (array) $keys, array( '_ace_seo_meta-robots-nofollow', '_acecrawl_meta-robots-nofollow' ) ); } );
+    add_filter( 'acecrawl_restrictive_robots', static function ( $robots, $post_id ) { return array_merge( (array) $robots, acecrawl_legacy_restrictive_robots( $post_id ) ); }, 10, 2 );
+    add_action( 'admin_init', 'acecrawl_recovery_prepare_analytics_destination' );
+}
 
 /** Load the recovery workers and commands; called from includes/plugin-runtime.php. */
 function acecrawl_recovery_load_runtime() {
-    require_once __DIR__ . '/acecrawl-legacy-warning.php';
-    require_once __DIR__ . '/acecrawl-legacy-title-auto.php';
-    require_once __DIR__ . '/acecrawl-legacy-title-worker.php';
-    require_once __DIR__ . '/acecrawl-legacy-title-scheduler.php';
-    require_once __DIR__ . '/acecrawl-legacy-scalar-auto.php';
-    require_once __DIR__ . '/acecrawl-legacy-scalar-worker.php';
-    require_once __DIR__ . '/acecrawl-legacy-scalar-scheduler.php';
-    AceCrawlLegacyScalarAuto::register();
-    require_once __DIR__ . '/acecrawl-legacy-redirect-auto.php';
-    require_once __DIR__ . '/acecrawl-legacy-redirect-materialize.php';
-    require_once __DIR__ . '/acecrawl-legacy-redirect-worker.php';
-    require_once __DIR__ . '/acecrawl-legacy-redirect-scheduler.php';
-    AceCrawlLegacyRedirectMaterialize::register();
-    AceCrawlLegacyTitleAutoCopy::register();
+    if ( acecrawl_recovery_automatic() ) {
+        require_once __DIR__ . '/acecrawl-legacy-warning.php';
+        require_once __DIR__ . '/acecrawl-legacy-title-auto.php';
+        require_once __DIR__ . '/acecrawl-legacy-title-worker.php';
+        require_once __DIR__ . '/acecrawl-legacy-title-scheduler.php';
+        require_once __DIR__ . '/acecrawl-legacy-scalar-auto.php';
+        require_once __DIR__ . '/acecrawl-legacy-scalar-worker.php';
+        require_once __DIR__ . '/acecrawl-legacy-scalar-scheduler.php';
+        AceCrawlLegacyScalarAuto::register();
+        require_once __DIR__ . '/acecrawl-legacy-redirect-auto.php';
+        require_once __DIR__ . '/acecrawl-legacy-redirect-materialize.php';
+        require_once __DIR__ . '/acecrawl-legacy-redirect-worker.php';
+        require_once __DIR__ . '/acecrawl-legacy-redirect-scheduler.php';
+        AceCrawlLegacyRedirectMaterialize::register();
+        AceCrawlLegacyTitleAutoCopy::register();
+    }
     if ( defined( 'WP_CLI' ) && WP_CLI ) {
         require_once __DIR__ . '/acecrawl-legacy-restore-command.php';
         require_once __DIR__ . '/acecrawl-legacy-restore-option-command.php';
