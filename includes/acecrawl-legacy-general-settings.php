@@ -50,3 +50,19 @@ function acecrawl_auto_general_settings() {
  finally{$db->get_var($db->prepare('SELECT RELEASE_LOCK(%s)',$lock));$db->close();wp_cache_delete($current,'options');wp_cache_delete('alloptions','options');wp_cache_delete('notoptions','options');}
  return $status;
 }
+
+/** True only when automatic defaults may be created without claiming unresolved legacy settings. */
+function acecrawl_general_defaults_allowed( $status ) {
+ return in_array( $status, array( 'no_source', 'seen', 'unsupported_source', 'source_install' ), true );
+}
+
+/** Preserve newly recovered settings and defer automatic writes while recovery is unresolved. */
+function acecrawl_update_automatic_general_options( $options ) {
+ if ( false === get_option( 'acecrawl_options', false ) ) {
+  $status = acecrawl_auto_general_settings();
+  if ( ! acecrawl_general_defaults_allowed( $status ) ) {
+   return false;
+  }
+ }
+ return update_option( 'acecrawl_options', $options );
+}

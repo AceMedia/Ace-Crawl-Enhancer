@@ -29,10 +29,10 @@ class AceCrawlActivator {
         }
         
         // Recover old-only presentation settings for each site before defaults are seeded.
-        acecrawl_auto_general_settings();
+        $recovery_status = acecrawl_auto_general_settings();
 
-        // Set default options
-        self::set_default_options();
+        // Do not create an apparent user-owned value while recovery is deferred.
+        self::set_default_options( acecrawl_general_defaults_allowed( $recovery_status ) );
 
         // Tune sitemap defaults for large sites.
         self::maybe_configure_sitemap_defaults();
@@ -121,9 +121,9 @@ class AceCrawlActivator {
     /**
      * Set default plugin options
      */
-    private static function set_default_options() {
+    private static function set_default_options( $seed_unified_options = true ) {
         // Unified settings structure
-        if ( ! get_option( 'acecrawl_options' ) ) {
+        if ( $seed_unified_options && ! get_option( 'acecrawl_options' ) ) {
             $default_options = array(
                 'general' => array(
                     'separator' => '|',

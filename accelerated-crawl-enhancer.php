@@ -44,6 +44,7 @@ require_once ACECRAWL_PATH . 'includes/acecrawl-legacy-dedicated-db.php';
 require_once ACECRAWL_PATH . 'includes/acecrawl-legacy-general-settings.php';
 $acecrawl_general_recovery_status = acecrawl_auto_general_settings();
 if ($acecrawl_general_recovery_status === 'unsupported_cache') { add_action('admin_notices', static function () { if (current_user_can('manage_options')) echo '<div class="notice notice-warning"><p>' . esc_html__('Legacy general settings need review: automatic recovery is deferred while an object-cache drop-in is active.', 'ace-crawl-enhancer') . '</p></div>'; }); }
+elseif ( ! acecrawl_general_defaults_allowed( $acecrawl_general_recovery_status ) && ! in_array( $acecrawl_general_recovery_status, array( 'copied', 'owned_current' ), true ) ) { add_action( 'admin_notices', static function () { if ( current_user_can( 'manage_options' ) ) echo '<div class="notice notice-warning"><p>' . esc_html__( 'Legacy general settings could not be recovered automatically. Review the legacy data before creating new settings.', 'ace-crawl-enhancer' ) . '</p></div>'; } ); }
 
 // The public view counter is one INSERT. Answer a plain hit here, before the rest of WordPress
 // loads; anything unusual carries on to the normal REST route.

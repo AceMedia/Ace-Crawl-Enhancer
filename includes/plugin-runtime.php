@@ -2142,7 +2142,7 @@ class AceCrawlEnhancer {
                 // Sync page meta to plugin settings if different
                 if ($page_meta_title !== $settings_title) {
                     $options['general']['home_title'] = $page_meta_title;
-                    update_option('acecrawl_options', $options);
+                    acecrawl_update_automatic_general_options( $options );
                 }
                 return $page_meta_title;
             } elseif (!empty($yoast_title)) {
@@ -2237,7 +2237,7 @@ class AceCrawlEnhancer {
                 // Sync page meta to plugin settings if different
                 if ($page_meta_desc !== $settings_desc) {
                     $options['general']['home_description'] = $page_meta_desc;
-                    update_option('acecrawl_options', $options);
+                    acecrawl_update_automatic_general_options( $options );
                 }
                 return $page_meta_desc;
             } elseif (!empty($settings_desc)) {
@@ -2254,7 +2254,7 @@ class AceCrawlEnhancer {
                         // Save auto-generated description to both places
                         update_post_meta($page_on_front, ACECRAWL_META_PREFIX . 'metadesc', $auto_desc);
                         $options['general']['home_description'] = $auto_desc;
-                        update_option('acecrawl_options', $options);
+                        acecrawl_update_automatic_general_options( $options );
                         return $auto_desc;
                     }
                 }
@@ -2292,13 +2292,13 @@ class AceCrawlEnhancer {
         // Sync title changes
         if ($meta_key === ACECRAWL_META_PREFIX . 'title') {
             $options['general']['home_title'] = $meta_value;
-            update_option('acecrawl_options', $options);
+            acecrawl_update_automatic_general_options( $options );
         }
         
         // Sync description changes
         if ($meta_key === ACECRAWL_META_PREFIX . 'metadesc') {
             $options['general']['home_description'] = $meta_value;
-            update_option('acecrawl_options', $options);
+            acecrawl_update_automatic_general_options( $options );
         }
     }
     
