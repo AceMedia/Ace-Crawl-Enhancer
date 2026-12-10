@@ -4,7 +4,7 @@ Tags: seo, sitemap, schema, yoast, meta
 Requires at least: 6.0
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.0.115
+Stable tag: 1.0.116
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -52,11 +52,14 @@ Open an issue at https://github.com/AceMedia/Ace-Crawl-Enhancer/issues using a f
 
 == Changelog ==
 
+= 1.0.116 =
+* Add a publication window for the news sitemap (Settings, News publication window): posts older than the chosen number of months leave the news sitemap unless they are in a selected term. Zero keeps every post.
+* Keep every value of a multiple select when the settings save bar checks for changes.
+
 = 1.0.115 =
 * Write spreadsheet-safe CSV exports: a retention report or tracking cell that starts with =, +, -, @, a tab or a carriage return is saved as text, so it never runs as a formula.
 * Keep the retention report counts for an hour without a persistent object cache too, and read the stored report rows in pages of 1,000, so large sites no longer load every report row on each admin page.
 * Clear the plugin's scheduled jobs when it is deactivated.
-* Add a publication window for the news sitemap (Settings, News publication window): posts older than the chosen number of months leave the news sitemap unless they are in a selected term. Zero keeps every post.
 * Let sites add stored noindex and nofollow keys through the `acecrawl_noindex_post_keys`, `acecrawl_noindex_post_advanced_keys`, `acecrawl_noindex_term_keys` and `acecrawl_nofollow_keys` filters, and extra robots directives through `acecrawl_restrictive_robots`.
 * Keep tracking totals when a rollup query fails, report sitemap query failures, and check the tracking and retention queue tables before enabling them. Correct term redirect routing for plain and pretty permalinks.
 

@@ -1,6 +1,6 @@
 {
   "name": "ace-crawl-enhancer",
-  "version": "1.0.115",
+  "version": "1.0.116",
   "private": true,
   "scripts": {
     "build": "wp-scripts build && npm run build:admin-css",
