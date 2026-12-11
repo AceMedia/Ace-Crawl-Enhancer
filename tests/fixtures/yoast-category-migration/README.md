@@ -44,7 +44,48 @@ Yoast prints no canonical on a noindex term, which is why the canonical has a ca
 | Category sitemap | left out | listed | listed | listed |
 | Second import | copies nothing, stored values unchanged | | | |
 
+## Result on 11 December 2026
+
+WordPress 7.2, PHP 8.4, Yoast SEO Free 28.9. The pinned public 1.0.92 ZIP and the 1.0.118 candidate ran
+against the same WordPress source and the same Yoast ZIP, hashed in each output folder.
+
+| Check | pinned 1.0.92 | candidate 1.0.118 |
+| --- | --- | --- |
+| Explicit title, description, social title and noindex saved and printed | pass | pass |
+| Custom canonical on the indexable category | fail: stored, but the page links to itself | pass: `https://example.org/chosen-indexable-term/` |
+| Custom social title as `og:title` and `twitter:title` | fail: stored, but a generated title is printed | pass: the stored title is printed on both |
+| Canonical on the noindex category stays the term's own address | pass | pass |
+| Existing Ace title and description kept, Yoast value not copied over it | pass | pass |
+| Second import copies nothing and changes nothing | pass | pass |
+| Warm requests, after a rebuild, match the first | pass | pass |
+| Rollback restores Yoast's page output and sitemap | pass | pass |
+| noindex category left out of `categories.xml` | fail: listed, cold and warm | pass: left out, cold and warm |
+| noindex category left out of the core category sitemap | fail: listed, cold and warm | pass: left out, cold and warm |
+
+Field by field, the candidate keeps what Yoast printed once Ace is the only source: the indexable category's
+canonical is the chosen address, the noindex category keeps its own canonical plus noindex, its social title
+carries over, an unset category keeps generated values, and the category with Ace values keeps them. The
+explicit category stores title, description, canonical, noindex and social title exactly as Yoast held them.
+
+The page also carries two robots tags on the noindex category (`max-image-preview:large` from WordPress and
+`noindex` from the plugin). Crawlers combine them, so the result is noindex, but a parity check has to read
+every tag.
+
+Crawl reads Yoast's stored term values on the page before any import, so step 2 equals step 3. Step 2's
+page reads also migrate those values, which is why the candidate's first import only had the canonical left
+to copy while 1.0.92 copied three fields.
+
+The candidate also passes the release consistency check from #66 (`python3 scripts/check-release.py --zip`)
+and the prefix check (`python3 tests/release-prefix-test.py`), so this ZIP is the release candidate that the
+stable release gate in #66 can use.
+
+Not compared: per-term social description and image, focus keyword and cornerstone flag. The import copies
+them, but none of them has front-end output on an archive here, so this fixture does not call that equivalent
+to Yoast's rendered page. Yoast also prints no `twitter:title` when an Open Graph title is set, so the
+rollback row has no twitter title while the candidate prints the stored one on both tags.
+
 ## Result on 9 December 2026
+
 
 WordPress 7.1.5, PHP 8.4, Yoast SEO Free 28.9. The public 1.0.92 ZIP, the 1.0.111 build and the 1.0.112 build gave the
 same output at every Crawl step.
