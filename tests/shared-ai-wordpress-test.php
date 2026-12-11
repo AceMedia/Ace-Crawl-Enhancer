@@ -32,7 +32,7 @@ check( 'acemedia_ai_wordpress_failed' === $s->subscription_text( $messages )->co
 $GLOBALS['core_throw'] = false; $GLOBALS['core_result'] = '';
 check( 'acemedia_ai_response_failed' === $s->subscription_text( $messages )->code, 'Empty success is rejected' );
 $GLOBALS['core_enabled'] = false;
-check( 'acemedia_ai_wordpress_unavailable' === $s->subscription_text( $messages )->code, 'Core environment disable is honoured' );
+check( 'acemedia_ai_switched_off' === $s->subscription_text( $messages )->code, 'Core environment disable is honoured for every provider' );
 $GLOBALS['core_enabled'] = true;
 check( true === $s->save( 'wordpress', '', array( 'images' ) ), 'Unsupported feature does not imply text consent' );
 check( 'acemedia_ai_feature_disabled' === $s->subscription_text( $messages )->code, 'Unticked text prevents generation' );

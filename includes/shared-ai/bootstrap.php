@@ -1,9 +1,10 @@
 <?php
-/** Elect one shared AceMedia AI bundle across independently installed consumers. */
+/** Shared Ace AI library 1.5.0. Every plugin carries an identical copy (see MANIFEST.json); the newest elected copy serves them all. */
 defined( 'ABSPATH' ) || exit;
-$GLOBALS['acemedia_ai_bundles']['1.4.1'][__DIR__] = true;
+$GLOBALS['acemedia_ai_bundles']['1.5.0'][__DIR__] = true;
 
 // acecrawl-source-only:start
+// Copies before 1.5.0 registered in ace_ai_bundles. Read it for one release so mixed versions still elect the newest.
 // Earlier companion loaders consult their own registry at plugins_loaded priority -100.
 // Register only when that library is present, after every active plugin has bootstrapped.
 add_action( 'plugins_loaded', static function () {

@@ -25,7 +25,7 @@ if (!$service || !method_exists($service, 'wordpress_text')) {
     throw new RuntimeException('The current shared library did not load.');
 }
 $elected = realpath(dirname((new ReflectionClass($service))->getFileName()));
-if (!isset($GLOBALS['acemedia_ai_bundles']['1.4.1'][$elected])) {
+if (!isset($GLOBALS['acemedia_ai_bundles'][ json_decode( (string) file_get_contents( dirname( __DIR__ ) . '/includes/shared-ai/MANIFEST.json' ), true )['version'] ][$elected])) {
     throw new RuntimeException('The shared library elected an older bundle.');
 }
 if (function_exists('ace_ai_connection_service')) {

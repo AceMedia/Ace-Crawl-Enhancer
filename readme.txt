@@ -56,6 +56,7 @@ Open an issue at https://github.com/AceMedia/Ace-Crawl-Enhancer/issues using a f
 * Save every Ace settings form through the one shared save bar: White Hat, Tracking, the Sheets schedule, view counting, Clarity and the AI connection settings. Autosave stays off on these forms, a no-JavaScript save still works, and Clarity's Disconnect now sits in its own form so a save can never trigger it. Thanks to [Faisal Ahammad](https://github.com/faisalahammad) for the contribution.
 * The shared AI connection page joins a host plugin's save bar only when that plugin opts in, so other plugins carrying the same library keep their own Save button.
 * Auto-save in the settings save bar is now off until you turn it on, and the switch only appears on pages where a form can auto-save. Turning it on is remembered in that browser, as before.
+* Shared AI library 1.5.0, identical in every Ace plugin that offers AI: Claude Code joins Codex CLI as a text connection through a runner you set up on your own server (the connection screen explains how), every provider stops when WordPress's own AI switch is off, the screen recommends WordPress AI when a provider is set up under Settings > Connectors, and a read-only Abilities API ability reports the connection without any keys.
 
 = 1.0.116 =
 * Add a publication window for the news sitemap (Settings, News publication window): posts older than the chosen number of months leave the news sitemap unless they are in a selected term. Zero keeps every post.

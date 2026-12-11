@@ -2,6 +2,33 @@
 
 **Settings → Ace AI connection** is shared by Ace SEO and Adaptive Customer Engagement. On multisite, **Network Admin → Settings → Ace AI connection** supplies the default for every site. A site administrator can inherit it, use their own connection, or switch AI off. These settings belong to the site/network, not the WordPress administrator who saved them; scheduled jobs use the same selection.
 
+## Library 1.5.0: one copy in every plugin
+
+Every Ace plugin that offers AI carries `includes/shared-ai/` byte for byte, described by `includes/shared-ai/MANIFEST.json`. The newest copy present is elected and serves every plugin, in either load order (`tests/shared-ai-election-test.php`). This checkout is the canonical source: change the library here, then run `python3 bin/sync-shared-ai.py --to ../Other-Plugin`. Each plugin's `tests/shared-ai-manifest-test.php` fails if its copy was edited in place. The library names no host plugin; a host changes its behaviour only through `acemedia_ai_*` filters (for example `acemedia_ai_connection_savebar`).
+
+## WordPress AI first
+
+- **WordPress AI Client** (WordPress 7.0+): choose "WordPress AI Client" as the connection to use whatever provider the site has under Settings > Connectors. The connection screen recommends it when a text provider is ready there.
+- **Site-wide AI switch:** when `wp_supports_ai()` is false (the `WP_AI_SUPPORT` constant or the `wp_supports_ai` filter), every provider here stops, including API keys, ChatGPT and command-line tools. Status reads `switched_off`.
+- **Abilities API:** `acemedia-ai/connection-status` (read-only, `manage_options`) reports the status, scope, provider, whether WordPress AI is ready and which command-line runners exist. It never returns keys or tokens.
+
+## Codex CLI and Claude Code (host-provided runner)
+
+The library never runs programs. A site owner who wants Codex CLI or Claude Code signs the tool in on their own server and registers a runner:
+
+```php
+add_filter( 'acemedia_ai_cli_runner', function ( $reply, $cli, $sub, $scope, $stdin, $timeout ) {
+	if ( null !== $reply || ! in_array( $cli, array( 'codex', 'claude' ), true ) ) {
+		return $reply; // Not ours: leave it for another runner.
+	}
+	// Call one fixed wrapper as the AI tool's own user; send $stdin on standard input; return the decoded JSON reply.
+}, 10, 6 );
+```
+
+`$cli` is `codex` or `claude`. `$sub` is `status`, `login-start`, `login-status`, `login-cancel`, `logout`, `models` or `ask`. `$scope` is `site-<id>` or `network-<id>`: keep one tool home per scope so accounts never mix. Replies: `status` / `login-status` return `connected`, `pending`, `account` (plus `url`, `code` during a Codex device sign-in); `ask` receives `{"model","effort","messages"}` and returns `message`, `model`, `usage`; `models` returns `[{"id","label"}]`. Non-interactive modes are `codex exec` and `claude -p`. Claude Code is signed in on the server (`claude`, then `/login`) and chosen from the connection list; Codex can also sign in from the connection screen. The older `acemedia_ai_codex_runner` filter still works for Codex.
+
+The connection screen shows these steps and a fuller example runner (dedicated system user, one `sudoers` line for a single wrapper, `proc_open` with fixed arguments).
+
 ## Sign in with ChatGPT (host-provided runner)
 
 This plugin never runs programs on your server. If your host wants to offer "Sign in with ChatGPT" from the settings screen, it registers a runner on the `acemedia_ai_codex_runner` filter:

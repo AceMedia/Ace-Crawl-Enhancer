@@ -21,6 +21,9 @@ review-access
 savebar-settings
 search-console
 seasonal-window
+shared-ai-cli
+shared-ai-election
+shared-ai-manifest
 shared-ai-codex
 shared-ai-connection
 shared-ai-subscription
