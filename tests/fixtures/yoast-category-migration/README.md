@@ -24,6 +24,14 @@ MariaDB server binaries, rsync, unzip and Python 3.
 
 Yoast prints no canonical on a noindex term, which is why the canonical has a category of its own.
 
+## What Yoast stores
+
+One option, `wpseo_taxonomy_meta`, keyed by taxonomy and then term ID. Each term holds `wpseo_title`,
+`wpseo_desc`, `wpseo_canonical`, `wpseo_noindex` (`noindex`) and `wpseo_opengraph-title` in this fixture.
+Yoast writes it through `WPSEO_Taxonomy_Meta::set_values()`. Ace stores the same fields as term meta under
+`_acecrawl_`: `title`, `desc`, `canonical`, `noindex`, `opengraph_title`. The import copies them and leaves the
+Yoast option in place, so rollback still has Yoast's own values.
+
 ## Steps recorded
 
 1. Yoast active alone.
