@@ -23,6 +23,8 @@ require_once ACECRAWL_PATH . 'includes/class-ace-seo-input.php';
 require_once ACECRAWL_PATH . 'includes/class-ace-seo-abilities.php';
 AceCrawlAbilities::init();
 require_once ACECRAWL_PATH . 'includes/shared-ai/bootstrap.php';
+require_once ACECRAWL_PATH . 'includes/admin/class-ace-seo-ai-connection-savebar.php';
+AceCrawlAiConnectionSavebar::register();
 require_once ACECRAWL_PATH . 'includes/ace-seo-discourage.php';
 require_once ACECRAWL_PATH . 'includes/ace-sitemap-powertools.php';
 require_once ACECRAWL_PATH . 'includes/ace-sitemap-generations.php';

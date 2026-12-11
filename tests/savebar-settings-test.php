@@ -55,14 +55,24 @@ $clarity = src( 'includes/admin/class-ace-seo-tracking-clarity.php' );
 check( 'Clarity disconnect is a hidden field in its own form', false !== strpos( $clarity, 'name="disconnect" value="1"' ) );
 check( 'Clarity token form has no disconnect button', false === strpos( $clarity, 'name="disconnect" value="1">Disconnect' ) );
 
-// Shared AI: only the persistent connection form joins the bar. Sign-in, disconnect, import
-// and model forms stay plain posts with their own buttons.
+// Shared AI: the library stays plugin-neutral. Its connection form joins a save bar only when a host
+// opts in through acemedia_ai_connection_savebar; Crawl opts in and handles the JSON post itself.
+// Sign-in, disconnect, import and model forms stay plain posts with their own buttons.
 $shared = src( 'includes/shared-ai/admin.php' );
 check( 'Shared AI declares one save-bar form', 1 === substr_count( $shared, 'data-ace-savebar="admin-post"' ) );
-check( 'Shared AI enqueues the save bar on its page', false !== strpos( $shared, "wp_enqueue_script( 'acecrawl-savebar' )" ) );
-check( 'Shared AI handler branches on settings intent', false !== strpos( $shared, "empty( \$_POST['acecrawl_json'] )" ) );
-check( 'Shared AI JSON save runs before the admin header', false !== strpos( $shared, "add_action( 'admin_init', array( __CLASS__, 'savebar_save' ) )" ) );
+check( 'Shared AI save bar is opt-in through a neutral filter', false !== strpos( $shared, "apply_filters( 'acemedia_ai_connection_savebar', false" ) );
+check( 'Shared AI keeps its own Save button without a host save bar', false !== strpos( $shared, "} else { submit_button( 'Save connection settings' ); }" ) );
+check( 'Shared AI names no Crawl constant or save bar flag', ! preg_match( '/ACECRAWL_|acecrawl_json|acecrawl-savebar/', $shared ) );
 check( 'Shared AI import stays a plain form', false !== strpos( $shared, 'enctype="multipart/form-data"' ) );
+$host = src( 'includes/admin/class-ace-seo-ai-connection-savebar.php' );
+check( 'Crawl opts the AI page into its save bar', false !== strpos( $host, "add_filter( 'acemedia_ai_connection_savebar', '__return_true' )" ) );
+check( 'Crawl enqueues the save bar on the AI page', false !== strpos( $host, "wp_enqueue_script( 'acecrawl-savebar' )" ) );
+check( 'Crawl loads the save bar through the settings script map', false !== strpos( $host, "build/settings-scripts.asset.php" ) );
+check( 'Crawl answers the AI save bar post before the admin header', false !== strpos( $host, "add_action( 'admin_init', array( __CLASS__, 'save' ) )" ) );
+check( 'Crawl handler only takes the settings intent', false !== strpos( $host, "'settings' !== \$intent" ) && false !== strpos( $host, "empty( \$_POST['acecrawl_json'] )" ) );
+check( 'Crawl handler checks capability and the security token', false !== strpos( $host, 'current_user_can(' ) && false !== strpos( $host, 'check_admin_referer(' ) );
+$runtime = src( 'includes/plugin-runtime.php' );
+check( 'Crawl registers the AI page save bar', false !== strpos( $runtime, 'AceCrawlAiConnectionSavebar::register();' ) );
 
 // Behaviour: the aggregate views handler saves and answers JSON when asked.
 require_once __DIR__ . '/names.php';

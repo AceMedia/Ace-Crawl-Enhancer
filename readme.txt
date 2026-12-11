@@ -4,7 +4,7 @@ Tags: seo, sitemap, schema, yoast, meta
 Requires at least: 6.0
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.0.116
+Stable tag: 1.0.117
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -51,6 +51,10 @@ Settings and SEO metadata are stored in WordPress. Optional aggregate view track
 Open an issue at https://github.com/AceMedia/Ace-Crawl-Enhancer/issues using a fictional reproduction. Code contributions are by invitation. GPL rights to use, modify and redistribute still apply.
 
 == Changelog ==
+
+= 1.0.117 =
+* Save every Ace settings form through the one shared save bar: White Hat, Tracking, the Sheets schedule, view counting, Clarity and the AI connection settings. Autosave stays off on these forms, a no-JavaScript save still works, and Clarity's Disconnect now sits in its own form so a save can never trigger it. Thanks to [Faisal Ahammad](https://github.com/faisalahammad) for the contribution.
+* The shared AI connection page joins a host plugin's save bar only when that plugin opts in, so other plugins carrying the same library keep their own Save button.
 
 = 1.0.116 =
 * Add a publication window for the news sitemap (Settings, News publication window): posts older than the chosen number of months leave the news sitemap unless they are in a selected term. Zero keeps every post.
