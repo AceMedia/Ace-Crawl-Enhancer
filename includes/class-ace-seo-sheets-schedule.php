@@ -158,7 +158,15 @@ class AceCrawlSheetsSchedule {
         }
         $saved = self::save_settings( AceCrawlInput::post( array( 'frequency' => 'key', 'post_types' => 'key', 'after_build' => 'bool', 'include_unpublished' => 'bool' ) ) );
         if ( is_wp_error( $saved ) ) {
+            // phpcs:ignore WordPress.Security.NonceVerification.Missing -- verified just above.
+            if ( ! empty( $_POST['acecrawl_json'] ) ) {
+                wp_send_json_error( array( 'message' => $saved->get_error_message() ) );
+            }
             wp_die( esc_html( $saved->get_error_message() ) );
+        }
+        // phpcs:ignore WordPress.Security.NonceVerification.Missing -- verified at the top of this handler.
+        if ( ! empty( $_POST['acecrawl_json'] ) ) {
+            wp_send_json_success( array( 'message' => 'Snapshot schedule saved. The Google connection and retention settings have not changed.', 'reload' => true ) );
         }
         set_transient( 'acecrawl_retention_msg_' . get_current_user_id(), 'Snapshot schedule saved. The Google connection and retention settings have not changed.', 60 );
         wp_safe_redirect( admin_url( 'admin.php?page=acecrawl-settings#retention/retention-sheets-schedule' ) );
@@ -444,11 +452,12 @@ class AceCrawlSheetsSchedule {
         if ( ! current_user_can( 'manage_options' ) ) {
             return;
         }
-        echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">';
+        echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '" data-ace-savebar="admin-post" data-ace-savebar-autosave="0" data-ace-savebar-reload="1">';
         wp_nonce_field( 'acecrawl_sheets_schedule' );
         echo '<input type="hidden" name="action" value="acecrawl_sheets_schedule">';
+        echo '<noscript><p><button class="button button-primary">Save report schedule</button></p></noscript>';
         self::render_fields();
-        echo '<p><button class="button button-primary">Save report schedule</button></p></form>';
+        echo '</form>';
         self::render_controls();
     }
 

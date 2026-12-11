@@ -18,6 +18,7 @@ retention-evidence
 retention-snapshot
 retention-worker-recovery
 review-access
+savebar-settings
 search-console
 seasonal-window
 shared-ai-codex
