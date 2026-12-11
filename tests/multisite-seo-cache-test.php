@@ -50,7 +50,7 @@ try{
     $publisher_two=$publisher->invoke($frontend);check($publisher_two['name']==='Brand 2'&&$publisher_two['url']==='https://brand-2.invalid','publisher belongs to second blog');
     check(AceCrawlEnhancer::get_taxonomy_meta(42,'product_cat','desc')==='Term 2','same term ID keeps second blog metadata');
     check(AceCrawlEnhancer::get_taxonomy_meta(45,'product_cat','title')==='Legacy 2','legacy option belongs to second blog');
-    check(isset($written[1][44]['_acecrawl_title'],$written[2][45]['_acecrawl_title'])&&!isset($written[2][44]),'legacy migration writes only the current blog');
+    check($written===[],'legacy reads are answered per blog and never written');
     $blog=1;check($options->invoke($frontend)===$one&&$publisher->invoke($frontend)===$publisher_one,'restoring context restores first options and publisher');
     check(AceCrawlEnhancer::get_taxonomy_meta(42,'product_cat','desc')==='Term 1','restored term metadata retained');
     check(AceCrawlEnhancer::get_taxonomy_meta(99,'product_cat','desc')==='','legitimate empty metadata retained');

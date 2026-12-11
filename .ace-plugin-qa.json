@@ -29,7 +29,8 @@
       "/acecrawl/v1"
     ],
     "cli": [
-      "help ace-crawl sitemaps"
+      "help ace-crawl sitemaps",
+      "help ace-crawl migrate-yoast"
     ]
   },
   "deactivation": {
@@ -79,7 +80,8 @@
         ]
       },
       "tests/tracker-schema-native-test.php",
-      "tests/pagespeed-disclosure-native.php"
+      "tests/pagespeed-disclosure-native.php",
+      "tests/yoast-read-only-native-test.php"
     ]
   },
   "a11y": [

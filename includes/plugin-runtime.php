@@ -483,6 +483,7 @@ class AceCrawlEnhancer {
             AceCrawlSearchConsoleCli::register();
         }
         if ( defined( 'WP_CLI' ) && WP_CLI ) {
+            self::register_cli();
             AceCrawlRetentionReport::register_cli();
             AceCrawlWhiteHat::register_cli();
         }
@@ -968,13 +969,12 @@ class AceCrawlEnhancer {
         // First try to get plugin-specific meta
         $value = get_post_meta($post_id, ACECRAWL_META_PREFIX . $key, true);
         
-        // If no plugin meta exists, check for Yoast data and migrate it
+        // If no plugin meta exists, read the Yoast value. Front-end reads must not write:
+        // the copy happens in the editor, the bulk import or `wp ace-crawl migrate-yoast`.
         if (empty($value)) {
             $yoast_value = get_post_meta($post_id, '_yoast_wpseo_' . $key, true);
             
             if (!empty($yoast_value)) {
-                // Migrate Yoast data to plugin meta
-                update_post_meta($post_id, ACECRAWL_META_PREFIX . $key, $yoast_value);
                 $value = $yoast_value;
             }
         }
@@ -1202,6 +1202,44 @@ class AceCrawlEnhancer {
         $total_migrated += $taxonomy_migrated;
         
         return $total_migrated;
+    }
+    
+    /**
+     * Register the WP-CLI commands.
+     */
+    public static function register_cli() {
+        // A closure, because WP-CLI instantiates a class given as array( __CLASS__, 'method' )
+        // and this class has a private constructor.
+        WP_CLI::add_command( 'ace-crawl migrate-yoast', static function ( $args, $assoc ) {
+            AceCrawlEnhancer::cli_migrate_yoast( $args, $assoc );
+        } );
+    }
+    
+    /**
+     * Copy Yoast SEO data into Ace SEO meta.
+     *
+     * Front-end reads fall back to the Yoast values without copying them, so run this
+     * once after switching from Yoast, and again for content imported since.
+     *
+     * ## OPTIONS
+     *
+     * [--dry-run]
+     * : Report what would be migrated without writing.
+     */
+    public static function cli_migrate_yoast( $args, $assoc ) {
+        if ( ! empty( $assoc['dry-run'] ) ) {
+            $stats = self::get_migration_stats();
+            WP_CLI::success( sprintf(
+                'Would migrate %s post(s) and %s taxonomy term(s) from Yoast.',
+                number_format_i18n( $stats['pending_migration'] ),
+                number_format_i18n( $stats['pending_tax_migration'] )
+            ) );
+            return;
+        }
+        
+        $migrated = self::bulk_migrate_yoast_data();
+        
+        WP_CLI::success( sprintf( 'Migrated %s value(s) from Yoast.', number_format_i18n( $migrated ) ) );
     }
     
     /**
@@ -2344,7 +2382,7 @@ class AceCrawlEnhancer {
     }
     
     /**
-     * Get taxonomy meta with Yoast fallback and migration
+     * Get taxonomy meta with a Yoast fallback
      */
     public static function get_taxonomy_meta($term_id, $taxonomy, $key) {
         // Per-request cache: this is called multiple times per page for title, desc, etc.
@@ -2391,8 +2429,7 @@ class AceCrawlEnhancer {
                     $yoast_value = $yoast_tax_meta[$taxonomy][$term_id][$yoast_key];
                     
                     if (!empty($yoast_value)) {
-                        // Migrate Yoast data to term meta
-                        update_term_meta($term_id, ACECRAWL_META_PREFIX . $key, $yoast_value);
+                        // Read the Yoast value without copying it: front-end reads stay read-only.
                         $value = $yoast_value;
                     }
                 }
