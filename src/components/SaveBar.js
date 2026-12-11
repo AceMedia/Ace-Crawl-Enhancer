@@ -48,11 +48,11 @@ class SaveBar {
         this.intervalId = null;
         this.originalFormData = null;
 
+        // Auto-save is opt-in: off until the user turns the switch on, then remembered in this browser.
         try {
-            const stored = localStorage.getItem('acecrawl_auto_save_enabled');
-            this.isAutoSaveEnabled = stored === null ? true : stored === '1';
+            this.isAutoSaveEnabled = localStorage.getItem('acecrawl_auto_save_enabled') === '1';
         } catch (e) {
-            this.isAutoSaveEnabled = true;
+            this.isAutoSaveEnabled = false;
         }
 
         this.init();
@@ -74,6 +74,8 @@ class SaveBar {
         }
 
         const autoSaveToggle = this.isAutoSaveEnabled ? 'checked' : '';
+        // Only offer the switch where at least one form on the page can auto-save.
+        const canAutoSave = this.forms.some(f => f.autoSave !== false);
 
         const saveBarHTML = `
             <div class="ace-redis-save-bar">
@@ -82,13 +84,13 @@ class SaveBar {
                         <span class="save-message"></span>
                     </div>
                     <div class="save-bar-right">
-                        <div class="auto-save-toggle-wrapper">
+                        ${canAutoSave ? `<div class="auto-save-toggle-wrapper">
                             <label class="ace-switch" for="auto-save-toggle">
                                 <input type="checkbox" id="auto-save-toggle" ${autoSaveToggle}>
                                 <span class="ace-slider"></span>
                             </label>
                             <span class="toggle-label">Auto-save</span>
-                        </div>
+                        </div>` : ''}
                         <button type="button" id="save-bar-button" class="button button-primary" disabled>
                             <span class="dashicons dashicons-admin-settings"></span>
                             <span class="button-text">Saved</span>
