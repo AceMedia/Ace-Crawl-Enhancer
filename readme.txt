@@ -4,7 +4,7 @@ Tags: seo, sitemap, schema, yoast, meta
 Requires at least: 6.0
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.0.117
+Stable tag: 1.0.119
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -51,6 +51,9 @@ Settings and SEO metadata are stored in WordPress. Optional aggregate view track
 Open an issue at https://github.com/AceMedia/Ace-Crawl-Enhancer/issues using a fictional reproduction. Code contributions are by invitation. GPL rights to use, modify and redistribute still apply.
 
 == Changelog ==
+
+= 1.0.119 =
+* WooCommerce product pages no longer add an Article schema node next to WooCommerce's Product data. The Article builder, including its word count over the whole product description, now skips the product post type.
 
 = 1.0.117 =
 * Save every Ace settings form through the one shared save bar: White Hat, Tracking, the Sheets schedule, view counting, Clarity and the AI connection settings. Autosave stays off on these forms, a no-JavaScript save still works, and Clarity's Disconnect now sits in its own form so a save can never trigger it. Thanks to [Faisal Ahammad](https://github.com/faisalahammad) for the contribution.
