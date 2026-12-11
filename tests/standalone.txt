@@ -39,3 +39,4 @@ title-ellipsis
 tracking-data
 tracking-google
 tracking
+yoast-read-only
