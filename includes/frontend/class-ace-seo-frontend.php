@@ -170,6 +170,18 @@ class AceCrawlFrontend {
         if ( ! AceCrawlEnhancer::current_request_has_public_metadata() ) {
             return;
         }
+
+        $url = $this->get_current_url();
+        $cacheable = AceCrawlSchemaGraph::is_cacheable_request( $url );
+
+        if ( $cacheable ) {
+            $cached = AceCrawlSchemaGraph::get_cached_json( $url );
+            if ( '' !== $cached ) {
+                AceCrawlSchemaGraph::print_json_string( $cached );
+                return;
+            }
+        }
+
         $graph = [];
         $publisher = $this->get_publisher_schema();
         $publisher_ref = !empty($publisher['@id']) ? ['@id' => $publisher['@id']] : null;
@@ -229,7 +241,13 @@ class AceCrawlFrontend {
             'publisher_id'   => $publisher['@id'] ?? '',
         ];
 
-        AceCrawlSchemaGraph::render(AceCrawlSchemaGraph::build($graph, $context));
+        $graph = AceCrawlSchemaGraph::build($graph, $context);
+
+        if ( $cacheable && AceCrawlSchemaGraph::render_cached( $graph, $url ) ) {
+            return;
+        }
+
+        AceCrawlSchemaGraph::render($graph);
     }
 
     /**

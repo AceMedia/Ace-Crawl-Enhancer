@@ -19,6 +19,7 @@ retention-snapshot
 retention-worker-recovery
 review-access
 savebar-settings
+schema-cache
 search-console
 seasonal-window
 shared-ai-cli
