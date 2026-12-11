@@ -4,7 +4,7 @@ Tags: seo, sitemap, schema, yoast, meta
 Requires at least: 6.0
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.0.117
+Stable tag: 1.0.118
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -51,6 +51,12 @@ Settings and SEO metadata are stored in WordPress. Optional aggregate view track
 Open an issue at https://github.com/AceMedia/Ace-Crawl-Enhancer/issues using a fictional reproduction. Code contributions are by invitation. GPL rights to use, modify and redistribute still apply.
 
 == Changelog ==
+
+= 1.0.118 =
+* Category, tag and custom taxonomy archives print a stored canonical instead of always linking to themselves. A term marked noindex keeps its own address, as Yoast did.
+* Archives print a term's stored Open Graph and Twitter titles. Values migrated from Yoast are used before any import, and Twitter falls back to the Open Graph title when only that one is set.
+* Expand Yoast replacement variables such as %%title%% in a term's stored social title and description before printing them.
+* Add a disposable WordPress test for term canonical, social output, import order and categories sitemap visibility, and rerun the Yoast category migration fixture against this build.
 
 = 1.0.117 =
 * Save every Ace settings form through the one shared save bar: White Hat, Tracking, the Sheets schedule, view counting, Clarity and the AI connection settings. Autosave stays off on these forms, a no-JavaScript save still works, and Clarity's Disconnect now sits in its own form so a save can never trigger it. Thanks to [Faisal Ahammad](https://github.com/faisalahammad) for the contribution.
