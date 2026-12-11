@@ -840,6 +840,9 @@ class AceCrawlEnhancer {
     private static $token_keys = array(
         'title', 'desc', 'opengraph-title', 'opengraph-description',
         'twitter-title', 'twitter-description',
+        // Term meta is stored with underscores, post meta with hyphens.
+        'opengraph_title', 'opengraph_description',
+        'twitter_title', 'twitter_description',
     );
 
     /**
@@ -2617,12 +2620,26 @@ class AceCrawlEnhancer {
             }
             $this->emit_canonical(apply_filters('acecrawl_home_canonical', $canonical));
         } elseif (is_category() || is_tag() || is_tax()) {
-            // Taxonomy pages
+            // Taxonomy pages. A stored canonical wins, unless the term is
+            // noindex: there it would name an address we have just asked
+            // search engines to drop, and Yoast printed no canonical there
+            // either, so a migrated site keeps the output it had.
             $term = get_queried_object();
             if ($term && isset($term->term_id)) {
-                $canonical = get_term_link($term);
-                if (!is_wp_error($canonical)) {
-                    $this->emit_canonical($canonical);
+                $canonical = '';
+                $noindex   = 'noindex' === self::get_taxonomy_meta($term->term_id, $term->taxonomy, 'noindex')
+                    || acecrawl_has_protective_noindex($term->term_id, 'term', $term->taxonomy);
+
+                if (!$noindex) {
+                    $canonical = self::get_taxonomy_meta($term->term_id, $term->taxonomy, 'canonical');
+                }
+
+                if (empty($canonical)) {
+                    $canonical = get_term_link($term);
+                }
+
+                if (!is_wp_error($canonical) && !empty($canonical)) {
+                    $this->emit_canonical(apply_filters('acecrawl_taxonomy_canonical', $canonical, $term));
                 }
             }
         } elseif (is_author()) {
@@ -3197,9 +3214,15 @@ class AceCrawlEnhancer {
         } elseif (is_search() || is_archive() || is_author()) {
             // Handle special pages
             $og_term  = (is_category() || is_tag() || is_tax()) ? get_queried_object() : null;
+            // A term's own social title, stored here or migrated from Yoast,
+            // wins over the generated archive title.
+            $og_title = $og_term instanceof WP_Term ? (string) self::get_taxonomy_meta($og_term->term_id, $og_term->taxonomy, 'opengraph_title') : '';
+            if ('' === $og_title) {
+                $og_title = $this->process_special_page_title();
+            }
             // Filterable like its twitter sibling below, so the share title can
             // match whatever the document title was resolved to.
-            $og_title = apply_filters('acecrawl_archive_og_title', $this->process_special_page_title(), $og_term);
+            $og_title = apply_filters('acecrawl_archive_og_title', $og_title, $og_term);
             if (!empty($og_title)) {
                 echo '<meta property="og:title" content="' . esc_attr($og_title) . '" data-ace-seo="1">' . "\n";
             }
@@ -3315,10 +3338,19 @@ class AceCrawlEnhancer {
             $tw_image = self::normalise_og_image(apply_filters('acecrawl_archive_og_image', '', $tw_term));
             echo '<meta name="twitter:card" content="' . ('' !== $tw_image['url'] ? 'summary_large_image' : 'summary') . '">' . "\n";
 
+            // A term's own social title, falling back to its Open Graph title
+            // the way Yoast does, then to the generated archive title.
+            $twitter_title = $tw_term instanceof WP_Term ? (string) self::get_taxonomy_meta($tw_term->term_id, $tw_term->taxonomy, 'twitter_title') : '';
+            if ('' === $twitter_title && $tw_term instanceof WP_Term) {
+                $twitter_title = (string) self::get_taxonomy_meta($tw_term->term_id, $tw_term->taxonomy, 'opengraph_title');
+            }
+            if ('' === $twitter_title) {
+                $twitter_title = $this->process_special_page_title();
+            }
             // Filterable like its og siblings above. Without a hook here a site serving an
             // archive-shaped page under its own identity could set the document title and the
             // og:title and still have the twitter card announce this site's name instead.
-            $twitter_title = apply_filters('acecrawl_archive_twitter_title', $this->process_special_page_title(), $tw_term);
+            $twitter_title = apply_filters('acecrawl_archive_twitter_title', $twitter_title, $tw_term);
             if (!empty($twitter_title)) {
                 echo '<meta name="twitter:title" content="' . esc_attr($twitter_title) . '">' . "\n";
             }
