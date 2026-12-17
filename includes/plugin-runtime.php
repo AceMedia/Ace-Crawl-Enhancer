@@ -753,6 +753,9 @@ class AceCrawlEnhancer {
             case 'textarea':
                 return sanitize_textarea_field($value);
             case 'url':
+            case 'image':
+                // An image field holds an address. sanitize_text_field() deletes percent-encoded
+                // characters, which turns an address like wp-content%2Fuploads%2Fa.jpg into a 404.
                 return esc_url_raw($value);
             case 'email':
                 return sanitize_email($value);

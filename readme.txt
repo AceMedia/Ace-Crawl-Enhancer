@@ -4,7 +4,7 @@ Tags: seo, sitemap, schema, yoast, meta
 Requires at least: 6.0
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.0.118
+Stable tag: 1.0.119
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -51,6 +51,9 @@ Settings and SEO metadata are stored in WordPress. Optional aggregate view track
 Open an issue at https://github.com/AceMedia/Ace-Crawl-Enhancer/issues using a fictional reproduction. Code contributions are by invitation. GPL rights to use, modify and redistribute still apply.
 
 == Changelog ==
+
+= 1.0.119 =
+* Share image fields keep percent-encoded characters in their address. They were being deleted on save, which left the image tag pointing at a missing file.
 
 = 1.0.118 =
 * Automatic meta descriptions, og:description and twitter:description no longer carry page-builder shortcodes such as Avada's `[fusion_builder_container]`, including on a static front page. Registered shortcode tags are removed, and so are leftover builder tags when the builder plugin is inactive; the words they wrap are kept. Thanks to totaalben for the report.
