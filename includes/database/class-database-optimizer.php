@@ -14,9 +14,8 @@ class AceCrawl_Database_Optimizer {
      * Initialize database optimizer
      */
     public function __construct() {
-        // Hook into plugin activation
-        register_activation_hook(ACECRAWL_FILE, array($this, 'create_indexes'));
-        
+        // Activation only schedules the index build (AceCrawlActivator); it runs in the
+        // background through the acecrawl_optimize_database event, never during activation.
         // Add admin actions for manual optimization
         add_action('wp_ajax_acecrawl_optimize_database', array($this, 'ajax_optimize_database'));
         add_action('wp_ajax_acecrawl_get_optimization_progress', array($this, 'ajax_get_optimization_progress'));
@@ -202,9 +201,6 @@ class AceCrawl_Database_Optimizer {
                 $results[$table][$index_name] = $result;
                 
                 $completed_indexes++;
-                
-                // Small delay to allow progress to be visible
-                usleep(500000); // 0.5 seconds
             }
         }
         
@@ -285,5 +281,3 @@ class AceCrawl_Database_Optimizer {
     }
 }
 
-// Initialize the database optimizer
-new AceCrawl_Database_Optimizer();
