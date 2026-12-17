@@ -95,6 +95,9 @@ class AceCrawlSiteKit {
      * @param array $required_scopes Required OAuth scopes.
      * @return string|false|WP_Error
      */
+    /** Tokens already read during this request, keyed by user and scopes. Never persisted. */
+    private static $request_tokens = array();
+
     public static function get_access_token( $required_scopes = array() ) {
         if ( ! self::is_active() ) {
             return new WP_Error( 'sitekit_inactive', 'Google Site Kit is not installed or active.' );
@@ -107,17 +110,18 @@ class AceCrawlSiteKit {
         $required_scopes = array_values( array_filter( (array) $required_scopes ) );
         sort( $required_scopes );
 
-        $cache_key = 'acecrawl_sitekit_token_' . md5( implode( '|', $required_scopes ) );
-        $cached = get_transient( $cache_key );
-        if ( $cached !== false ) {
-            return $cached;
+        // Held in memory for this request only. The decrypted token is never written to the
+        // database or the object cache, and the key carries the requesting user.
+        $cache_key = get_current_user_id() . '|' . implode( '|', $required_scopes );
+        if ( isset( self::$request_tokens[ $cache_key ] ) ) {
+            return self::$request_tokens[ $cache_key ];
         }
 
         $candidates = self::get_candidate_user_ids();
         foreach ( $candidates as $user_id ) {
             $token = self::get_user_access_token( $user_id, $required_scopes );
             if ( $token ) {
-                set_transient( $cache_key, $token, 5 * MINUTE_IN_SECONDS );
+                self::$request_tokens[ $cache_key ] = $token;
                 return $token;
             }
         }
@@ -130,6 +134,10 @@ class AceCrawlSiteKit {
      */
     public static function clear_token_cache() {
         global $wpdb;
+
+        self::$request_tokens = array();
+
+        // Remove rows written by versions up to 1.0.119, which kept the token in a transient.
 
         $wpdb->query(
             $wpdb->prepare(
@@ -149,6 +157,14 @@ class AceCrawlSiteKit {
 
         if ( $current_user_id ) {
             $candidates[] = $current_user_id;
+        }
+
+        // A signed-in user who does not manage the site only ever uses their own Site Kit
+        // connection. Another administrator's connection is used for administrators and for
+        // background work with no user (cron, WP-CLI).
+        $may_share = ! $current_user_id || current_user_can( 'manage_options' );
+        if ( ! apply_filters( 'acecrawl_sitekit_share_admin_token', $may_share, $current_user_id ) ) {
+            return $candidates;
         }
 
         $admins = get_users(

@@ -4,7 +4,7 @@ Tags: seo, sitemap, schema, yoast, meta
 Requires at least: 6.0
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.0.119
+Stable tag: 1.0.120
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -51,6 +51,10 @@ Settings and SEO metadata are stored in WordPress. Optional aggregate view track
 Open an issue at https://github.com/AceMedia/Ace-Crawl-Enhancer/issues using a fictional reproduction. Code contributions are by invitation. GPL rights to use, modify and redistribute still apply.
 
 == Changelog ==
+
+= 1.0.120 =
+* Sitemaps now work on sites that use the SQLite database (WordPress Playground, for one). The sitemap page count used a MySQL-only function, so the first sitemap request after activation answered 503 there. MySQL and MariaDB sites run the same query as before.
+* The Google Site Kit access token is no longer stored. It is read for the current request only, and a user who cannot manage the site only ever uses their own Site Kit connection. A token saved by an earlier version is no longer read and expires within five minutes.
 
 = 1.0.119 =
 * Share image fields keep percent-encoded characters in their address. They were being deleted on save, which left the image tag pointing at a missing file.

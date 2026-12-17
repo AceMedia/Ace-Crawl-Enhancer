@@ -3411,6 +3411,12 @@ function acecrawl_sitemap_page_for_id( array $map, $id ) {
     return $lo + 1;
 }
 
+/** True when the site runs on the SQLite database layer (WordPress Playground, for one). */
+function acecrawl_sitemap_db_is_sqlite() {
+    global $wpdb;
+    return ( defined( 'DB_ENGINE' ) && 'sqlite' === DB_ENGINE ) || ( class_exists( 'WP_SQLite_DB', false ) && $wpdb instanceof WP_SQLite_DB );
+}
+
 /** Visible posts per page in one grouped query (index = page - 1). */
 function acecrawl_sitemap_page_counts( $post_type, array $map ) {
     global $wpdb;
@@ -3424,11 +3430,20 @@ function acecrawl_sitemap_page_counts( $post_type, array $map ) {
     if ( ! $bounds ) {
         $bounds = array( PHP_INT_MAX ); // No boundaries: every ID falls in page 0.
     }
-    $placeholders = implode( ', ', array_fill( 0, count( $bounds ), '%d' ) );
+    if ( acecrawl_sitemap_db_is_sqlite() ) {
+        // SQLite has no INTERVAL(); the same zero-based page as a portable CASE.
+        $page_sql = 'CASE';
+        foreach ( array_keys( $bounds ) as $i ) {
+            $page_sql .= ' WHEN p.ID < %d THEN ' . (int) $i;
+        }
+        $page_sql .= ' ELSE ' . count( $bounds ) . ' END';
+    } else {
+        $page_sql = 'INTERVAL(p.ID, ' . implode( ', ', array_fill( 0, count( $bounds ), '%d' ) ) . ')';
+    }
     // Page bounds are %d placeholders and the noindex predicate is fixed SQL with prepared values.
     // phpcs:ignore PluginCheck.Security.DirectDB.UnescapedDBParameter -- Both interpolated fragments are trusted.
     $rows         = $wpdb->get_results( $wpdb->prepare(
-        "SELECT INTERVAL(p.ID, {$placeholders}) AS k, COUNT(*) AS c, MAX(p.post_modified_gmt) AS m
+        "SELECT {$page_sql} AS k, COUNT(*) AS c, MAX(p.post_modified_gmt) AS m
         FROM {$wpdb->posts} p
         WHERE p.post_type = %s
             AND p.post_status = 'publish'
