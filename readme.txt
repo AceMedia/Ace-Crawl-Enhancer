@@ -4,7 +4,7 @@ Tags: seo, sitemap, schema, yoast, meta
 Requires at least: 6.0
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.0.121
+Stable tag: 1.0.122
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -51,6 +51,9 @@ Settings and SEO metadata are stored in WordPress. Optional aggregate view track
 Open an issue at https://github.com/AceMedia/Ace-Crawl-Enhancer/issues using a fictional reproduction. Code contributions are by invitation. GPL rights to use, modify and redistribute still apply.
 
 == Changelog ==
+
+= 1.0.122 =
+* Fixed: on hosts that deploy by release folder, a long WP-CLI job could lose the sitemap store when a later deploy removed the folder it started on, and stop recording sitemap changes. The store is now held by its real location.
 
 = 1.0.121 =
 * Activation is now instant. The database index build used to run twice during activation, with a half-second pause after each index; it now runs only in the background shortly after activation, as it was already scheduled to.

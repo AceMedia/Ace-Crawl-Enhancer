@@ -33,6 +33,7 @@ sheets-export
 sheets-schedule
 sheets-snapshot-api
 sitemap-metadata-atomic
+sitemap-store-release-path
 sql-constant
 stream-write-diagnostics
 timing-suggestions

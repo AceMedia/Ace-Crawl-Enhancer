@@ -214,6 +214,15 @@ function acecrawl_sitemap_gen_dir() {
         }
     }
 
+    // Hosts that deploy by release folder reach uploads through a link inside the release
+    // (releases/<name>/uploads -> shared/uploads). A long WP-CLI job keeps the folder it started
+    // on, and a later deploy can delete it mid-run. Hold the store by its real location so the
+    // job goes on finding it.
+    $real = realpath( $path );
+    if ( is_string( $real ) && $real !== $path && is_dir( $real ) && is_writable( $real ) ) { // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_is_writable -- same private plugin directory as above, by its real path.
+        $path = $real;
+    }
+
     $dir = $path;
     return $dir;
 }
