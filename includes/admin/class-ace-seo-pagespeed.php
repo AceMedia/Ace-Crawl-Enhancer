@@ -54,19 +54,20 @@ class AceCrawlPageSpeed {
             @set_time_limit( 120 ); // phpcs:ignore Squiz.PHP.DiscouragedFunctions.Discouraged -- a PageSpeed analysis can legitimately run long; guarded by function_exists().
         }
         
-        if ( ! isset( $_POST['url'] ) || ! is_string( $_POST['url'] ) || ( isset( $_POST['strategy'] ) && ! is_string( $_POST['strategy'] ) ) || ( isset( $_POST['post_id'] ) && ! is_scalar( $_POST['post_id'] ) ) ) {
+        if ( ( isset( $_POST['url'] ) && ! is_string( $_POST['url'] ) ) || ( isset( $_POST['strategy'] ) && ! is_string( $_POST['strategy'] ) ) || ( isset( $_POST['post_id'] ) && ! is_scalar( $_POST['post_id'] ) ) ) {
             wp_send_json_error( array( 'message' => 'Invalid performance request.' ), 400 );
         }
-        $url = esc_url_raw( wp_unslash( $_POST['url'] ) );
-        $strategy = sanitize_text_field( wp_unslash( $_POST['strategy'] ?? 'mobile' ) );
+        // Test the post the user can edit, as get_pagespeed_report() does. A client-supplied
+        // URL would let any edit_posts user burn the site PageSpeed quota on arbitrary sites.
         $post_id = absint( wp_unslash( $_POST['post_id'] ?? 0 ) );
-        if ( $post_id && ! current_user_can( 'edit_post', $post_id ) ) {
+        if ( ! $post_id ) {
+            wp_send_json_error( array( 'message' => 'Post ID is required' ), 400 );
+        }
+        if ( ! current_user_can( 'edit_post', $post_id ) ) {
             wp_send_json_error( array( 'message' => 'You cannot edit this post.' ), 403 );
         }
-        
-        if ( empty( $url ) ) {
-            wp_send_json_error( array( 'message' => 'URL is required' ) );
-        }
+        $url = get_permalink( $post_id );
+        $strategy = sanitize_text_field( wp_unslash( $_POST['strategy'] ?? 'mobile' ) );
         
         $result = $this->run_pagespeed_test( $url, $strategy );
         
@@ -513,19 +514,19 @@ class AceCrawlPageSpeed {
      */
     public function rest_test_performance( $request ) {
         $params = $request->get_json_params();
-        if ( ! is_array( $params ) || ! isset( $params['url'] ) || ! is_string( $params['url'] ) || ( isset( $params['strategy'] ) && ! is_string( $params['strategy'] ) ) || ( isset( $params['post_id'] ) && ! is_scalar( $params['post_id'] ) ) ) {
+        if ( ! is_array( $params ) || ( isset( $params['url'] ) && ! is_string( $params['url'] ) ) || ( isset( $params['strategy'] ) && ! is_string( $params['strategy'] ) ) || ( isset( $params['post_id'] ) && ! is_scalar( $params['post_id'] ) ) ) {
             return new WP_Error( 'invalid_request', 'Invalid performance request.', array( 'status' => 400 ) );
         }
-        $url = esc_url_raw( $params['url'] ?? '' );
-        $strategy = sanitize_text_field( $params['strategy'] ?? 'mobile' );
+        // Server-derived URL only, as in the AJAX handler above. See test_page_performance().
         $post_id = absint( $params['post_id'] ?? 0 );
-        if ( $post_id && ! current_user_can( 'edit_post', $post_id ) ) {
+        if ( ! $post_id ) {
+            return new WP_Error( 'missing_post_id', 'Post ID is required', array( 'status' => 400 ) );
+        }
+        if ( ! current_user_can( 'edit_post', $post_id ) ) {
             return new WP_Error( 'cannot_edit_post', 'You cannot edit this post.', array( 'status' => 403 ) );
         }
-        
-        if ( empty( $url ) ) {
-            return new WP_Error( 'missing_url', 'URL is required', array( 'status' => 400 ) );
-        }
+        $url = get_permalink( $post_id );
+        $strategy = sanitize_text_field( $params['strategy'] ?? 'mobile' );
         
         $result = $this->run_pagespeed_test( $url, $strategy );
         
