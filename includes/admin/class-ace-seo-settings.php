@@ -577,8 +577,8 @@ class AceCrawlSettings {
         $options['advanced']['canonical_variants'] = in_array($variants, array('clean', 'preserve'), true) ? $variants : 'clean';
 
         $args = isset($_POST['canonical_query_args']) ? sanitize_text_field(wp_unslash($_POST['canonical_query_args'])) : '';
-        // Query argument names, kept as typed apart from characters that cannot be part of a name in a URL.
-        $args = array_filter(preg_replace('/[\s<>"\'&=?#%\\\\\/]/', '', explode(',', $args)), 'strlen');
+        // Query argument names, already through the core text sanitiser: kept as typed, one per comma.
+        $args = array_filter(array_map('trim', explode(',', $args)), 'strlen');
         $options['advanced']['canonical_query_args'] = implode(', ', $args);
         unset($options['advanced']['enable_sitemap']);
         

@@ -410,7 +410,7 @@ function acecrawl_sitemap_resolve_root_slug_to_tag_archive( $query_vars ) {
     // bailing on those 404'd every campaign link to a root-level tag.
     global $wp;
     $public_vars  = ( $wp instanceof WP && is_array( $wp->public_query_vars ) ) ? $wp->public_query_vars : array();
-    $steering_get = array_diff( array_intersect( $public_vars, array_keys( AceCrawlInput::query( true ) ) ), array( 'paged' ) );
+    $steering_get = array_diff( array_intersect( $public_vars, AceCrawlInput::query_names() ), array( 'paged' ) );
     if ( ! empty( $steering_get ) ) {
         return $query_vars;
     }

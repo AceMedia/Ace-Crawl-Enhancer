@@ -122,6 +122,17 @@ final class AceCrawlInput {
     }
 
     /**
+     * The names in the current query string, exactly as sent. Only for comparing against a list
+     * of known names (WordPress query variables are case-sensitive); never stored or printed.
+     *
+     * @return string[]
+     */
+    public static function query_names() {
+        // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read only, names the page being shown.
+        return array_map( 'strval', array_keys( map_deep( wp_unslash( $_GET ), 'sanitize_text_field' ) ) );
+    }
+
+    /**
      * The current query string as a sanitised copy: keys through sanitize_key() (query loop names
      * such as query-3-page survive), values through sanitize_text_field(), one level of nesting.
      * Read only, used to rebuild the address being viewed; nothing here is stored.

@@ -1904,7 +1904,7 @@
                                 </div>` :
                                 `<div class="ace-ai-image-placeholder">
                                     <span class="ace-ai-placeholder-icon">🖼️</span>
-                                    <span class="ace-ai-placeholder-text">${imageData.image_error || 'Image generation failed'}</span>
+                                    <span class="ace-ai-placeholder-text">${acecrawlEsc(imageData.image_error || 'Image generation failed')}</span>
                                 </div>`
                             }
                         </div>
@@ -2367,7 +2367,7 @@
                             </div>` :
                             `<div class="ace-ai-image-placeholder">
                                 <span class="ace-ai-placeholder-icon">🖼️</span>
-                                <span class="ace-ai-placeholder-text">${imageData.image_error || 'Image generation failed'}</span>
+                                <span class="ace-ai-placeholder-text">${acecrawlEsc(imageData.image_error || 'Image generation failed')}</span>
                             </div>`
                         }
                     </div>

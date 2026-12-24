@@ -221,9 +221,9 @@ class AceCrawlViewTracker {
     /**
      * Is this hit sent by a page on this site?
      *
-     * A browser marks the beacon with an Origin header. Under a no-referrer policy that header
-     * is "null" and there is no Referer, so Sec-Fetch-Site, which page scripts cannot set, is
-     * accepted in its place. A named origin on another site is always refused.
+     * Browsers mark the beacon with Sec-Fetch-Site, which page scripts cannot set, and with an
+     * Origin header. Under a no-referrer policy the origin is "null" and there is no Referer.
+     * A request from another site is refused.
      */
     public static function hit_allowed() {
         $origin  = isset( $_SERVER['HTTP_ORIGIN'] ) ? sanitize_text_field( wp_unslash( $_SERVER['HTTP_ORIGIN'] ) ) : '';
@@ -237,10 +237,15 @@ class AceCrawlViewTracker {
          */
         $hosts = (array) apply_filters( 'acecrawl_hit_hosts', array_filter( array( self::bare_host( home_url() ), self::bare_host( site_url() ) ) ) );
 
+        // The browser's own statement that the page and this route share an origin. It covers a
+        // site reached on another of its domains, which the host list below would not know.
+        if ( 'same-origin' === $fetch ) {
+            return true;
+        }
         if ( '' !== $origin && 'null' !== strtolower( $origin ) ) {
             return in_array( self::bare_host( esc_url_raw( $origin ) ), $hosts, true );
         }
-        if ( in_array( $fetch, array( 'same-origin', 'same-site' ), true ) ) {
+        if ( 'same-site' === $fetch ) {
             return true;
         }
 

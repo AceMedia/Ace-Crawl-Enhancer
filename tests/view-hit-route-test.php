@@ -88,7 +88,9 @@ check( 'null origin with nothing else refused', false === $allowed( array( 'HTTP
 check( 'null origin from a same-origin page allowed (no-referrer policy)', true === $allowed( array( 'HTTP_ORIGIN' => 'null', 'HTTP_SEC_FETCH_SITE' => 'same-origin' ) ) );
 check( 'no origin from a same-origin page allowed', true === $allowed( array( 'HTTP_SEC_FETCH_SITE' => 'same-origin' ) ) );
 check( 'cross-site fetch with a null origin refused', false === $allowed( array( 'HTTP_ORIGIN' => 'null', 'HTTP_SEC_FETCH_SITE' => 'cross-site' ) ) );
-check( 'named foreign origin refused even when marked same-origin', false === $allowed( array( 'HTTP_ORIGIN' => 'https://evil.example', 'HTTP_SEC_FETCH_SITE' => 'same-origin' ) ) );
+check( 'same-origin page on another of the site\'s domains allowed', true === $allowed( array( 'HTTP_ORIGIN' => 'https://alias.example', 'HTTP_SEC_FETCH_SITE' => 'same-origin' ) ) );
+check( 'named foreign origin refused when only same-site', false === $allowed( array( 'HTTP_ORIGIN' => 'https://evil.example', 'HTTP_SEC_FETCH_SITE' => 'same-site' ) ) );
+check( 'named foreign origin refused when cross-site', false === $allowed( array( 'HTTP_ORIGIN' => 'https://evil.example', 'HTTP_SEC_FETCH_SITE' => 'cross-site' ) ) );
 
 check( 'clean referrer kept', 'https://www.google.com/search?q=a' === AceCrawlViewTracker::clean_referrer( 'https://www.google.com/search?q=a' ) );
 check( 'android app referrer kept', 'android-app://com.google.android.gm' === AceCrawlViewTracker::clean_referrer( 'android-app://com.google.android.gm' ) );
@@ -107,5 +109,5 @@ check( 'post type with no public page not counted', 0 === hit( array( 'p' => 8 )
 check( 'unknown post not counted', 0 === hit( array( 'p' => 999 ), array() ) );
 check( 'bot user agent not counted', 0 === hit( array( 'p' => 5 ), array( 'HTTP_USER_AGENT' => 'curl/8.5' ) ) );
 
-echo $fail ? "FAILED $fail\n" : "PASS view hit route: 29 checks\n";
+echo $fail ? "FAILED $fail\n" : "PASS view hit route: 31 checks\n";
 exit( $fail ? 1 : 0 );
