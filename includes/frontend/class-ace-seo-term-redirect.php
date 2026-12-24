@@ -279,6 +279,7 @@ class AceCrawl_Term_Redirect {
 
         if ( is_feed() ) {
             $feed    = get_query_var( 'feed' );
+            $feed    = is_string( $feed ) ? rawurlencode( sanitize_text_field( $feed ) ) : '';
             $parts[] = 'feed' . ( $feed && 'feed' !== $feed ? '/' . $feed : '' );
         }
 

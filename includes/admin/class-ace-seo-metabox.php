@@ -96,7 +96,7 @@ class AceCrawlMetabox {
      * Render the metabox
      */
     public function render_metabox( $post ) {
-        // Add nonce for security
+        // Security token for the save
         wp_nonce_field( 'acecrawl_save_meta', 'acecrawl_meta_nonce' );
         
         // Include the metabox template
@@ -107,7 +107,7 @@ class AceCrawlMetabox {
      * Render the AI Analysis sidebar metabox
      */
     public function render_ai_analysis_metabox( $post ) {
-        // Add nonce for AI requests
+        // Security token for AI requests
         wp_nonce_field( 'acecrawl_ai_nonce', 'acecrawl_ai_nonce_field' );
         ?>
         <div id="ace-ai-analysis-sidebar">
@@ -187,7 +187,7 @@ class AceCrawlMetabox {
             </div>
         </div>
         
-        <!-- AI Nonce for AJAX requests -->
+        <!-- Security token for AI requests -->
         <input type="hidden" id="acecrawl_ai_nonce" value="<?php echo esc_attr( wp_create_nonce('acecrawl_ai_nonce') ); ?>">
         <?php
     }
@@ -212,14 +212,14 @@ class AceCrawlMetabox {
             return;
         }
         ?>
-        <div id="ace-gsc-perf" data-url="<?php echo esc_attr( $permalink ); ?>">
+        <div id="ace-gsc-perf" data-url="<?php echo esc_url( $permalink ); ?>">
             <div class="ace-gsc-perf-loading">
                 <span class="dashicons dashicons-update" style="animation: ace-spin 1s linear infinite;"></span>
                 Loading search performance...
             </div>
         </div>
         <?php if ( current_user_can( 'manage_options' ) ) : // The inspection route is administrator only, and each check spends Google quota, so it runs when asked. ?>
-        <div id="ace-gsc-index" data-url="<?php echo esc_attr( $permalink ); ?>" style="margin-top:10px;">
+        <div id="ace-gsc-index" data-url="<?php echo esc_url( $permalink ); ?>" style="margin-top:10px;">
             <button type="button" class="button button-small"><?php esc_html_e( 'Check index status', 'ace-crawl-enhancer' ); ?></button>
             <div class="ace-gsc-index-result" aria-live="polite"></div>
         </div>
@@ -258,34 +258,37 @@ class AceCrawlMetabox {
                 $input_name = 'yoast_wpseo_' . $field_key;
                 
                 if ( isset( $_POST[ $input_name ] ) ) {
-                    // An unexpected list must not overwrite an existing URL.
-                    if ( 'url' === $field_config['type'] && ! is_string( $_POST[ $input_name ] ) ) {
+                    // Only the multiselect may arrive as a list; an unexpected one must not overwrite a saved value.
+                    if ( 'multiselect' !== $field_config['type'] && ! is_string( $_POST[ $input_name ] ) ) {
                         continue;
                     }
-                    // URLs keep their percent-encoding; every other type is cleaned as text first.
-                    $value = 'url' === $field_config['type']
-                        ? esc_url_raw( trim( wp_unslash( $_POST[ $input_name ] ) ) )
-                        : map_deep( wp_unslash( $_POST[ $input_name ] ), 'sanitize_textarea_field' );
-                    
-                    // Sanitize based on field type
+
+                    // Sanitise for the field type, then check fixed choices against the offered options.
                     switch ( $field_config['type'] ) {
                         case 'url':
+                        case 'image':
+                            $value = sanitize_option( 'acecrawl_url', wp_unslash( $_POST[ $input_name ] ) );
                             break;
                         case 'textarea':
-                            $value = sanitize_textarea_field( $value );
+                            $value = sanitize_option( 'acecrawl_template_lines', wp_unslash( $_POST[ $input_name ] ) );
                             break;
                         case 'checkbox':
-                            $value = ($value === 'on' || $value === '1' || $value === 'true') ? '1' : '0';
+                            $value = in_array( sanitize_key( wp_unslash( $_POST[ $input_name ] ) ), array( 'on', '1', 'true' ), true ) ? '1' : '0';
                             break;
-                        case 'multiselect':
-                            if ( is_array( $value ) ) {
-                                $value = implode( ',', array_map( 'sanitize_text_field', $value ) );
-                            } else {
-                                $value = sanitize_text_field( $value );
+                        case 'select':
+                            $value = sanitize_text_field( wp_unslash( $_POST[ $input_name ] ) );
+                            if ( ! isset( $field_config['options'][ $value ] ) ) {
+                                continue 2;
                             }
                             break;
+                        case 'multiselect':
+                            $value = is_array( $_POST[ $input_name ] )
+                                ? array_map( 'sanitize_key', wp_unslash( $_POST[ $input_name ] ) )
+                                : array_map( 'sanitize_key', explode( ',', sanitize_text_field( wp_unslash( $_POST[ $input_name ] ) ) ) );
+                            $value = implode( ',', array_intersect( array_keys( $field_config['options'] ), $value ) );
+                            break;
                         default:
-                            $value = sanitize_text_field( $value );
+                            $value = sanitize_option( 'acecrawl_template', wp_unslash( $_POST[ $input_name ] ) );
                             break;
                     }
                     
@@ -303,12 +306,21 @@ class AceCrawlMetabox {
         // Handle special cases
         $this->handle_special_fields( $post_id );
         if ( isset( $_POST['acecrawl_redirect_present'] ) && current_user_can( 'manage_options' ) && class_exists( 'AceCrawlRedirects' ) ) {
-            $input = array();
-            $types = array( 'target' => 'target', 'code' => 'int', 'expires' => 'text', 'trash' => 'bool', 'paused' => 'bool' );
-            foreach ( array_keys( $types ) as $key ) {
-                $input[ $key ] = isset( $_POST[ 'acecrawl_redirect_' . $key ] ) ? AceCrawlInput::clean( wp_unslash( $_POST[ 'acecrawl_redirect_' . $key ] ), $types[ $key ] ) : '';
+            // An unexpected list is refused as a whole, so it can never be read as "clear this redirect".
+            $valid = true;
+            foreach ( array( 'target', 'code', 'expires', 'trash', 'paused' ) as $key ) {
+                if ( isset( $_POST[ 'acecrawl_redirect_' . $key ] ) && ! is_string( $_POST[ 'acecrawl_redirect_' . $key ] ) ) {
+                    $valid = false;
+                }
             }
-            $result = AceCrawlRedirects::save( $post_id, $input );
+            $input = $valid ? array(
+                'target'  => isset( $_POST['acecrawl_redirect_target'] ) ? AceCrawlInput::pick_target( sanitize_text_field( wp_unslash( $_POST['acecrawl_redirect_target'] ) ), sanitize_option( 'acecrawl_url', wp_unslash( $_POST['acecrawl_redirect_target'] ) ) ) : '',
+                'code'    => absint( wp_unslash( $_POST['acecrawl_redirect_code'] ?? 0 ) ),
+                'expires' => sanitize_text_field( wp_unslash( $_POST['acecrawl_redirect_expires'] ?? '' ) ),
+                'trash'   => empty( $_POST['acecrawl_redirect_trash'] ) ? 0 : 1,
+                'paused'  => empty( $_POST['acecrawl_redirect_paused'] ) ? 0 : 1,
+            ) : array();
+            $result = $valid ? AceCrawlRedirects::save( $post_id, $input ) : new WP_Error( 'input', 'Invalid redirect form data.' );
             if ( is_wp_error( $result ) ) {
                 set_transient( 'acecrawl_redirect_notice_' . get_current_user_id(), array( 'error' => true, 'text' => 'Post saved, but redirect unchanged: ' . $result->get_error_message() ), 120 );
             }
@@ -320,16 +332,10 @@ class AceCrawlMetabox {
      */
     private function handle_special_fields( $post_id ) {
         // Handle cornerstone content
-        if ( isset( $_POST['yoast_wpseo_is_cornerstone'] ) ) {
+        if ( isset( $_POST['yoast_wpseo_is_cornerstone'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing -- save_meta_fields() verified the security token before calling this.
             update_post_meta( $post_id, ACECRAWL_META_PREFIX . 'is_cornerstone', '1' );
         } else {
             update_post_meta( $post_id, ACECRAWL_META_PREFIX . 'is_cornerstone', '0' );
-        }
-        
-        // Handle advanced robots settings (if they come as array)
-        if ( isset( $_POST['yoast_wpseo_meta-robots-adv'] ) && is_array( $_POST['yoast_wpseo_meta-robots-adv'] ) ) {
-            $robots_adv = array_map( 'sanitize_text_field', wp_unslash( $_POST['yoast_wpseo_meta-robots-adv'] ) );
-            update_post_meta( $post_id, ACECRAWL_META_PREFIX . 'meta-robots-adv', implode( ',', $robots_adv ) );
         }
     }
     
@@ -452,8 +458,8 @@ class AceCrawlMetabox {
             $featured_image_url = $featured_image_id ? wp_get_attachment_image_url( $featured_image_id, 'large' ) : '';
         } elseif ( isset( $_GET['tag_ID'] ) && isset( $_GET['taxonomy'] ) ) {
             // Taxonomy term data
-            $term_id = intval( $_GET['tag_ID'] );
-            $taxonomy = sanitize_text_field( wp_unslash( $_GET['taxonomy'] ) );
+            $term_id = absint( wp_unslash( $_GET['tag_ID'] ) );
+            $taxonomy = sanitize_key( wp_unslash( $_GET['taxonomy'] ) );
             $term = get_term( $term_id, $taxonomy );
             
             if ( $term && ! is_wp_error( $term ) ) {
@@ -729,7 +735,7 @@ class AceCrawlMetabox {
      * Save taxonomy SEO fields
      */
     public function save_taxonomy_fields( $term_id ) {
-        // Verify nonce
+        // Verify the security token
         if ( ! isset( $_POST['acecrawl_taxonomy_nonce'] ) ||
              ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['acecrawl_taxonomy_nonce'] ?? '' ) ), 'acecrawl_taxonomy_save' ) ) {
             return;
@@ -746,19 +752,30 @@ class AceCrawlMetabox {
         foreach ( $fields as $field ) {
             $key = 'acecrawl_' . $field;
             
-            if ( isset( $_POST[$key] ) ) {
-                $value = sanitize_text_field( wp_unslash( $_POST[$key] ) );
-                
+            // An unexpected list is ignored rather than clearing the saved value.
+            if ( isset( $_POST[$key] ) && is_string( $_POST[$key] ) ) {
                 if ( $field === 'desc' ) {
-                    $value = sanitize_textarea_field( wp_unslash( $_POST[$key] ) );
+                    $value = sanitize_option( 'acecrawl_template_lines', wp_unslash( $_POST[$key] ) );
                 } elseif ( $field === 'canonical' ) {
-                    $value = esc_url_raw( $value );
+                    $value = sanitize_option( 'acecrawl_url', wp_unslash( $_POST[$key] ) );
+                } elseif ( $field === 'noindex' ) {
+                    $value = sanitize_key( wp_unslash( $_POST[$key] ) );
+                    if ( ! in_array( $value, array( 'default', 'index', 'noindex' ), true ) ) {
+                        $value = '';
+                    }
                 } elseif ( $field === 'redirect' ) {
-                    // Either a term ID or an absolute URL; anything else is dropped.
-                    $value = is_numeric( $value ) ? (string) absint( $value ) : esc_url_raw( $value );
+                    // A term ID, a path on this site or an absolute URL; anything else is dropped.
+                    $value = AceCrawlInput::pick_target( sanitize_text_field( wp_unslash( $_POST[$key] ) ), sanitize_option( 'acecrawl_url', wp_unslash( $_POST[$key] ) ) );
+                    if ( is_numeric( $value ) ) {
+                        $value = (string) absint( $value );
+                    } elseif ( ! preg_match( '#^(/|https?://)#i', $value ) ) {
+                        $value = '';
+                    }
                     if ( '0' === $value ) {
                         $value = '';
                     }
+                } else {
+                    $value = sanitize_option( 'acecrawl_template', wp_unslash( $_POST[$key] ) );
                 }
                 
                 if ( ! empty( $value ) ) {

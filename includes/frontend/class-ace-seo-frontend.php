@@ -952,14 +952,8 @@ class AceCrawlFrontend {
 
         $url = home_url($request_path ?: '/');
 
-        if (!empty($_GET)) {
-            // Sanitize query parameters to prevent XSS
-            $query_args = array();
-            foreach ($_GET as $key => $value) {
-                $safe_key = sanitize_key($key);
-                $safe_value = is_array($value) ? array_map('sanitize_text_field', $value) : sanitize_text_field(wp_unslash($value));
-                $query_args[$safe_key] = $safe_value;
-            }
+        $query_args = AceCrawlInput::query();
+        if (!empty($query_args)) {
             $url = add_query_arg($query_args, $url);
         }
 

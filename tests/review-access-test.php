@@ -10,6 +10,7 @@ class AceCrawlRetentionActions { public static function is_retained( $id ) { ret
 class DeniedRequest extends Exception {}
 function add_action() {}
 function add_filter() {}
+function wp_next_scheduled() { return false; }
 function absint( $value ) { return abs( (int) $value ); }
 function get_post( $id ) { return $GLOBALS['posts'][ $id ] ?? null; }
 function is_post_publicly_viewable( $post ) { return $post->public; }

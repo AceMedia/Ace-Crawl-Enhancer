@@ -156,7 +156,13 @@ class AceCrawlSheetsSchedule {
         if ( ! current_user_can( 'manage_options' ) || ! check_admin_referer( 'acecrawl_sheets_schedule' ) ) {
             wp_die( 'Not allowed.' );
         }
-        $saved = self::save_settings( AceCrawlInput::post( array( 'frequency' => 'key', 'post_types' => 'key', 'after_build' => 'bool', 'include_unpublished' => 'bool' ) ) );
+        // save_settings() checks the frequency and post types against the ones this form offers.
+        $saved = self::save_settings( array(
+            'frequency'           => isset( $_POST['frequency'] ) ? sanitize_key( wp_unslash( $_POST['frequency'] ) ) : 'off',
+            'post_types'          => isset( $_POST['post_types'] ) && is_array( $_POST['post_types'] ) ? array_map( 'sanitize_key', wp_unslash( $_POST['post_types'] ) ) : array(),
+            'after_build'         => empty( $_POST['after_build'] ) ? 0 : 1,
+            'include_unpublished' => empty( $_POST['include_unpublished'] ) ? 0 : 1,
+        ) );
         if ( is_wp_error( $saved ) ) {
             // phpcs:ignore WordPress.Security.NonceVerification.Missing -- verified just above.
             if ( ! empty( $_POST['acecrawl_json'] ) ) {
