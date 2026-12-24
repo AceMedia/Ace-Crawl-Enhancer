@@ -170,6 +170,11 @@ class AceCrawlViewTracker {
             return;
         }
         $url = rest_url( ACECRAWL_REST_NAMESPACE . '/hit' );
+        // When the REST API lives on the site's own host, the beacon goes to whichever domain served
+        // the page, so a site reached on another of its domains still reports same-origin.
+        if ( self::bare_host( $url ) === self::bare_host( home_url() ) ) {
+            $url = wp_make_link_relative( $url );
+        }
         AceCrawlAssets::inline_script( 'acecrawl-hit', sprintf(
             '(function(){try{var d=new FormData();d.append("p","%d");d.append("r",document.referrer||"");if(navigator.sendBeacon){navigator.sendBeacon(%s,d);}}catch(e){}})();',
             absint( $id ),
