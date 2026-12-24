@@ -4,7 +4,7 @@ Tags: seo, sitemap, schema, yoast, meta
 Requires at least: 6.0
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.0.123
+Stable tag: 1.0.124
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -51,6 +51,9 @@ Settings and SEO metadata are stored in WordPress. Optional aggregate view track
 Open an issue at https://github.com/AceMedia/Ace-Crawl-Enhancer/issues using a fictional reproduction. Code contributions are by invitation. GPL rights to use, modify and redistribute still apply.
 
 == Changelog ==
+
+= 1.0.124 =
+* Automatic descriptions no longer start with a web address. An address that is the whole body of a page-builder element (an image or video source), or that sits alone on its own line as an embed, is left out of the description; an address inside a sentence stays.
 
 = 1.0.123 =
 * Every value the plugin reads from a form, a link, an upload or a REST request is now cleaned by a WordPress function on the line that reads it, then checked against what that field may hold: fixed choices against their list, numbers against their range, addresses limited to http and https, and lists against the entries the form offered.

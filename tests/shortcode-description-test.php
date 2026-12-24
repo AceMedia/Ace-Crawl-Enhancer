@@ -27,3 +27,7 @@ $check( 'https://cdn.example.com/b.png' === $i( '<img src="https://cdn.example.c
 $check( 1024 === $i( '[fusion_imageframe image_id="42|full"]https://example.com/a.jpg[/fusion_imageframe]' )['width'], 'An Avada image_id shortcode resolves to the attachment.' );
 $check( '' === $i( '<p>No images here.</p>' ), 'Content with no image gives nothing.' );
 $check( '' === $i( '<img src="data:image/gif;base64,AAA">' ), 'A data URI is not used.' );
+$check( 'Cresta House, Bradford' === $s( '[fusion_imageframe image_id="42|full"]https://example.com/a.jpg[/fusion_imageframe][fusion_text]Cresta House, Bradford[/fusion_text]' ), 'An address that is the whole body of a builder element goes with it.' );
+$check( 'Watch this. More text.' === trim( preg_replace( '/\s+/', ' ', $s( "Watch this.\nhttps://www.youtube.com/watch?v=abc\nMore text." ) ) ), 'An address alone on its line (an embed) goes.' );
+$check( 'Visit https://example.com for details.' === $s( 'Visit https://example.com for details.' ), 'An address inside a sentence stays.' );
+$check( 'See https://example.com/page today' === $s( '[fusion_text]See https://example.com/page today[/fusion_text]' ), 'An address with words around it inside an element stays.' );

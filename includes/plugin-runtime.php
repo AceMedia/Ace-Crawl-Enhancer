@@ -1925,9 +1925,15 @@ class AceCrawlEnhancer {
      */
     public static function strip_shortcode_tags($text) {
         $text = (string) $text;
+        if (false !== stripos($text, 'http')) {
+            // An address alone on its line is an embed, not a sentence.
+            $text = (string) preg_replace('/^[ \t]*https?:\/\/\S+[ \t]*$/mi', '', $text);
+        }
         if (false === strpos($text, '[')) {
             return $text;
         }
+        // A page-builder element whose whole body is an address (an image or video source).
+        $text = (string) preg_replace('/\]\s*https?:\/\/[^\s\[\]<>"]+\s*(?=\[\/)/i', '] ', $text);
         $registered = isset($GLOBALS['shortcode_tags']) && is_array($GLOBALS['shortcode_tags']) ? array_keys($GLOBALS['shortcode_tags']) : [];
         $text = preg_replace_callback('/\[(\/?)([a-zA-Z][\w-]*)((?:\s[^\[\]]*)?)\]/', function ($m) use ($registered) {
             $named = in_array($m[2], $registered, true) || preg_match('/[_-]/', $m[2]);
