@@ -236,15 +236,12 @@ class AceCrawl_Frontend_Performance {
     }
     
     /**
-     * Clear cache when post is updated
+     * Clear the cached schema for a post when it is updated.
      */
     public static function clear_post_cache($post_id) {
-        wp_cache_delete('acecrawl_schema_' . $post_id, 'acecrawl');
+        AceCrawlSchemaGraph::invalidate_post($post_id);
     }
 }
 
 // Initialize performance optimizations
 AceCrawl_Frontend_Performance::get_instance();
-
-// Clear cache on post update
-add_action('save_post', array('AceCrawl_Frontend_Performance', 'clear_post_cache'));

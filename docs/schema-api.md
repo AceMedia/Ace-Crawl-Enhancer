@@ -72,6 +72,22 @@ The provider callback's `$context` array carries `is_front_page`, `is_singular`,
   question-style headings. Opt-in per post via the `_ace_seo_faq-schema` post meta or this
   filter (the heuristic is too loose to force on globally).
 - `acecrawl_publisher_schema` / `acecrawl_publisher_person_schema` — the publisher node (existing).
+- `acecrawl_schema_cache_enabled( bool $enabled )`: whether the rendered `@graph` is cached per
+  URL. Defaults to `true` when a persistent object cache is in use.
+- `acecrawl_schema_cache_ttl( int $seconds )`: how long a cached graph lives. Default 12 hours;
+  return `0` to keep entries until the next invalidation.
+
+## Caching
+
+The rendered JSON-LD is stored in the `acecrawl_schema` object cache group, keyed by the request
+URL. Logged-in visitors, 404s, search pages and requests with a query string are never served from
+the cache because their markup can differ per visitor or the URL count is unbounded.
+
+Entries are dropped when a post, term, user profile, theme, plugin or one of the site options that
+shape schema output changes. A post that is published or unpublished clears every entry, because it
+changes archive lists and the breadcrumbs of its children. Each change also bumps the
+`acecrawl_schema_cache_version` option, so old keys become unreachable without walking the cache
+group.
 
 ## Verifying output
 
