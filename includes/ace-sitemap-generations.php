@@ -214,6 +214,15 @@ function acecrawl_sitemap_gen_dir() {
         }
     }
 
+    // Hosts that deploy by release folder reach uploads through a link inside the release
+    // (releases/<name>/uploads -> shared/uploads). A long WP-CLI job keeps the folder it started
+    // on, and a later deploy can delete it mid-run. Hold the store by its real location so the
+    // job goes on finding it.
+    $real = realpath( $path );
+    if ( is_string( $real ) && $real !== $path && is_dir( $real ) && is_writable( $real ) ) { // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_is_writable -- same private plugin directory as above, by its real path.
+        $path = $real;
+    }
+
     $dir = $path;
     return $dir;
 }
@@ -1455,8 +1464,9 @@ function acecrawl_sitemap_gen_handle_admin_action() {
     }
     check_admin_referer( 'acecrawl_sitemap_gen_action', 'acecrawl_sitemap_gen_nonce' );
 
-    $requested = map_deep( (array) wp_unslash( $_POST['acecrawl_sitemap_gen_do'] ), 'sanitize_text_field' );
-    $action    = sanitize_key( (string) key( $requested ) );
+    // The pressed button is named acecrawl_sitemap_gen_do[action]: only the key matters, and only the four below act.
+    $pressed = is_array( $_POST['acecrawl_sitemap_gen_do'] ) ? map_deep( wp_unslash( $_POST['acecrawl_sitemap_gen_do'] ), 'sanitize_key' ) : array();
+    $action  = $pressed ? sanitize_key( (string) key( $pressed ) ) : '';
     if ( 'pause' === $action ) {
         acecrawl_sitemap_gen_set_paused( true );
     } elseif ( 'resume' === $action ) {

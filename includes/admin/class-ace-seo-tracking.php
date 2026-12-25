@@ -609,7 +609,7 @@ class AceCrawlTracking {
     }
 
     public static function notice() {
-        if ( ! current_user_can( 'manage_options' ) || ( isset( $_GET['page'] ) && self::SLUG === $_GET['page'] ) ) {
+        if ( ! current_user_can( 'manage_options' ) || self::SLUG === sanitize_key( wp_unslash( $_GET['page'] ?? '' ) ) ) {
             return;
         }
         $a = (array) get_option( self::OPT_ALERTS, array() );
@@ -705,7 +705,7 @@ class AceCrawlTracking {
         if ( ! current_user_can( 'manage_options' ) ) {
             return;
         }
-        $metric = ( isset( $_GET['metric'] ) && 'views' === $_GET['metric'] ) ? 'views' : 'visitors';
+        $metric = 'views' === sanitize_key( wp_unslash( $_GET['metric'] ?? '' ) ) ? 'views' : 'visitors';
         $detect = self::detect();
         $page = self::probe_page();
         if ( ! empty( $page['ok'] ) && ! empty( $page['consent_default'] ) && isset( $detect['consent'] ) && 'ok' !== $detect['consent']['status'] ) {
@@ -751,7 +751,7 @@ class AceCrawlTracking {
             return 'warn' === $x[0];
         } );
         $summary = self::summary( $page, $series, $problems );
-        echo '<div class="box box-' . esc_html( $summary[0] ) . '"><strong>' . esc_html( $summary[1] ) . '</strong>';
+        echo '<div class="box box-' . esc_attr( $summary[0] ) . '"><strong>' . esc_html( $summary[1] ) . '</strong>';
         if ( $bad ) {
             echo '<ul>';
             foreach ( $bad as $x ) {
@@ -822,8 +822,7 @@ class AceCrawlTracking {
                 AceCrawlTrackingUI::ads( $ads );
                 continue;
             }
-            // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- AceCrawlTrackingUI and svg_chart() escape every dynamic value as they build the markup.
-            echo '<tr><td><strong>' . esc_html( $row['label'] ) . '</strong></td><td><span class="pill pill-' . esc_html( $row['status'] ) . '">' . esc_html( array( 'ok' => 'On', 'warn' => 'Check', 'bad' => 'Broken', 'off' => 'Off' )[ $row['status'] ] ) . '</span></td><td>' . wp_kses_post( AceCrawlTrackingUI::detail( $row['detail'] ) ) . '<span class="ace-trk-row-links">' . wp_kses_post( AceCrawlTrackingUI::links( $row['key'], $row ) ) . '</span></td></tr>';
+            echo '<tr><td><strong>' . esc_html( $row['label'] ) . '</strong></td><td><span class="pill pill-' . esc_attr( $row['status'] ) . '">' . esc_html( array( 'ok' => 'On', 'warn' => 'Check', 'bad' => 'Broken', 'off' => 'Off' )[ $row['status'] ] ) . '</span></td><td>' . wp_kses_post( AceCrawlTrackingUI::detail( $row['detail'] ) ) . '<span class="ace-trk-row-links">' . wp_kses_post( AceCrawlTrackingUI::links( $row['key'], $row ) ) . '</span></td></tr>';
         }
         echo '</tbody></table>';
         if ( isset( $detect['clarity'] ) ) { AceCrawlTrackingClarity::render(); }
@@ -858,7 +857,7 @@ class AceCrawlTracking {
             }
             echo '<table class="widefat striped"><thead><tr><th>Item</th><th>ID</th><th>State</th><th>Note</th></tr></thead><tbody>';
             foreach ( $found as $f ) {
-                echo '<tr><td>' . esc_html( $f[0] ) . '</td><td><code>' . esc_html( $f[1] ) . '</code></td><td><span class="pill pill-' . esc_html( $f[2] ) . '">' . esc_html( array( 'ok' => 'Found', 'warn' => 'Verify', 'bad' => 'Check', 'off' => 'Not found' )[ $f[2] ] ) . '</span></td><td>' . esc_html( $f[3] ) . '</td></tr>';
+                echo '<tr><td>' . esc_html( $f[0] ) . '</td><td><code>' . esc_html( $f[1] ) . '</code></td><td><span class="pill pill-' . esc_attr( $f[2] ) . '">' . esc_html( array( 'ok' => 'Found', 'warn' => 'Verify', 'bad' => 'Check', 'off' => 'Not found' )[ $f[2] ] ) . '</span></td><td>' . esc_html( $f[3] ) . '</td></tr>';
             }
             echo '</tbody></table>';
         }

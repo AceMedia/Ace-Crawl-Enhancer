@@ -77,7 +77,7 @@ class AceCrawlAdmin {
     }
     
     public function plugin_action_links($links) {
-        $settings_link = '<a href="' . admin_url('admin.php?page=acecrawl-settings') . '">Settings</a>';
+        $settings_link = '<a href="' . esc_url(admin_url('admin.php?page=acecrawl-settings')) . '">Settings</a>';
         array_unshift($links, $settings_link);
         return $links;
     }
@@ -109,7 +109,12 @@ class AceCrawlAdmin {
         $processed = 0;
         $errors = 0;
         
-        foreach ($post_ids as $post_id) {
+        foreach (array_map('absint', (array) $post_ids) as $post_id) {
+            if (!current_user_can('edit_post', $post_id)) {
+                $errors++;
+                continue;
+            }
+
             $url = get_permalink($post_id);
             
             if (!$url) {
@@ -119,7 +124,6 @@ class AceCrawlAdmin {
             
             // Run PageSpeed test for mobile
             if (class_exists('AceCrawlPageSpeed')) {
-                $pagespeed = new AceCrawlPageSpeed();
                 $result = $this->run_pagespeed_for_post($url, $post_id);
                 
                 if (!is_wp_error($result)) {
@@ -192,8 +196,8 @@ class AceCrawlAdmin {
      */
     public function bulk_action_notices() {
         if (!empty($_REQUEST['acecrawl_bulk_performance'])) {
-            $processed = intval($_REQUEST['acecrawl_bulk_performance']);
-            $errors = intval($_REQUEST['acecrawl_bulk_errors'] ?? 0);
+            $processed = absint(wp_unslash($_REQUEST['acecrawl_bulk_performance']));
+            $errors = absint(wp_unslash($_REQUEST['acecrawl_bulk_errors'] ?? 0));
             
             $message = sprintf(
                 /* translators: %d: number. */ _n(

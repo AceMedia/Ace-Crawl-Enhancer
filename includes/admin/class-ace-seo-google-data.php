@@ -71,6 +71,8 @@ class AceCrawlGoogleData {
                 'permission_callback' => array( $this, 'can_manage_options' ),
                 'args'                => array(
                     'url' => array(
+                        'type'              => 'string',
+                        'validate_callback' => 'rest_validate_request_arg',
                         'sanitize_callback' => 'esc_url_raw',
                     ),
                     'days' => array(
@@ -123,7 +125,7 @@ class AceCrawlGoogleData {
      */
     public function ajax_load_google_signals() {
         if ( ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['nonce'] ?? '' ) ), 'acecrawl_dashboard_nonce' ) ) {
-            wp_die( 'Invalid nonce' );
+            wp_die( 'Invalid security token' );
         }
 
         if ( ! current_user_can( 'manage_options' ) ) {
@@ -251,7 +253,7 @@ class AceCrawlGoogleData {
                         'desc'   => true,
                     ),
                 ),
-                'limit'      => (int) $request->get_param( 'limit' ),
+                'limit'      => max( 3, min( 25, absint( $request->get_param( 'limit' ) ) ) ),
             ),
             120
         );
@@ -289,8 +291,8 @@ class AceCrawlGoogleData {
      * REST: Search Console query data.
      */
     public function rest_search_console_query( $request ) {
-        $days = (int) $request->get_param( 'days' );
-        $url = esc_url_raw( (string) $request->get_param( 'url' ) );
+        $days = max( 7, min( 90, absint( $request->get_param( 'days' ) ) ) );
+        $url = esc_url_raw( (string) $request->get_param( 'url' ), array( 'http', 'https' ) );
         $property_id = AceCrawlSiteKit::get_search_console_property_id();
 
         $dimension_filter = array();

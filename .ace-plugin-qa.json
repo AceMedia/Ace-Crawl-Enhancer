@@ -103,5 +103,35 @@
       "acecrawl_orphan_daily",
       "acecrawl_tracking_check"
     ]
+  },
+  "sqlite": {
+    "ajax": [
+      "acecrawl_load_post_batch",
+      "acecrawl_monitor_performance",
+      "acecrawl_load_dashboard_stats",
+      "acecrawl_load_recent_activity",
+      "acecrawl_load_content_analysis",
+      "acecrawl_load_database_performance",
+      "acecrawl_load_orphan_report",
+      "acecrawl_load_google_signals",
+      "acecrawl_get_migration_stats",
+      "acecrawl_get_yoast_key_counts",
+      "acecrawl_get_optimization_progress",
+      "acecrawl_recreate_yoast_keys",
+      "acecrawl_batch_migrate_yoast",
+      "acecrawl_optimize_database_manual",
+      "acecrawl_retention_rows",
+      "acecrawl_retention_progress",
+      "acecrawl_timing_rules",
+      "acecrawl_redirect_destinations",
+      "acecrawl_sitemap_purge_cache"
+    ]
+  },
+  "review_heuristics": {
+    "fail": [
+      "custom-sanitiser",
+      "files-entry",
+      "unsanitised-input"
+    ]
   }
 }
