@@ -13,7 +13,7 @@ These filters and actions let site integrations customise output without editing
 | `acecrawl_breadcrumbs_markup` | HTML, items, attributes, block | Adjust rendered breadcrumbs. |
 | `acecrawl_token_replacements` | replacement map, object | Add or change title template tokens. |
 | `acecrawl_directory_post_types` | post-type list | Mark directory content types for the integration layer. |
-| `acecrawl_emit_article` | boolean, post | Control article schema emission. |
+| `acecrawl_emit_article` | boolean, post | Control article schema emission. Off for WooCommerce products, which already carry WooCommerce's Product data, and for post types mapped by `acecrawl_directory_post_types`. |
 | `acecrawl_schema_article` | schema array, post | Adjust article schema. |
 | `acecrawl_sitemap_generation_published` | artifact key, metadata | React when a sitemap artifact is published. |
 

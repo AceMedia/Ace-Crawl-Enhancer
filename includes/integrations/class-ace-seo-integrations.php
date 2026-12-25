@@ -24,6 +24,40 @@ class AceCrawlIntegrations {
 
     public static function run_adapters() {
         self::directory_adapter();
+        self::woocommerce_adapter();
+    }
+
+    /**
+     * WooCommerce adapter: on whenever WooCommerce is loaded.
+     *
+     * A product is a Product, not an Article. WooCommerce prints its own
+     * Product JSON-LD, so the Article node was a duplicate with the wrong
+     * type, and building it word-counted the whole product description plus
+     * the category and tag lookups. Suppressing the gate skips all of that.
+     */
+    private static function woocommerce_adapter() {
+        if (!function_exists('wc_get_product')) {
+            return;
+        }
+        self::suppress_article_for(array('product'));
+    }
+
+    /**
+     * Stop Article markup for post types that carry their own primary schema
+     * type. Without this the page would be described as both an Article and
+     * its real type.
+     */
+    private static function suppress_article_for(array $post_types) {
+        $post_types = array_filter(array_map('sanitize_key', $post_types), 'post_type_exists');
+        if (empty($post_types)) {
+            return;
+        }
+        add_filter('acecrawl_emit_article', function ($emit, $post) use ($post_types) {
+            if ($post instanceof WP_Post && in_array($post->post_type, $post_types, true)) {
+                return false;
+            }
+            return $emit;
+        }, 10, 2);
     }
 
     /**
@@ -55,12 +89,7 @@ class AceCrawlIntegrations {
 
         // These post types have their own primary schema type, so don't also
         // mark them up as Article.
-        add_filter('acecrawl_emit_article', function ($emit, $post) use ($types) {
-            if (in_array($post->post_type, $types, true)) {
-                return false;
-            }
-            return $emit;
-        }, 10, 2);
+        self::suppress_article_for(array_values($types));
 
         acecrawl_register_schema_provider('directory/business', function ($context) use ($types) {
             if (empty($types['business']) || !is_singular($types['business'])) {

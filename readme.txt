@@ -54,6 +54,7 @@ Open an issue at https://github.com/AceMedia/Ace-Crawl-Enhancer/issues using a f
 
 = 1.0.124 =
 * Automatic descriptions no longer start with a web address. An address that is the whole body of a page-builder element (an image or video source), or that sits alone on its own line as an embed, is left out of the description; an address inside a sentence stays.
+* WooCommerce product pages no longer add an Article schema node next to WooCommerce's Product data. The Article builder, including its word count over the whole product description, now skips the product post type.
 
 = 1.0.123 =
 * Every value the plugin reads from a form, a link, an upload or a REST request is now cleaned by a WordPress function on the line that reads it, then checked against what that field may hold: fixed choices against their list, numbers against their range, addresses limited to http and https, and lists against the entries the form offered.

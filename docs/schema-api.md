@@ -61,6 +61,10 @@ The provider callback's `$context` array carries `is_front_page`, `is_singular`,
 
 - `acecrawl_schema_graph( array $nodes, array $context )` — the whole graph, last word before
   de-duplication. Use to remove or rewrite nodes.
+- `acecrawl_emit_article( bool $emit, WP_Post $post )` decides whether an Article node is
+  built for this singular page at all. Returns false for WooCommerce products, which carry
+  WooCommerce's own Product JSON-LD, and for post types mapped by the directory adapter.
+  Skipping the gate also skips the Article enhancer, so no word count runs over the content.
 - `acecrawl_schema_article( array $node, WP_Post $post )` — the Article node (word count,
   reading time, section and keywords are added here by the built-in enhancer).
 - `acecrawl_article_schema_type( string $type, WP_Post $post )` — swap `Article` for

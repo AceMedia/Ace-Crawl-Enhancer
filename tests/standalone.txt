@@ -44,3 +44,4 @@ tracking
 template-markers
 pagespeed-cron
 view-hit-route
+woocommerce-article
