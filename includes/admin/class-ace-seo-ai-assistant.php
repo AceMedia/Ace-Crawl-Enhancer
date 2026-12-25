@@ -37,7 +37,7 @@ class AceCrawlAiAssistant {
     }
 
     /**
-     * Shared guard for all AI endpoints: nonce, capability, and a per-user
+     * Shared guard for all AI endpoints: security token, capability, and a per-user
      * rate limit so lower roles can't burn paid OpenAI/DALL·E credit.
      */
     private function guard() {
@@ -48,7 +48,7 @@ class AceCrawlAiAssistant {
             wp_send_json_error( 'Insufficient permissions' );
         }
 
-        $post_id = absint( wp_unslash( $_POST['post_id'] ?? 0 ) );
+        $post_id = isset( $_POST['post_id'] ) && is_scalar( $_POST['post_id'] ) ? absint( wp_unslash( $_POST['post_id'] ) ) : 0;
         if ( $post_id && ! current_user_can( 'edit_post', $post_id ) ) {
             wp_send_json_error( 'Insufficient permissions for this post', 403 );
         }
@@ -63,7 +63,7 @@ class AceCrawlAiAssistant {
             $key   = 'acecrawl_ai_rl_' . get_current_user_id();
             $count = (int) get_transient( $key );
             if ( $count >= $limit ) {
-                wp_send_json_error( 'AI request limit reached — try again in an hour.' );
+                wp_send_json_error( 'AI request limit reached. Try again in an hour.' );
             }
             set_transient( $key, $count + 1, HOUR_IN_SECONDS );
         }
@@ -79,7 +79,7 @@ class AceCrawlAiAssistant {
         $post_content = sanitize_textarea_field( wp_unslash( $_POST['content'] ?? '' ) );
         $focus_keyword = sanitize_text_field( wp_unslash( $_POST['focus_keyword'] ?? '' ) );
         $current_title = sanitize_text_field( wp_unslash( $_POST['current_title'] ?? '' ) );
-        $post_id = absint( wp_unslash( $_POST['post_id'] ?? 0 ) );
+        $post_id = isset( $_POST['post_id'] ) && is_scalar( $_POST['post_id'] ) ? absint( wp_unslash( $_POST['post_id'] ) ) : 0;
         
         if ( empty( $post_content ) ) {
             wp_send_json_error( 'Content is required for AI suggestions' );
@@ -110,7 +110,7 @@ class AceCrawlAiAssistant {
         $post_content = sanitize_textarea_field( wp_unslash( $_POST['content'] ?? '' ) );
         $focus_keyword = sanitize_text_field( wp_unslash( $_POST['focus_keyword'] ?? '' ) );
         $current_title = sanitize_text_field( wp_unslash( $_POST['current_title'] ?? '' ) );
-        $post_id = absint( wp_unslash( $_POST['post_id'] ?? 0 ) );
+        $post_id = isset( $_POST['post_id'] ) && is_scalar( $_POST['post_id'] ) ? absint( wp_unslash( $_POST['post_id'] ) ) : 0;
         
         if ( empty( $post_content ) ) {
             wp_send_json_error( 'Content is required for AI suggestions' );
@@ -207,7 +207,7 @@ class AceCrawlAiAssistant {
         
         $post_content = sanitize_textarea_field( wp_unslash( $_POST['content'] ?? '' ) );
         $current_title = sanitize_text_field( wp_unslash( $_POST['current_title'] ?? '' ) );
-        $post_id = absint( wp_unslash( $_POST['post_id'] ?? 0 ) );
+        $post_id = isset( $_POST['post_id'] ) && is_scalar( $_POST['post_id'] ) ? absint( wp_unslash( $_POST['post_id'] ) ) : 0;
         
         if ( empty( $post_content ) ) {
             wp_send_json_error( 'Content is required for keyword suggestions' );
@@ -351,7 +351,7 @@ class AceCrawlAiAssistant {
         $current_title = sanitize_text_field( wp_unslash( $_POST['current_title'] ?? '' ) );
         $facebook_title = sanitize_text_field( wp_unslash( $_POST['facebook_title'] ?? '' ) );
         $facebook_description = sanitize_text_field( wp_unslash( $_POST['facebook_description'] ?? '' ) );
-        $featured_image_url = esc_url_raw( wp_unslash( $_POST['featured_image_url'] ?? '' ) );
+        $featured_image_url = isset( $_POST['featured_image_url'] ) && is_string( $_POST['featured_image_url'] ) ? esc_url_raw( wp_unslash( $_POST['featured_image_url'] ), array( 'http', 'https' ) ) : '';
         
         if ( empty( $post_content ) ) {
             wp_send_json_error( 'Content is required for AI image generation' );
@@ -388,7 +388,7 @@ class AceCrawlAiAssistant {
         $current_title = sanitize_text_field( wp_unslash( $_POST['current_title'] ?? '' ) );
         $twitter_title = sanitize_text_field( wp_unslash( $_POST['twitter_title'] ?? '' ) );
         $twitter_description = sanitize_text_field( wp_unslash( $_POST['twitter_description'] ?? '' ) );
-        $featured_image_url = esc_url_raw( wp_unslash( $_POST['featured_image_url'] ?? '' ) );
+        $featured_image_url = isset( $_POST['featured_image_url'] ) && is_string( $_POST['featured_image_url'] ) ? esc_url_raw( wp_unslash( $_POST['featured_image_url'] ), array( 'http', 'https' ) ) : '';
         
         if ( empty( $post_content ) ) {
             wp_send_json_error( 'Content is required for AI image generation' );
@@ -421,7 +421,10 @@ class AceCrawlAiAssistant {
         }
         
         $custom_prompt = sanitize_textarea_field( wp_unslash( $_POST['prompt'] ?? '' ) );
-        $platform = sanitize_text_field( wp_unslash( $_POST['platform'] ?? 'facebook' ) );
+        $platform = sanitize_key( wp_unslash( $_POST['platform'] ?? 'facebook' ) );
+        if ( ! in_array( $platform, array( 'facebook', 'twitter' ), true ) ) {
+            wp_send_json_error( 'Unknown image platform' );
+        }
         
         if ( empty( $custom_prompt ) ) {
             wp_send_json_error( 'Image prompt is required' );
@@ -450,12 +453,15 @@ class AceCrawlAiAssistant {
             wp_send_json_error( 'AI image generation is not enabled' );
         }
         
-        $platform = sanitize_text_field( wp_unslash( $_POST['platform'] ?? 'facebook' ) );
+        $platform = sanitize_key( wp_unslash( $_POST['platform'] ?? 'facebook' ) );
+        if ( ! in_array( $platform, array( 'facebook', 'twitter' ), true ) ) {
+            wp_send_json_error( 'Unknown image platform' );
+        }
         $custom_prompt = sanitize_textarea_field( wp_unslash( $_POST['custom_prompt'] ?? '' ) );
         $post_content = sanitize_textarea_field( wp_unslash( $_POST['content'] ?? '' ) );
         $focus_keyword = sanitize_text_field( wp_unslash( $_POST['focus_keyword'] ?? '' ) );
         $current_title = sanitize_text_field( wp_unslash( $_POST['current_title'] ?? '' ) );
-        $featured_image_url = esc_url_raw( wp_unslash( $_POST['featured_image_url'] ?? '' ) );
+        $featured_image_url = isset( $_POST['featured_image_url'] ) && is_string( $_POST['featured_image_url'] ) ? esc_url_raw( wp_unslash( $_POST['featured_image_url'] ), array( 'http', 'https' ) ) : '';
         
         if ( ! empty( $custom_prompt ) ) {
             // Generate from custom prompt
@@ -524,9 +530,9 @@ class AceCrawlAiAssistant {
             wp_send_json_error( 'Insufficient permissions to upload files' );
         }
         
-        $image_url = esc_url_raw( wp_unslash( $_POST['image_url'] ?? '' ) );
-        $post_id = absint( wp_unslash( $_POST['post_id'] ?? 0 ) );
-        $filename = sanitize_file_name( wp_unslash( $_POST['filename'] ?? '' ) );
+        $image_url = isset( $_POST['image_url'] ) && is_string( $_POST['image_url'] ) ? esc_url_raw( wp_unslash( $_POST['image_url'] ), array( 'http', 'https' ) ) : '';
+        $post_id = isset( $_POST['post_id'] ) && is_scalar( $_POST['post_id'] ) ? absint( wp_unslash( $_POST['post_id'] ) ) : 0;
+        $filename = isset( $_POST['filename'] ) && is_string( $_POST['filename'] ) ? sanitize_file_name( wp_unslash( $_POST['filename'] ) ) : '';
         
         if ( empty( $image_url ) ) {
             wp_send_json_error( 'Image URL is required' );

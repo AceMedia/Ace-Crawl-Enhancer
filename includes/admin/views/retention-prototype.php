@@ -1,6 +1,6 @@
 <?php
 if ( ! defined( 'ABSPATH' ) ) { exit; }
-$page = max( 1, absint( $_GET['preview_page'] ?? 1 ) );
+$page = max( 1, absint( wp_unslash( $_GET['preview_page'] ?? 1 ) ) );
 $plans = new WP_Query( array( 'post_type' => AceCrawlRetentionPrototype::TYPE, 'post_status' => 'private', 'posts_per_page' => 21,
     'offset' => ( $page - 1 ) * 20, 'orderby' => 'ID', 'order' => 'DESC', 'no_found_rows' => true ) );
 ?>

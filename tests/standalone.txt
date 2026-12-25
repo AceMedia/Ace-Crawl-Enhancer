@@ -42,3 +42,6 @@ title-ellipsis
 tracking-data
 tracking-google
 tracking
+template-markers
+pagespeed-cron
+view-hit-route

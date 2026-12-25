@@ -39,6 +39,7 @@ function get_option( $key, $default = false ) { return $default; }
 function wp_next_scheduled( $hook ) { return 0; }
 function wp_schedule_event() { return true; }
 function __return_true() { return true; }
+function sanitize_key( $key ) { return preg_replace( '/[^a-z0-9_\-]/', '', strtolower( (string) $key ) ); }
 
 require dirname( __DIR__ ) . '/includes/admin/class-ace-seo-pagespeed.php';
 

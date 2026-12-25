@@ -21,7 +21,11 @@ class AceCrawlRedirectDiscovery {
     public static function ajax_destinations() {
         if ( ! current_user_can( 'manage_options' ) ) { wp_send_json_error( array( 'message' => 'You do not have permission to search redirect destinations.' ), 403 ); }
         check_ajax_referer( 'acecrawl_redirect_destinations', 'nonce' );
-        $result = self::destinations( AceCrawlInput::post( array( 'search' => 'text', 'types' => 'text' ) ) );
+        // destinations() accepts only a text search and the type names the form offers.
+        $result = self::destinations( array(
+            'search' => isset( $_POST['search'] ) && is_string( $_POST['search'] ) ? sanitize_text_field( wp_unslash( $_POST['search'] ) ) : null,
+            'types'  => isset( $_POST['types'] ) && is_array( $_POST['types'] ) ? array_values( map_deep( wp_unslash( $_POST['types'] ), 'sanitize_text_field' ) ) : null,
+        ) );
         if ( is_wp_error( $result ) ) { wp_send_json_error( array( 'message' => $result->get_error_message() ), 400 ); }
         wp_send_json_success( $result );
     }
@@ -74,7 +78,7 @@ class AceCrawlRedirectDiscovery {
 
     public static function render( $tab ) {
         if ( ! current_user_can( 'manage_options' ) ) { return; }
-        $page = max( 1, absint( $_GET['paged'] ?? 1 ) );
+        $page = max( 1, absint( wp_unslash( $_GET['paged'] ?? 1 ) ) );
         $settings_url = admin_url( 'admin.php?page=acecrawl-settings#retention/retention-report' );
         $report_url = admin_url( 'admin.php?page=acecrawl-retention' );
         $options = AceCrawlRetentionActions::options();

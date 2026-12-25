@@ -4,7 +4,7 @@ Tags: seo, sitemap, schema, yoast, meta
 Requires at least: 6.0
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.0.122
+Stable tag: 1.0.124
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -51,6 +51,22 @@ Settings and SEO metadata are stored in WordPress. Optional aggregate view track
 Open an issue at https://github.com/AceMedia/Ace-Crawl-Enhancer/issues using a fictional reproduction. Code contributions are by invitation. GPL rights to use, modify and redistribute still apply.
 
 == Changelog ==
+
+= 1.0.124 =
+* Automatic descriptions no longer start with a web address. An address that is the whole body of a page-builder element (an image or video source), or that sits alone on its own line as an embed, is left out of the description; an address inside a sentence stays.
+
+= 1.0.123 =
+* Every value the plugin reads from a form, a link, an upload or a REST request is now cleaned by a WordPress function on the line that reads it, then checked against what that field may hold: fixed choices against their list, numbers against their range, addresses limited to http and https, and lists against the entries the form offered.
+* The ChatGPT credential import keeps only the fields the connection uses. Descriptive fields are sanitised, the tokens are checked for shape and kept unchanged, and anything else in the file is dropped. Each part of the upload is read and validated on its own. Shared AI library 1.5.1.
+* The Person profile addresses, the legacy settings groups, sitemap options, per-post and per-term fields, redirect forms, retention forms and the list filters each have their own allowlist. A list sent where a single value belongs is refused instead of being read.
+* PageSpeed reports and AI suggestions are reduced to the fields the screens show before they are cached, and text coming back from Google or an AI provider is sanitised before it is stored or returned.
+* Output on the settings and dashboard screens is escaped for where it lands, including titles shown in the migration log and messages returned to the screen by the tools.
+* The posts list bulk action checks that you can edit each post, and the redirect manager ignores a post you cannot edit.
+* Fixed: title and description templates keep their `%%` markers when saved. `%%category%%` and `%%date%%` were being shortened on save.
+* Fixed: the daily PageSpeed check now runs on schedule. A failed test is no longer stored or reported as a score of zero, and the schedule is removed when monitoring is turned off.
+* The view counter only accepts a hit sent by a page on this site, cleans the referrer it is given, and never counts a password-protected post.
+* Fixed: a PageSpeed report is kept when only one of the mobile and desktop tests succeeds.
+* Fixed: sitemap locks, the dashboard post batches, the retention overlap report and the ChatGPT token refresh lock now work on SQLite as well as MySQL and MariaDB.
 
 = 1.0.122 =
 * Fixed: on hosts that deploy by release folder, a long WP-CLI job could lose the sitemap store when a later deploy removed the folder it started on, and stop recording sitemap changes. The store is now held by its real location.

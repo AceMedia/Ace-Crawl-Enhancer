@@ -2,7 +2,7 @@
 
 **Settings → Ace AI connection** is shared by Ace SEO and Adaptive Customer Engagement. On multisite, **Network Admin → Settings → Ace AI connection** supplies the default for every site. A site administrator can inherit it, use their own connection, or switch AI off. These settings belong to the site/network, not the WordPress administrator who saved them; scheduled jobs use the same selection.
 
-## Library 1.5.0: one copy in every plugin
+## Library 1.5.1: one copy in every plugin
 
 Every Ace plugin that offers AI carries `includes/shared-ai/` byte for byte, described by `includes/shared-ai/MANIFEST.json`. The newest copy present is elected and serves every plugin, in either load order (`tests/shared-ai-election-test.php`). This checkout is the canonical source: change the library here, then run `python3 bin/sync-shared-ai.py --to ../Other-Plugin`. Each plugin's `tests/shared-ai-manifest-test.php` fails if its copy was edited in place. The library names no host plugin; a host changes its behaviour only through `acemedia_ai_*` filters (for example `acemedia_ai_connection_savebar`).
 

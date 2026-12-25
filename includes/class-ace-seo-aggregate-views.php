@@ -67,16 +67,16 @@ class AceCrawlAggregateViews {
     public static function public_counter_auth( $result ) {
         $route = $GLOBALS['wp']->query_vars['rest_route'] ?? '';
         if ( self::enabled() && 'post' === sanitize_key( wp_unslash( $_SERVER['REQUEST_METHOD'] ?? '' ) )
-            && '/' . ACECRAWL_REST_NAMESPACE . '/aggregate-view' === rtrim( $route, '/' )
+            && '/' . ACECRAWL_REST_NAMESPACE . '/aggregate-view' === ( is_string( $route ) ? rtrim( $route, '/' ) : '' )
             && is_wp_error( $result ) && 'rest_not_logged_in' === $result->get_error_code() ) {
             return null; // Route permission_callback still verifies origin, fetch metadata and size.
         }
         return $result;
     }
     public static function permission( $request ) {
-        // A cached public beacon cannot carry a per-user nonce. Require same-origin browser
+        // A cached public beacon cannot carry a per-user security token. Require same-origin browser
         // delivery instead; this is a public counter, not an authenticated operation.
-        $origin = untrailingslashit( (string) $request->get_header( 'origin' ) );
+        $origin = untrailingslashit( sanitize_text_field( (string) $request->get_header( 'origin' ) ) );
         $home = wp_parse_url( home_url() );
         $expected = $home['scheme'] . '://' . $home['host'] . ( isset( $home['port'] ) ? ':' . $home['port'] : '' );
         // The beacon's no-referrer policy makes browsers following the Fetch spec, such as Safari,
@@ -99,7 +99,7 @@ class AceCrawlAggregateViews {
      */
     public static function fast_hit( array $server, $raw ) {
         if ( is_multisite() || ! self::enabled() ) { return false; }
-        $get = static function ( $key ) use ( $server ) { return isset( $server[ $key ] ) ? sanitize_text_field( wp_unslash( $server[ $key ] ) ) : ''; };
+        $get = static function ( $key ) use ( $server ) { return isset( $server[ $key ] ) && is_string( $server[ $key ] ) ? sanitize_text_field( wp_unslash( $server[ $key ] ) ) : ''; };
         $home = wp_parse_url( (string) get_option( 'home' ) );
         if ( empty( $home['scheme'] ) || empty( $home['host'] ) ) { return false; }
         $expected = $home['scheme'] . '://' . $home['host'] . ( isset( $home['port'] ) ? ':' . $home['port'] : '' );
@@ -129,7 +129,7 @@ class AceCrawlAggregateViews {
         if ( ! is_array( $body ) || array_keys( $body ) !== array( 'v' ) || 1 !== $body['v'] ) {
             return new WP_Error( 'invalid_view', 'Invalid counter request.', array( 'status' => 400 ) );
         }
-        $ua = (string) $request->get_header( 'user-agent' );
+        $ua = sanitize_text_field( (string) $request->get_header( 'user-agent' ) );
         if ( '1' !== $request->get_header( 'dnt' ) && '1' !== $request->get_header( 'sec-gpc' ) && ! AceCrawlViewTracker::is_bot( $ua ) ) {
             global $wpdb;
         // The identifier is the trusted WordPress site prefix plus a fixed plugin table suffix; values are prepared. WP 6.0 has no %i placeholder.

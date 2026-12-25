@@ -1464,8 +1464,9 @@ function acecrawl_sitemap_gen_handle_admin_action() {
     }
     check_admin_referer( 'acecrawl_sitemap_gen_action', 'acecrawl_sitemap_gen_nonce' );
 
-    $requested = map_deep( (array) wp_unslash( $_POST['acecrawl_sitemap_gen_do'] ), 'sanitize_text_field' );
-    $action    = sanitize_key( (string) key( $requested ) );
+    // The pressed button is named acecrawl_sitemap_gen_do[action]: only the key matters, and only the four below act.
+    $pressed = is_array( $_POST['acecrawl_sitemap_gen_do'] ) ? map_deep( wp_unslash( $_POST['acecrawl_sitemap_gen_do'] ), 'sanitize_key' ) : array();
+    $action  = $pressed ? sanitize_key( (string) key( $pressed ) ) : '';
     if ( 'pause' === $action ) {
         acecrawl_sitemap_gen_set_paused( true );
     } elseif ( 'resume' === $action ) {

@@ -745,27 +745,43 @@ class AceCrawlEnhancer {
             }
         }
         
+        if ('redirect_to' === $field_key) {
+            // A URL or path keeps its percent-encoding; "gone" and a post ID stay plain text.
+            return is_scalar($value) ? AceCrawlInput::pick_target(sanitize_text_field((string) $value), esc_url_raw(trim((string) $value), array('http', 'https'))) : '';
+        }
+
         if (!$field_def) {
-            return sanitize_text_field($value);
+            return AceCrawlInput::restore_markers(sanitize_text_field(AceCrawlInput::keep_markers($value)));
+        }
+
+        // Every field is a single value, except that a multiselect may arrive as a list.
+        if (!is_scalar($value) && !('multiselect' === $field_def['type'] && is_array($value))) {
+            return '';
         }
         
         switch ($field_def['type']) {
             case 'textarea':
-                return sanitize_textarea_field($value);
+                // Titles and descriptions may hold markers such as %%category%%; see AceCrawlInput::keep_markers().
+                return AceCrawlInput::restore_markers(sanitize_textarea_field(AceCrawlInput::keep_markers($value)));
             case 'url':
             case 'image':
                 // An image field holds an address. sanitize_text_field() deletes percent-encoded
                 // characters, which turns an address like wp-content%2Fuploads%2Fa.jpg into a 404.
-                return esc_url_raw($value);
+                return esc_url_raw($value, array('http', 'https'));
+            case 'select':
+                // Only a listed choice; anything else goes back to the default. Empty stays empty.
+                $value = sanitize_text_field($value);
+                return '' === $value || isset($field_def['options'][$value]) ? $value : $field_def['default_value'];
             case 'email':
                 return sanitize_email($value);
             case 'multiselect':
-                if (is_array($value)) {
-                    return implode(',', array_map('sanitize_text_field', $value));
-                }
-                return sanitize_text_field($value);
+                // Only the listed choices, whether sent as a list or as comma-separated text.
+                $chosen = is_array($value) ? array_filter($value, 'is_scalar') : explode(',', (string) $value);
+                $chosen = array_map('sanitize_key', array_map('strval', $chosen));
+                $known  = isset($field_def['options']) && is_array($field_def['options']) ? array_map('strval', array_keys($field_def['options'])) : array();
+                return implode(',', array_values(array_intersect($known, $chosen)));
             default:
-                return sanitize_text_field($value);
+                return AceCrawlInput::restore_markers(sanitize_text_field(AceCrawlInput::keep_markers($value)));
         }
     }
     
@@ -1356,18 +1372,24 @@ class AceCrawlEnhancer {
 
         // Return {has_data: false} so JS success handler calls showNoDataMessage()
         // without triggering a red network error in DevTools.
-        if (empty($report) || !isset($report['mobile'])) {
-            return rest_ensure_response(['has_data' => false]);
+        // A report saved by an older version may hold a failed test instead of scores.
+        if (is_array($report)) {
+            // The mobile result when that test succeeded, otherwise the desktop one.
+            foreach (array('mobile', 'desktop') as $strategy) {
+                if (is_array($report[$strategy] ?? null) && isset($report[$strategy]['performance_score'])) {
+                    return rest_ensure_response($report[$strategy]);
+                }
+            }
         }
 
-        return rest_ensure_response($report['mobile']);
+        return rest_ensure_response(['has_data' => false]);
     }
     
     /**
      * REST: Analyze content
      */
     public function rest_analyze_content($request) {
-        $post_id = $request['id'];
+        $post_id = absint($request['id']);
         $post = get_post($post_id);
         
         if (!$post) {
@@ -1400,7 +1422,7 @@ class AceCrawlEnhancer {
      * REST: Get preview
      */
     public function rest_get_preview($request) {
-        $post_id = $request['id'];
+        $post_id = absint($request['id']);
         $post = get_post($post_id);
         
         if (!$post) {
@@ -1482,7 +1504,7 @@ class AceCrawlEnhancer {
         
         // Include PageSpeed performance data if available
         $performance_data = get_post_meta($post->ID, ACECRAWL_META_PREFIX . 'pagespeed_report', true);
-        if (!empty($performance_data) && isset($performance_data['mobile']['performance_score'])) {
+        if (is_array($performance_data) && is_array($performance_data['mobile'] ?? null) && isset($performance_data['mobile']['performance_score'])) {
             $performance_score = $performance_data['mobile']['performance_score'];
             
             // Add performance score to SEO calculation (0-20 points based on performance)
@@ -1577,8 +1599,8 @@ class AceCrawlEnhancer {
         
         // PageSpeed performance recommendations
         $performance_data = get_post_meta($post->ID, ACECRAWL_META_PREFIX . 'pagespeed_report', true);
-        if (!empty($performance_data)) {
-            $mobile_score = $performance_data['mobile']['performance_score'] ?? 0;
+        if (is_array($performance_data) && is_array($performance_data['mobile'] ?? null) && isset($performance_data['mobile']['performance_score'])) {
+            $mobile_score = $performance_data['mobile']['performance_score'];
             
             if ($mobile_score < 30) {
                 $recommendations[] = [
@@ -1903,9 +1925,15 @@ class AceCrawlEnhancer {
      */
     public static function strip_shortcode_tags($text) {
         $text = (string) $text;
+        if (false !== stripos($text, 'http')) {
+            // An address alone on its line is an embed, not a sentence.
+            $text = (string) preg_replace('/^[ \t]*https?:\/\/\S+[ \t]*$/mi', '', $text);
+        }
         if (false === strpos($text, '[')) {
             return $text;
         }
+        // A page-builder element whose whole body is an address (an image or video source).
+        $text = (string) preg_replace('/\]\s*https?:\/\/[^\s\[\]<>"]+\s*(?=\[\/)/i', '] ', $text);
         $registered = isset($GLOBALS['shortcode_tags']) && is_array($GLOBALS['shortcode_tags']) ? array_keys($GLOBALS['shortcode_tags']) : [];
         $text = preg_replace_callback('/\[(\/?)([a-zA-Z][\w-]*)((?:\s[^\[\]]*)?)\]/', function ($m) use ($registered) {
             $named = in_array($m[2], $registered, true) || preg_match('/[_-]/', $m[2]);
@@ -2854,12 +2882,12 @@ class AceCrawlEnhancer {
             return $canonical;
         }
 
-        foreach ($_GET as $key => $value) { // phpcs:ignore WordPress.Security.NonceVerification -- read only, to name the page being shown
+        foreach (AceCrawlInput::query(true) as $key => $value) {
             // \z, not $: a trailing newline is not part of a query loop's argument name.
             if (!is_string($key) || !preg_match('/\Aquery-(\d+)-page\z/', $key, $loop)) {
                 continue;
             }
-            $page = absint(is_array($value) ? 0 : $value);
+            $page = is_scalar($value) ? absint($value) : 0;
             if ($page > 1) {
                 $canonical = add_query_arg(rawurlencode('query-' . $loop[1] . '-page'), $page, $canonical);
             }
@@ -3559,8 +3587,11 @@ class AceCrawlEnhancer {
     public function display_migration_notices() {
         // Check for Yoast SEO data on taxonomy pages
         if ( isset( $_GET['tag_ID'] ) && isset( $_GET['taxonomy'] ) ) {
-            $term_id = intval( $_GET['tag_ID'] );
+            $term_id = is_scalar( $_GET['tag_ID'] ) ? absint( wp_unslash( $_GET['tag_ID'] ) ) : 0;
             $taxonomy = sanitize_key( wp_unslash( $_GET['taxonomy'] ) );
+            if ( ! $term_id || ! taxonomy_exists( $taxonomy ) || ! current_user_can( 'edit_term', $term_id ) ) {
+                return;
+            }
             
             $yoast_tax_meta = get_option( 'wpseo_taxonomy_meta', [] );
             if ( isset( $yoast_tax_meta[$taxonomy][$term_id] ) ) {

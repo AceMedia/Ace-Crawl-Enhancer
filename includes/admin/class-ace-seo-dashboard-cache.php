@@ -52,7 +52,11 @@ class AceCrawl_Dashboard_Cache {
     public static function payload_flush() {
         global $wpdb;
 
-        foreach ( array( 'stats', 'recent_activity', 'content_analysis', 'database_performance' ) as $key ) {
+        $keys = array( 'stats', 'recent_activity', 'content_analysis', 'database_performance' );
+        for ( $limit = 1; $limit <= 20; $limit++ ) {
+            $keys[] = 'recent_activity_v2_' . $limit;
+        }
+        foreach ( $keys as $key ) {
             delete_transient( 'acecrawl_dash_' . $key );
         }
     }

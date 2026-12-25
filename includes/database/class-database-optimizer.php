@@ -121,7 +121,7 @@ class AceCrawl_Database_Optimizer {
      * AJAX handler for manual database optimization
      */
     public function ajax_optimize_database() {
-        // Verify nonce and permissions - accept both dashboard and tools nonces
+        // Verify the security token and permissions - accept both the dashboard and tools tokens
         $nonce_valid = wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['nonce'] ?? '' ) ), 'acecrawl_optimize_db') ||
                       wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['nonce'] ?? '' ) ), 'acecrawl_dashboard_nonce');
         
@@ -141,7 +141,7 @@ class AceCrawl_Database_Optimizer {
      * Get optimization progress
      */
     public function ajax_get_optimization_progress() {
-        // Verify nonce and permissions
+        // Verify the security token and permissions
         if (!wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['nonce'] ?? '' ) ), 'acecrawl_dashboard_nonce') || !current_user_can('manage_options')) {
             wp_die('Unauthorized');
         }
