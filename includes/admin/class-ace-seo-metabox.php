@@ -253,8 +253,10 @@ class AceCrawlMetabox {
         // Save each meta field using plugin-specific keys
         foreach ( $meta_fields as $group => $fields ) {
             foreach ( $fields as $field_key => $field_config ) {
-                // Redirects have shared validation/lifecycle controls in the Advanced tab.
-                if ( 'redirect_to' === $field_key && isset( $_POST['acecrawl_redirect_present'] ) && class_exists( 'AceCrawlRedirects' ) ) { continue; }
+                // Redirects are managed only (manage_options in the Advanced tab); never save
+                // them through this generic loop, which only requires edit_post. The presence
+                // marker is client-controlled, so it cannot gate this.
+                if ( 'redirect_to' === $field_key ) { continue; }
                 $input_name = 'yoast_wpseo_' . $field_key;
                 
                 if ( isset( $_POST[ $input_name ] ) ) {
