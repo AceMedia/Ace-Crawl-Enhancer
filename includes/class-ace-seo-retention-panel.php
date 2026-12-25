@@ -68,7 +68,7 @@ class AceCrawlRetentionPanel {
         if ( ! $post ) {
             return new WP_Error( 'acecrawl_not_found', 'No such post.', array( 'status' => 404 ) );
         }
-        $days     = (int) $request->get_param( 'days' );
+        $days     = max( 7, min( 365, absint( $request->get_param( 'days' ) ) ) );
         $tracking = class_exists( 'AceCrawlViewTracker' ) && AceCrawlViewTracker::enabled();
         $series   = $tracking ? AceCrawlViewTracker::series( $post->ID, $days ) : array();
         $refs     = $tracking ? AceCrawlViewTracker::referrers( $post->ID, $days, 50 ) : array();
@@ -173,8 +173,8 @@ class AceCrawlRetentionPanel {
         $rows = array();
         foreach ( (array) ( $body['rows'] ?? array() ) as $r ) {
             $rows[] = array(
-                'source' => (string) ( $r['dimensionValues'][0]['value'] ?? '' ),
-                'medium' => (string) ( $r['dimensionValues'][1]['value'] ?? '' ),
+                'source' => sanitize_text_field( $r['dimensionValues'][0]['value'] ?? '' ),
+                'medium' => sanitize_text_field( $r['dimensionValues'][1]['value'] ?? '' ),
                 'views'  => (int) ( $r['metricValues'][0]['value'] ?? 0 ),
             );
         }

@@ -263,7 +263,7 @@ class AceCrawlWhiteHat {
             if ( is_wp_error( $ai ) ) {
                 $data['status']    = 'unknown';
                 $data['method']    = 'ai-error';
-                $data['reasons'][] = $ai->get_error_message();
+                $data['reasons'][] = sanitize_text_field( $ai->get_error_message() );
                 $data['hash']      = ''; // try again next time rather than trusting a failure
             } else {
                 $data['status']  = $ai['white_hat'] ? 'yes' : 'no';
@@ -441,16 +441,17 @@ class AceCrawlWhiteHat {
             wp_die( 'Not allowed.' );
         }
         $in      = AceCrawlInput::post( array(
-            'enabled' => 'bool', 'post_types' => 'key', 'provider' => 'key', 'model' => 'text', 'api_key' => 'text',
+            'enabled' => 'bool', 'provider' => 'key', 'model' => 'text', 'api_key' => 'text',
             'bet_links' => 'textarea', 'allowed_links' => 'textarea', 'keywords' => 'textarea', 'cta_patterns' => 'textarea',
             'instruction' => 'textarea', 'bet_blocks' => 'text', 'event_attr' => 'text', 'grace_hours' => 'int', 'max_chars' => 'int',
             'check_ids' => 'text', 'acecrawl_json' => 'bool',
         ) );
+        $types   = isset( $_POST['post_types'] ) && is_array( $_POST['post_types'] ) ? array_map( 'sanitize_key', wp_unslash( $_POST['post_types'] ) ) : array( 'post' );
         $current = get_option( self::OPTION, array() );
         $current = is_array( $current ) ? $current : array();
         $clean   = array(
             'enabled'       => ! empty( $in['enabled'] ) ? 1 : 0,
-            'post_types'    => array_values( array_filter( array_map( 'sanitize_key', (array) ( $in['post_types'] ?? array( 'post' ) ) ), 'post_type_exists' ) ),
+            'post_types'    => array_values( array_unique( array_filter( $types, 'post_type_exists' ) ) ),
             'provider'      => in_array( $in['provider'] ?? '', array( 'none', 'wordpress', 'anthropic', 'openai' ), true ) ? $in['provider'] : 'none',
             'model'         => sanitize_text_field( (string) ( $in['model'] ?? '' ) ),
             // A blank key field keeps the saved key; the word "clear" removes it.
@@ -461,7 +462,7 @@ class AceCrawlWhiteHat {
             'cta_patterns'  => sanitize_textarea_field( (string) ( $in['cta_patterns'] ?? '' ) ),
             'instruction'   => sanitize_textarea_field( (string) ( $in['instruction'] ?? '' ) ),
             'bet_blocks'    => sanitize_text_field( (string) ( $in['bet_blocks'] ?? '' ) ),
-            'event_attr'    => sanitize_key( (string) ( $in['event_attr'] ?? 'eventTime' ) ) ? preg_replace( '/[^A-Za-z0-9_]/', '', (string) $in['event_attr'] ) : '',
+            'event_attr'    => (string) preg_replace( '/[^A-Za-z0-9_]/', '', (string) ( $in['event_attr'] ?? 'eventTime' ) ),
             'grace_hours'   => max( 0, min( 168, (int) ( $in['grace_hours'] ?? 2 ) ) ),
             'max_chars'     => max( 200, min( 20000, (int) ( $in['max_chars'] ?? 3000 ) ) ),
         );

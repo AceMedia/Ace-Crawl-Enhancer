@@ -211,8 +211,17 @@ class AceCrawlRedirects {
     public static function handle_save() {
         if ( ! current_user_can( 'manage_options' ) ) { wp_die( 'You do not have permission to manage redirects.', '', array( 'response' => 403 ) ); }
         check_admin_referer( 'acecrawl_redirect_save' );
-        $input = AceCrawlInput::post( array( 'ids' => 'ids', 'operation' => 'key', 'target' => 'target', 'code' => 'int', 'expires' => 'text', 'trash' => 'bool', 'paused' => 'bool' ) );
-        $ids = array_slice( array_unique( array_map( 'absint', (array) ( $input['ids'] ?? array() ) ) ), 0, 50 );
+        // A list where one value belongs is refused outright, so it can never be read as an empty destination ("clear this redirect").
+        foreach ( array( 'operation', 'target', 'code', 'expires', 'trash', 'paused' ) as $field ) {
+            if ( isset( $_POST[ $field ] ) && ! is_string( $_POST[ $field ] ) ) { wp_die( 'Invalid redirect form data.', '', array( 'response' => 400 ) ); }
+        }
+        $input = AceCrawlInput::post( array( 'operation' => 'key', 'target' => 'target', 'code' => 'int', 'expires' => 'text', 'trash' => 'bool', 'paused' => 'bool' ) );
+        // A list keeps only its whole-number entries (anything nested is dropped); a single value is read as a comma-separated list. save() checks each post and the right to edit it.
+        $ids = array();
+        if ( isset( $_POST['ids'] ) ) {
+            $ids = is_array( $_POST['ids'] ) ? array_filter( map_deep( wp_unslash( $_POST['ids'] ), 'absint' ), 'is_int' ) : wp_parse_id_list( wp_unslash( $_POST['ids'] ) );
+            $ids = array_slice( array_unique( array_filter( $ids ) ), 0, 50 );
+        }
         $count = 0; $errors = array();
         foreach ( $ids as $id ) {
             $result = self::save( $id, $input );

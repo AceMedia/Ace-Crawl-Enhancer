@@ -11,10 +11,11 @@ if ( ! in_array( $tab, array( 'existing', 'auto', 'suggestions' ), true ) ) { $t
     <?php endforeach; ?>
     </nav>
 <?php if ( 'existing' !== $tab ) { AceCrawlRedirectDiscovery::render( $tab ); echo '</div>'; return; }
-$edit = absint( $_GET['post'] ?? 0 );
+$edit = absint( wp_unslash( $_GET['post'] ?? 0 ) );
+if ( $edit && ! current_user_can( 'edit_post', $edit ) ) { $edit = 0; } // Also false when the post does not exist.
 $search = sanitize_text_field( wp_unslash( $_GET['source_search'] ?? '' ) );
 $filter = sanitize_text_field( wp_unslash( $_GET['s'] ?? '' ) );
-$page = max( 1, absint( $_GET['paged'] ?? 1 ) );
+$page = max( 1, absint( wp_unslash( $_GET['paged'] ?? 1 ) ) );
 $types = array_values( array_diff( get_post_types( array( 'public' => true ) ), array( 'attachment' ) ) );
 $query = new WP_Query( array( 'post_type' => $types, 'post_status' => array( 'publish', 'draft', 'pending', 'private', 'future', 'trash' ), 'posts_per_page' => 30, 'paged' => $page, 's' => $filter,
     'meta_query' => array( array( 'key' => AceCrawlRetentionActions::META_REDIRECT, 'value' => '', 'compare' => '!=' ) ), 'orderby' => 'ID', 'order' => 'DESC' ) );

@@ -65,9 +65,9 @@ class AceCrawl_Dashboard_Ajax {
      * AJAX handler for dashboard statistics
      */
     public function ajax_load_dashboard_stats() {
-        // Verify nonce
+        // Verify the security token
         if (!wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['nonce'] ?? '' ) ), 'acecrawl_dashboard_nonce')) {
-            wp_die('Invalid nonce');
+            wp_die('Invalid security token');
         }
         
         // Check user permissions
@@ -158,9 +158,9 @@ class AceCrawl_Dashboard_Ajax {
      * AJAX handler for recent activity
      */
     public function ajax_load_recent_activity() {
-        // Verify nonce
+        // Verify the security token
         if (!wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['nonce'] ?? '' ) ), 'acecrawl_dashboard_nonce')) {
-            wp_die('Invalid nonce');
+            wp_die('Invalid security token');
         }
         
         // Check user permissions
@@ -171,14 +171,15 @@ class AceCrawl_Dashboard_Ajax {
         // Served from cache when warm. These aggregates are around half a
         // second of database work each and were recomputed on every single
         // dashboard load, by every admin, uncached.
-        $ace_cached = AceCrawl_Dashboard_Cache::payload_get( 'recent_activity' );
+        $limit = absint( wp_unslash( $_POST['limit'] ?? 5 ) );
+        $limit = max(1, min($limit, 20)); // Between 1 and 20 items
+
+        $ace_cached = AceCrawl_Dashboard_Cache::payload_get( 'recent_activity_v2_' . $limit );
 
         if ( false !== $ace_cached ) {
             wp_send_json( $ace_cached );
         }
-        
-        $limit = intval($_POST['limit'] ?? 5);
-        $limit = min($limit, 20); // Maximum 20 items
+
         
         global $wpdb;
         
@@ -202,18 +203,19 @@ class AceCrawl_Dashboard_Ajax {
             
             $recent_posts = array();
             foreach ($recent_posts_data as $post_data) {
+                // The dashboard script places these values straight into its markup, so they are escaped here.
                 $recent_posts[] = array(
                     'ID' => $post_data->ID,
-                    'title' => $post_data->post_title,
-                    'type' => ucfirst($post_data->post_type),
+                    'title' => esc_html($post_data->post_title),
+                    'type' => esc_html(ucfirst($post_data->post_type)),
                     'modified' => human_time_diff(strtotime($post_data->post_modified)),
-                    'edit_link' => get_edit_post_link($post_data->ID),
-                    'view_link' => get_permalink($post_data->ID)
+                    'edit_link' => esc_url((string) get_edit_post_link($post_data->ID)),
+                    'view_link' => esc_url(get_permalink($post_data->ID))
                 );
             }
             
             $ace_payload = array( 'status' => 'success', 'data' => $recent_posts );
-            AceCrawl_Dashboard_Cache::payload_set( 'recent_activity', $ace_payload );
+            AceCrawl_Dashboard_Cache::payload_set( 'recent_activity_v2_' . $limit, $ace_payload );
 
             wp_send_json( $ace_payload );
             
@@ -229,9 +231,9 @@ class AceCrawl_Dashboard_Ajax {
      * AJAX handler for content analysis
      */
     public function ajax_load_content_analysis() {
-        // Verify nonce
+        // Verify the security token
         if (!wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['nonce'] ?? '' ) ), 'acecrawl_dashboard_nonce')) {
-            wp_die('Invalid nonce');
+            wp_die('Invalid security token');
         }
         
         // Check user permissions
@@ -326,9 +328,9 @@ class AceCrawl_Dashboard_Ajax {
      * AJAX handler for batch processing posts (for large sites)
      */
     public function ajax_load_post_batch() {
-        // Verify nonce
+        // Verify the security token
         if (!wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['nonce'] ?? '' ) ), 'acecrawl_dashboard_nonce')) {
-            wp_die('Invalid nonce');
+            wp_die('Invalid security token');
         }
         
         // Check user permissions
@@ -336,7 +338,7 @@ class AceCrawl_Dashboard_Ajax {
             wp_die('Insufficient permissions');
         }
         
-        $batch = intval($_POST['batch'] ?? 1);
+        $batch = max( 1, absint( wp_unslash( $_POST['batch'] ?? 1 ) ) );
         $offset = ($batch - 1) * self::BATCH_SIZE;
         
         global $wpdb;
@@ -345,16 +347,9 @@ class AceCrawl_Dashboard_Ajax {
             // Get batch of posts for detailed analysis
             $posts = $wpdb->get_results($wpdb->prepare("
                 SELECT p.ID, p.post_title, p.post_type,
-                    GROUP_CONCAT(
-                        CASE 
-                            WHEN pm.meta_key IN (%s, '_yoast_wpseo_focuskw') 
-                            THEN CONCAT('focus_kw:', pm.meta_value)
-                            WHEN pm.meta_key IN (%s, '_yoast_wpseo_metadesc') 
-                            THEN CONCAT('meta_desc:', pm.meta_value)
-                            WHEN pm.meta_key IN (%s, '_yoast_wpseo_title') 
-                            THEN CONCAT('seo_title:', pm.meta_value)
-                        END SEPARATOR '|'
-                    ) as seo_data
+                    MAX(CASE WHEN pm.meta_key IN (%s, '_yoast_wpseo_focuskw') THEN 1 ELSE 0 END) AS has_focus_kw,
+                    MAX(CASE WHEN pm.meta_key IN (%s, '_yoast_wpseo_metadesc') THEN 1 ELSE 0 END) AS has_meta_desc,
+                    MAX(CASE WHEN pm.meta_key IN (%s, '_yoast_wpseo_title') THEN 1 ELSE 0 END) AS has_seo_title
                 FROM {$wpdb->posts} p
                 LEFT JOIN {$wpdb->postmeta} pm ON p.ID = pm.post_id 
                     AND pm.meta_key IN (
@@ -378,10 +373,10 @@ class AceCrawl_Dashboard_Ajax {
             );
             
             foreach ($posts as $post) {
-                $seo_data = $post->seo_data ?? '';
-                $has_focus_kw = strpos($seo_data, 'focus_kw:') !== false;
-                $has_meta_desc = strpos($seo_data, 'meta_desc:') !== false;
-                $has_seo_title = strpos($seo_data, 'seo_title:') !== false;
+                // Three plain flags, so the query runs the same on MySQL, MariaDB and SQLite.
+                $has_focus_kw = ! empty( $post->has_focus_kw );
+                $has_meta_desc = ! empty( $post->has_meta_desc );
+                $has_seo_title = ! empty( $post->has_seo_title );
                 
                 if ($has_focus_kw) $batch_analysis['has_focus_kw']++;
                 if ($has_meta_desc) $batch_analysis['has_meta_desc']++;
@@ -392,7 +387,7 @@ class AceCrawl_Dashboard_Ajax {
             }
             
             // Check if there are more batches
-            $total_posts = $wpdb->get_var("
+            $total_posts = (int) $wpdb->get_var("
                 SELECT COUNT(*) FROM {$wpdb->posts} 
                 WHERE post_status = 'publish' 
                 AND post_type IN ('post', 'page')
@@ -401,7 +396,7 @@ class AceCrawl_Dashboard_Ajax {
             $batch_analysis['batch_number'] = $batch;
             $batch_analysis['total_batches'] = ceil($total_posts / self::BATCH_SIZE);
             $batch_analysis['has_more'] = ($offset + self::BATCH_SIZE) < $total_posts;
-            $batch_analysis['progress_percentage'] = min(100, round(($offset + count($posts)) / $total_posts * 100));
+            $batch_analysis['progress_percentage'] = $total_posts > 0 ? min(100, round(($offset + count($posts)) / $total_posts * 100)) : 100;
             
             wp_send_json(array(
                 'status' => 'success',
@@ -420,11 +415,11 @@ class AceCrawl_Dashboard_Ajax {
      * AJAX handler for loading database performance data
      */
     public function ajax_load_database_performance() {
-        // Verify nonce
+        // Verify the security token
         if (!wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['nonce'] ?? '' ) ), 'acecrawl_dashboard_nonce')) {
             wp_send_json(array(
                 'status' => 'error',
-                'message' => 'Invalid nonce'
+                'message' => 'Invalid security token'
             ));
         }
         
@@ -476,15 +471,15 @@ class AceCrawl_Dashboard_Ajax {
                     $progressClass = 'completed';
                 }
                 
-                $html .= '<div class="ace-optimization-progress ' . $progressClass . '">';
+                $html .= '<div class="ace-optimization-progress ' . esc_attr($progressClass) . '">';
                 $html .= '<div class="ace-progress-header">';
                 $html .= '<h4>🚀 Database Optimization ' . ($progress['completed'] ? 'Completed' : 'In Progress') . '</h4>';
                 $html .= '</div>';
                 $html .= '<div class="ace-progress-bar">';
-                $html .= '<div class="ace-progress-fill" style="width: ' . $progress['percent'] . '%"></div>';
+                $html .= '<div class="ace-progress-fill" style="width: ' . esc_attr($progress['percent']) . '%"></div>';
                 $html .= '</div>';
                 $html .= '<div class="ace-progress-info">';
-                $html .= '<span class="ace-progress-percent">' . $progress['percent'] . '%</span>';
+                $html .= '<span class="ace-progress-percent">' . esc_html($progress['percent']) . '%</span>';
                 $html .= '<span class="ace-progress-message">' . esc_html($progress['message']) . '</span>';
                 $html .= '</div>';
                 if (!$progress['completed'] && !$progress['error']) {
@@ -510,7 +505,7 @@ class AceCrawl_Dashboard_Ajax {
                     
                     if ($optimization_completed) {
                         $html .= '<div class="ace-seo-db-stat">';
-                        $html .= '<strong>Last Optimized:</strong> ' . human_time_diff(strtotime($optimization_completed), current_time('timestamp')) . ' ago';
+                        $html .= '<strong>Last Optimized:</strong> ' . esc_html(human_time_diff(strtotime($optimization_completed), current_time('timestamp'))) . ' ago';
                         $html .= '</div>';
                     }
                     $html .= '</div>';
@@ -526,7 +521,7 @@ class AceCrawl_Dashboard_Ajax {
                         $html .= '<div class="ace-seo-performance-good">';
                         $html .= '✅ Database performance is optimized!';
                         if ($optimization_completed) {
-                            $html .= '<br><small>Optimization completed ' . human_time_diff(strtotime($optimization_completed), current_time('timestamp')) . ' ago</small>';
+                            $html .= '<br><small>Optimization completed ' . esc_html(human_time_diff(strtotime($optimization_completed), current_time('timestamp'))) . ' ago</small>';
                         }
                         $html .= '</div>';
                     }
@@ -543,11 +538,11 @@ class AceCrawl_Dashboard_Ajax {
                         $html .= '</div>';
                         if ($progress['percent'] > 0) {
                             $html .= '<div class="ace-progress-bar">';
-                            $html .= '<div class="ace-progress-fill" style="width: ' . $progress['percent'] . '%"></div>';
+                            $html .= '<div class="ace-progress-fill" style="width: ' . esc_attr($progress['percent']) . '%"></div>';
                             $html .= '</div>';
                         }
                         $html .= '<div class="ace-progress-info">';
-                        $html .= '<span class="ace-progress-percent">' . $progress['percent'] . '%</span>';
+                        $html .= '<span class="ace-progress-percent">' . esc_html($progress['percent']) . '%</span>';
                         $html .= '<span class="ace-progress-message">' . esc_html($progress['message']) . '</span>';
                         $html .= '</div>';
                         $html .= '</div>';

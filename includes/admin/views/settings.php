@@ -907,11 +907,11 @@ $render_template_tokens = static function ($target_id, $context = 'default') use
 
                                 echo '<p><strong>Current Database Status:</strong></p>';
                                 echo '<ul>';
-                                echo '<li>SEO Meta Records: ' . number_format($analysis['seo_meta_records']) . '</li>';
-                                echo '<li>Total Meta Records: ' . number_format($analysis['postmeta_records']) . '</li>';
-                                echo '<li>Active SEO Indexes: ' . count(array_filter($analysis['existing_indexes'], function($index) {
+                                echo '<li>SEO Meta Records: ' . esc_html(number_format_i18n($analysis['seo_meta_records'])) . '</li>';
+                                echo '<li>Total Meta Records: ' . esc_html(number_format_i18n($analysis['postmeta_records'])) . '</li>';
+                                echo '<li>Active SEO Indexes: ' . absint(count(array_filter($analysis['existing_indexes'], function($index) {
                                     return strpos($index, ACECRAWL_TABLE_PREFIX) === 0;
-                                })) . '</li>';
+                                }))) . '</li>';
 
                                 $last_optimized = get_option('acecrawl_db_optimized', false);
                                 if ($last_optimized) {
@@ -1288,10 +1288,15 @@ jQuery(document).ready(function($) {
         });
     });
 
+    // Post titles and server messages are text, so they are escaped before going into markup.
+    function escapeHtml(value) {
+        return $(\'<div>\').text(value === undefined || value === null ? \'\' : String(value)).html();
+    }
+
     function logMessage(message, type) {
         var entryType = type || \'info\';
         var timestamp = new Date().toLocaleTimeString();
-        var logEntry = \'<div class="migration-log-entry \' + entryType + \'">[\' + timestamp + \'] \' + message + \'</div>\';
+        var logEntry = \'<div class="migration-log-entry \' + entryType + \'">[\' + timestamp + \'] \' + escapeHtml(message) + \'</div>\';
         $(\'#migration-log-content\').append(logEntry);
         var logContent = $(\'#migration-log-content\');
         if (logContent.length) {
@@ -1310,7 +1315,7 @@ jQuery(document).ready(function($) {
 
     function updateCurrentItem(item) {
         if (item) {
-            var itemHtml = \'Processing: <strong>\' + item.title + \'</strong> (ID: \' + item.id + \', Type: \' + item.type + \')\';
+            var itemHtml = \'Processing: <strong>\' + escapeHtml(item.title) + \'</strong> (ID: \' + escapeHtml(item.id) + \', Type: \' + escapeHtml(item.type) + \')\';
             $(\'#migration-current-item\').html(itemHtml).show();
         } else {
             $(\'#migration-current-item\').hide();
@@ -1495,11 +1500,11 @@ jQuery(document).ready(function($) {
                 $.each(response.data, function(table, indexes) {
                     if (Object.keys(indexes).length > 0) {
                         hasResults = true;
-                        message += \'<strong>\' + table.replace(\'_\', \' \').toUpperCase() + \' TABLE:</strong><br>\';
+                        message += \'<strong>\' + escapeHtml(table.replace(\'_\', \' \').toUpperCase()) + \' TABLE:</strong><br>\';
                         $.each(indexes, function(index_name, result) {
                             var status = result.status === \'created\' ? \'✅\' :
                                 result.status === \'exists\' ? \'✓\' : \'⚠️\';
-                            message += status + \' \' + index_name + \': \' + result.message + \'<br>\';
+                            message += status + \' \' + escapeHtml(index_name) + \': \' + escapeHtml(result.message) + \'<br>\';
                         });
                         message += \'<br>\';
                     }
@@ -1516,7 +1521,7 @@ jQuery(document).ready(function($) {
 
                 $result.addClass(\'success\').html(message).show();
             } else {
-                $result.addClass(\'error\').html(\'<strong>Error:</strong> \' + response.data).show();
+                $result.addClass(\'error\').html(\'<strong>Error:</strong> \' + escapeHtml(response.data)).show();
             }
         }).fail(function() {
             $result.addClass(\'error\').html(\'<strong>Network error:</strong> Failed to optimize database. Please try again.\').show();
@@ -1549,7 +1554,7 @@ jQuery(document).ready(function($) {
                 $result.addClass(\'success\').html(message).show();
                 updateCacheStatusDisplay(response.data.cache_status);
             } else {
-                $result.addClass(\'error\').html(\'<strong>Error:</strong> \' + response.data).show();
+                $result.addClass(\'error\').html(\'<strong>Error:</strong> \' + escapeHtml(response.data)).show();
             }
         }).fail(function() {
             $result.addClass(\'error\').html(\'<strong>Network error:</strong> Failed to refresh cache.\').show();
@@ -1574,10 +1579,10 @@ jQuery(document).ready(function($) {
             }
         }).done(function(response) {
             if (response.success) {
-                $result.addClass(\'success\').html(\'<strong>Cache cleared successfully!</strong><br>\' + response.data.note).show();
+                $result.addClass(\'success\').html(\'<strong>Cache cleared successfully!</strong><br>\' + escapeHtml(response.data.note)).show();
                 updateCacheStatusDisplay(response.data.cache_status);
             } else {
-                $result.addClass(\'error\').html(\'<strong>Error:</strong> \' + response.data).show();
+                $result.addClass(\'error\').html(\'<strong>Error:</strong> \' + escapeHtml(response.data)).show();
             }
         }).fail(function() {
             $result.addClass(\'error\').html(\'<strong>Network error:</strong> Failed to clear cache.\').show();
@@ -1603,11 +1608,11 @@ jQuery(document).ready(function($) {
             }
         }).done(function(response) {
             if (response.success) {
-                var message = \'<strong>Sitemap cache cleared.</strong><br>New cache version: <code>\' + response.data.cache_version + \'</code>\';
+                var message = \'<strong>Sitemap cache cleared.</strong><br>New cache version: <code>\' + escapeHtml(response.data.cache_version) + \'</code>\';
                 $result.addClass(\'success\').html(message).show();
             } else {
                 var errorMessage = response && response.data && response.data.message ? response.data.message : response.data;
-                $result.addClass(\'error\').html(\'<strong>Error:</strong> \' + errorMessage).show();
+                $result.addClass(\'error\').html(\'<strong>Error:</strong> \' + escapeHtml(errorMessage)).show();
             }
         }).fail(function() {
             $result.addClass(\'error\').html(\'<strong>Network error:</strong> Failed to purge sitemap cache.\').show();

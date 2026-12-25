@@ -43,9 +43,12 @@ class AceCrawl_Timing_Suggestions {
         $choices = array();
         $rules = isset( $_POST['rule'] ) && is_array( $_POST['rule'] ) ? map_deep( wp_unslash( $_POST['rule'] ), 'sanitize_text_field' ) : array();
         foreach ( $rules as $key => $text ) {
-            $choices[ sanitize_text_field( (string) $key ) ] = (string) $text;
+            if ( ! is_string( $text ) ) {
+                continue;
+            }
+            $choices[ sanitize_text_field( (string) $key ) ] = $text;
         }
-        $ignore = isset( $_POST['ignore'] ) ? array_map( 'sanitize_text_field', (array) wp_unslash( $_POST['ignore'] ) ) : array();
+        $ignore = isset( $_POST['ignore'] ) && is_array( $_POST['ignore'] ) ? array_map( 'sanitize_text_field', wp_unslash( $_POST['ignore'] ) ) : array();
         $result = AceCrawlRetentionActions::set_timing_rules( $choices, $ignore );
         if ( $result['invalid'] ) {
             wp_send_json_error( array( 'message' => 'These rules were not understood and were left unchanged: ' . implode( ', ', $result['invalid'] ) . '. An event needs a number of days; a season needs two dates as MM-DD.' ) );
@@ -63,7 +66,7 @@ class AceCrawl_Timing_Suggestions {
             wp_send_json_error( array( 'message' => 'Not allowed.' ), 403 );
         }
         $key = sanitize_text_field( wp_unslash( $_POST['key'] ?? '' ) );
-        if ( ! preg_match( '/^([a-z0-9_-]+):([a-z0-9_-]+)$/', $key, $m ) ) {
+        if ( ! preg_match( '/^([a-z0-9_-]+):([a-z0-9_-]+)$/', $key, $m ) || ! taxonomy_exists( $m[1] ) ) {
             wp_send_json_error( array( 'message' => 'Unknown term.' ) );
         }
         global $wpdb;

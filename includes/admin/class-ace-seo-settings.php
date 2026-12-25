@@ -69,43 +69,77 @@ class AceCrawlSettings {
     }
     
     /**
-     * Sanitise a settings array: booleans and numbers keep their type, strings lose markup.
+     * Keep only the named fields of a submitted settings array, each sanitised for its type.
      *
-     * @param mixed $value Submitted value.
+     * @param mixed $value  Submitted value.
+     * @param array $fields Field name => 'bool', 'text', 'textarea' or 'url'.
      * @return array
      */
-    public function sanitize_settings_array( $value ) {
-        if ( ! is_array( $value ) ) {
-            return array();
-        }
+    private function sanitize_known_fields( $value, array $fields ) {
         $clean = array();
-        foreach ( $value as $key => $item ) {
-            $key = is_string( $key ) ? sanitize_key( $key ) : (int) $key;
-            if ( is_array( $item ) ) {
-                $clean[ $key ] = $this->sanitize_settings_array( $item );
-            } elseif ( is_bool( $item ) || is_int( $item ) || is_float( $item ) ) {
-                $clean[ $key ] = $item;
+        if ( ! is_array( $value ) ) {
+            return $clean;
+        }
+        foreach ( $fields as $key => $type ) {
+            if ( ! isset( $value[ $key ] ) || ! is_scalar( $value[ $key ] ) ) {
+                continue;
+            }
+            if ( 'bool' === $type ) {
+                $clean[ $key ] = ! empty( $value[ $key ] );
+            } elseif ( 'url' === $type ) {
+                $clean[ $key ] = esc_url_raw( trim( (string) $value[ $key ] ), array( 'http', 'https' ) );
+            } elseif ( 'textarea' === $type ) {
+                $clean[ $key ] = sanitize_textarea_field( (string) $value[ $key ] );
             } else {
-                $clean[ $key ] = sanitize_textarea_field( (string) $item );
+                $clean[ $key ] = sanitize_text_field( (string) $value[ $key ] );
             }
         }
         return $clean;
     }
 
-    /**
-     * Sanitise the social settings: as any settings array, with the default share image kept as a URL.
-     *
-     * @param mixed $value Submitted value.
-     * @return array
-     */
+    /** Sanitise the general settings. */
+    public function sanitize_general_settings( $value ) {
+        return $this->sanitize_known_fields( $value, array(
+            'site_name'          => 'text',
+            'site_description'   => 'textarea',
+            'separator'          => 'text',
+            'schema_enabled'     => 'bool',
+            'conflict_detection' => 'bool',
+        ) );
+    }
+
+    /** Sanitise the social settings. */
     public function sanitize_social_settings( $value ) {
-        $clean = $this->sanitize_settings_array( $value );
-        foreach ( array( 'default_image', 'default_og_image' ) as $url_key ) {
-            if ( isset( $value[ $url_key ] ) ) {
-                $clean[ $url_key ] = is_scalar( $value[ $url_key ] ) ? esc_url_raw( trim( (string) $value[ $url_key ] ) ) : '';
-            }
+        $clean = $this->sanitize_known_fields( $value, array(
+            'og_enabled'        => 'bool',
+            'twitter_enabled'   => 'bool',
+            'default_image'     => 'url',
+            'default_og_image'  => 'url',
+            'facebook_app_id'   => 'text',
+            'twitter_username'  => 'text',
+            'twitter_card_type' => 'text',
+        ) );
+        if ( isset( $clean['twitter_card_type'] ) && ! in_array( $clean['twitter_card_type'], array( 'summary', 'summary_large_image', 'app', 'player' ), true ) ) {
+            $clean['twitter_card_type'] = 'summary_large_image';
         }
         return $clean;
+    }
+
+    /** Sanitise the advanced settings. */
+    public function sanitize_advanced_settings( $value ) {
+        return $this->sanitize_known_fields( $value, array(
+            'noindex_empty_categories' => 'bool',
+            'noindex_paginated_pages'  => 'bool',
+            'force_rewrite_titles'     => 'bool',
+            'disable_attachment_pages' => 'bool',
+            'redirect_attachment_urls' => 'bool',
+            'clean_head'               => 'bool',
+        ) );
+    }
+
+    /** The compatibility group has no fields of its own, so nothing submitted to it is kept. */
+    public function sanitize_compatibility_settings( $value ) {
+        return array();
     }
 
     /**
@@ -113,10 +147,10 @@ class AceCrawlSettings {
      */
     public function register_settings() {
         // General settings
-        register_setting( 'acecrawl_general', 'acecrawl_settings', array( 'type' => 'array', 'sanitize_callback' => array( $this, 'sanitize_settings_array' ) ) );
+        register_setting( 'acecrawl_general', 'acecrawl_settings', array( 'type' => 'array', 'sanitize_callback' => array( $this, 'sanitize_general_settings' ) ) );
         register_setting( 'acecrawl_social', 'acecrawl_social_settings', array( 'type' => 'array', 'sanitize_callback' => array( $this, 'sanitize_social_settings' ) ) );
-        register_setting( 'acecrawl_advanced', 'acecrawl_advanced_settings', array( 'type' => 'array', 'sanitize_callback' => array( $this, 'sanitize_settings_array' ) ) );
-        register_setting( 'acecrawl_compatibility', 'acecrawl_compatibility_settings', array( 'type' => 'array', 'sanitize_callback' => array( $this, 'sanitize_settings_array' ) ) );
+        register_setting( 'acecrawl_advanced', 'acecrawl_advanced_settings', array( 'type' => 'array', 'sanitize_callback' => array( $this, 'sanitize_advanced_settings' ) ) );
+        register_setting( 'acecrawl_compatibility', 'acecrawl_compatibility_settings', array( 'type' => 'array', 'sanitize_callback' => array( $this, 'sanitize_compatibility_settings' ) ) );
         
         // General settings section
         add_settings_section(
@@ -269,7 +303,7 @@ class AceCrawlSettings {
     public function ajax_migrate_yoast_data() {
         // Security check
         if (!current_user_can('manage_options') || !wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['nonce'] ?? '' ) ), 'acecrawl_migrate_yoast')) {
-            wp_send_json_error('Insufficient permissions or invalid nonce');
+            wp_send_json_error('Insufficient permissions or invalid security token');
             return;
         }
         
@@ -386,7 +420,7 @@ class AceCrawlSettings {
     public function ajax_save_settings() {
         // Security check
         if (!current_user_can('manage_options') || !wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['nonce'] ?? '' ) ), 'acecrawl_admin_nonce')) {
-            wp_send_json_error('Insufficient permissions or invalid nonce');
+            wp_send_json_error('Insufficient permissions or invalid security token');
         }
 
         $options = get_option('acecrawl_options', []);
@@ -409,15 +443,15 @@ class AceCrawlSettings {
         // Update general settings
         $options['general']['separator'] = sanitize_text_field(wp_unslash($_POST['separator'] ?? '|'));
         $options['general']['site_name'] = sanitize_text_field(wp_unslash($_POST['site_name'] ?? ''));
-        $options['general']['home_title'] = sanitize_text_field(wp_unslash($_POST['home_title'] ?? ''));
-        $options['general']['home_description'] = sanitize_textarea_field(wp_unslash($_POST['home_description'] ?? ''));
+        $options['general']['home_title'] = sanitize_option( 'acecrawl_template', wp_unslash( $_POST['home_title'] ?? '' ) );
+        $options['general']['home_description'] = sanitize_option( 'acecrawl_template_lines', wp_unslash( $_POST['home_description'] ?? '' ) );
         $options['general']['capitalise_names'] = !empty($_POST['capitalise_names']) ? 1 : 0;
         
         // Update template settings
-        $options['templates']['title_template_post'] = sanitize_text_field(wp_unslash($_POST['title_template_post'] ?? ''));
-        $options['templates']['meta_template_post'] = sanitize_textarea_field(wp_unslash($_POST['meta_template_post'] ?? ''));
-        $options['templates']['title_template_page'] = sanitize_text_field(wp_unslash($_POST['title_template_page'] ?? ''));
-        $options['templates']['title_template_category'] = sanitize_text_field(wp_unslash($_POST['title_template_category'] ?? ''));
+        $options['templates']['title_template_post'] = sanitize_option( 'acecrawl_template', wp_unslash( $_POST['title_template_post'] ?? '' ) );
+        $options['templates']['meta_template_post'] = sanitize_option( 'acecrawl_template_lines', wp_unslash( $_POST['meta_template_post'] ?? '' ) );
+        $options['templates']['title_template_page'] = sanitize_option( 'acecrawl_template', wp_unslash( $_POST['title_template_page'] ?? '' ) );
+        $options['templates']['title_template_category'] = sanitize_option( 'acecrawl_template', wp_unslash( $_POST['title_template_category'] ?? '' ) );
 
         // Update title templates for each post type
         $post_types = get_post_types(['public' => true], 'objects');
@@ -429,8 +463,8 @@ class AceCrawlSettings {
             $template_key = 'title_template_' . $post_type->name;
             $meta_template_key = 'meta_template_' . $post_type->name;
 
-            $options['templates'][$template_key] = sanitize_text_field(wp_unslash($_POST[$template_key] ?? ''));
-            $options['templates'][$meta_template_key] = sanitize_textarea_field(wp_unslash($_POST[$meta_template_key] ?? ''));
+            $options['templates'][$template_key] = sanitize_option( 'acecrawl_template', wp_unslash( $_POST[$template_key] ?? '' ) );
+            $options['templates'][$meta_template_key] = sanitize_option( 'acecrawl_template_lines', wp_unslash( $_POST[$meta_template_key] ?? '' ) );
         }
 
         // Update archive/special page templates
@@ -439,10 +473,10 @@ class AceCrawlSettings {
             $template_key = 'title_template_' . $template_type;
             $meta_template_key = 'meta_template_' . $template_type;
             if (isset($_POST[$template_key])) {
-                $options['templates'][$template_key] = sanitize_text_field(wp_unslash($_POST[$template_key]));
+                $options['templates'][$template_key] = sanitize_option( 'acecrawl_template', wp_unslash( $_POST[$template_key] ) );
             }
             if (isset($_POST[$meta_template_key])) {
-                $options['templates'][$meta_template_key] = sanitize_textarea_field(wp_unslash($_POST[$meta_template_key]));
+                $options['templates'][$meta_template_key] = sanitize_option( 'acecrawl_template_lines', wp_unslash( $_POST[$meta_template_key] ) );
             }
         }
 
@@ -454,31 +488,35 @@ class AceCrawlSettings {
                 $archive_meta_key = 'meta_template_archive_' . $post_type->name;
 
                 if (isset($_POST[$archive_title_key])) {
-                    $options['templates'][$archive_title_key] = sanitize_text_field(wp_unslash($_POST[$archive_title_key]));
+                    $options['templates'][$archive_title_key] = sanitize_option( 'acecrawl_template', wp_unslash( $_POST[$archive_title_key] ) );
                 }
                 if (isset($_POST[$archive_meta_key])) {
-                    $options['templates'][$archive_meta_key] = sanitize_textarea_field(wp_unslash($_POST[$archive_meta_key]));
+                    $options['templates'][$archive_meta_key] = sanitize_option( 'acecrawl_template_lines', wp_unslash( $_POST[$archive_meta_key] ) );
                 }
             }
         }
         
         // Update social settings
         $options['social']['facebook_app_id'] = sanitize_text_field(wp_unslash($_POST['facebook_app_id'] ?? ''));
-        $options['social']['default_image'] = esc_url_raw(wp_unslash($_POST['default_image'] ?? ''));
+        $options['social']['default_image'] = isset($_POST['default_image']) && is_string($_POST['default_image']) ? esc_url_raw(wp_unslash($_POST['default_image']), array('http', 'https')) : '';
         
         // Update organization settings
+        foreach (array('url', 'logo_url', 'contact_url', 'social_facebook', 'social_instagram', 'social_linkedin', 'social_youtube', 'social_bluesky') as $url_key) {
+            $post_key = 'organization_' . $url_key;
+            $options['organization'][$url_key] = isset($_POST[$post_key]) && is_string($_POST[$post_key]) ? esc_url_raw(wp_unslash($_POST[$post_key]), array('http', 'https')) : '';
+        }
         $options['organization']['name'] = sanitize_text_field(wp_unslash($_POST['organization_name'] ?? ''));
-        $options['organization']['url'] = esc_url_raw(wp_unslash($_POST['organization_url'] ?? ''));
         $options['organization']['description'] = sanitize_textarea_field(wp_unslash($_POST['organization_description'] ?? ''));
 
         $options['organization']['legal_name'] = sanitize_text_field(wp_unslash($_POST['organization_legal_name'] ?? ''));
         $options['organization']['alternate_name'] = sanitize_text_field(wp_unslash($_POST['organization_alternate_name'] ?? ''));
         $options['organization']['logo_id'] = absint($_POST['organization_logo_id'] ?? 0);
-        $options['organization']['logo_url'] = esc_url_raw(wp_unslash($_POST['organization_logo_url'] ?? ''));
+        if ('attachment' !== get_post_type($options['organization']['logo_id'])) {
+            $options['organization']['logo_id'] = 0;
+        }
         $options['organization']['contact_type'] = sanitize_text_field(wp_unslash($_POST['organization_contact_type'] ?? ''));
         $options['organization']['contact_phone'] = sanitize_text_field(wp_unslash($_POST['organization_contact_phone'] ?? ''));
-        $options['organization']['contact_email'] = sanitize_email(wp_unslash($_POST['organization_contact_email'] ?? ''));
-        $options['organization']['contact_url'] = esc_url_raw(wp_unslash($_POST['organization_contact_url'] ?? ''));
+        $options['organization']['contact_email'] = isset($_POST['organization_contact_email']) && is_string($_POST['organization_contact_email']) ? sanitize_email(wp_unslash($_POST['organization_contact_email'])) : '';
 
         $twitter_username = sanitize_text_field(wp_unslash($_POST['organization_twitter_username'] ?? ''));
         $twitter_username = preg_replace('/\s+/', '', $twitter_username);
@@ -486,12 +524,8 @@ class AceCrawlSettings {
             $twitter_username = '@' . ltrim($twitter_username, '@');
         }
         $options['organization']['twitter_username'] = $twitter_username;
-        $options['organization']['social_facebook'] = esc_url_raw(wp_unslash($_POST['organization_social_facebook'] ?? ''));
-        $options['organization']['social_instagram'] = esc_url_raw(wp_unslash($_POST['organization_social_instagram'] ?? ''));
-        $options['organization']['social_linkedin'] = esc_url_raw(wp_unslash($_POST['organization_social_linkedin'] ?? ''));
-        $options['organization']['social_youtube'] = esc_url_raw(wp_unslash($_POST['organization_social_youtube'] ?? ''));
-        $options['organization']['social_bluesky'] = esc_url_raw(wp_unslash($_POST['organization_social_bluesky'] ?? ''));
-        $options['organization']['type'] = sanitize_text_field(wp_unslash($_POST['organization_type'] ?? 'organization'));
+        $organization_type = sanitize_key(wp_unslash($_POST['organization_type'] ?? 'organization'));
+        $options['organization']['type'] = in_array($organization_type, array('organization', 'person'), true) ? $organization_type : 'organization';
 
         if (!empty($twitter_username)) {
             $options['organization']['social_twitter'] = esc_url_raw('https://twitter.com/' . ltrim($twitter_username, '@'));
@@ -502,19 +536,26 @@ class AceCrawlSettings {
         // Update person settings
         $options['person']['name'] = sanitize_text_field(wp_unslash($_POST['person_name'] ?? ''));
         $options['person']['job_title'] = sanitize_text_field(wp_unslash($_POST['person_job_title'] ?? ''));
-        $options['person']['url'] = esc_url_raw(wp_unslash($_POST['person_url'] ?? ''));
+        $options['person']['url'] = isset($_POST['person_url']) && is_string($_POST['person_url']) ? esc_url_raw(wp_unslash($_POST['person_url']), array('http', 'https')) : '';
         $options['person']['description'] = sanitize_textarea_field(wp_unslash($_POST['person_description'] ?? ''));
         $options['person']['image_id'] = absint($_POST['person_image_id'] ?? 0);
-        $options['person']['image_url'] = esc_url_raw(wp_unslash($_POST['person_image_url'] ?? ''));
+        if ('attachment' !== get_post_type($options['person']['image_id'])) {
+            $options['person']['image_id'] = 0;
+        }
+        $options['person']['image_url'] = isset($_POST['person_image_url']) && is_string($_POST['person_image_url']) ? esc_url_raw(wp_unslash($_POST['person_image_url']), array('http', 'https')) : '';
         $options['person']['twitter_username'] = sanitize_text_field(wp_unslash($_POST['person_twitter_username'] ?? ''));
         if (!empty($options['person']['twitter_username'])) {
             $options['person']['twitter_username'] = '@' . ltrim($options['person']['twitter_username'], '@');
         }
 
-        // A flat list of profile URLs: nested arrays and submitted keys are dropped.
-        $person_same_as_input = isset($_POST['person_same_as']) ? AceCrawlInput::clean(wp_unslash($_POST['person_same_as']), 'url') : [];
-        $person_same_as_input = is_array($person_same_as_input) ? array_filter($person_same_as_input, 'is_string') : [];
-        $options['person']['same_as'] = array_values(array_filter(array_unique($person_same_as_input)));
+        // A flat list of profile URLs: nested arrays and submitted keys are dropped, and each entry must be an http(s) address.
+        $person_same_as = array();
+        if ( isset( $_POST['person_same_as'] ) && is_array( $_POST['person_same_as'] ) ) {
+            $person_same_as = array_filter( map_deep( wp_unslash( $_POST['person_same_as'] ), 'esc_url_raw' ), 'is_string' );
+        }
+        $options['person']['same_as'] = array_slice( array_values( array_unique( array_filter( $person_same_as, static function ( $url ) {
+            return in_array( wp_parse_url( $url, PHP_URL_SCHEME ), array( 'http', 'https' ), true ) && (bool) wp_parse_url( $url, PHP_URL_HOST );
+        } ) ) ), 0, 50 );
 
         // Update webmaster verification codes
         $options['webmaster'] = isset($options['webmaster']) && is_array($options['webmaster']) ? $options['webmaster'] : [];
@@ -532,11 +573,12 @@ class AceCrawlSettings {
         // Update advanced settings
         $options['advanced']['enable_breadcrumbs'] = isset($_POST['enable_breadcrumbs']) ? 1 : 0;
         $options['advanced']['clean_permalinks'] = isset($_POST['clean_permalinks']) ? 1 : 0;
-        $variants = isset($_POST['canonical_variants']) ? sanitize_text_field(wp_unslash($_POST['canonical_variants'])) : 'clean';
+        $variants = isset($_POST['canonical_variants']) ? sanitize_key(wp_unslash($_POST['canonical_variants'])) : 'clean';
         $options['advanced']['canonical_variants'] = in_array($variants, array('clean', 'preserve'), true) ? $variants : 'clean';
 
         $args = isset($_POST['canonical_query_args']) ? sanitize_text_field(wp_unslash($_POST['canonical_query_args'])) : '';
-        $args = array_filter(array_map('trim', explode(',', $args)));
+        // Query argument names, already through the core text sanitiser: kept as typed, one per comma.
+        $args = array_filter(array_map('trim', explode(',', $args)), 'strlen');
         $options['advanced']['canonical_query_args'] = implode(', ', $args);
         unset($options['advanced']['enable_sitemap']);
         
@@ -551,7 +593,7 @@ class AceCrawlSettings {
         
         // Update performance settings
         $options['performance']['enable_tracking'] = isset($_POST['enable_performance_tracking']) ? 1 : 0;
-        $options['performance']['cache_timeout'] = absint($_POST['cache_timeout'] ?? 3600);
+        $options['performance']['cache_timeout'] = min(86400, max(300, absint($_POST['cache_timeout'] ?? 3600)));
         $options['performance']['pagespeed_api_key'] = sanitize_text_field(wp_unslash($_POST['pagespeed_api_key'] ?? ''));
         $options['performance']['pagespeed_monitoring'] = isset($_POST['pagespeed_monitoring']) ? 1 : 0;
         $options['performance']['pagespeed_alerts'] = isset($_POST['pagespeed_alerts']) ? 1 : 0;
@@ -559,11 +601,10 @@ class AceCrawlSettings {
 
         $sitemap_options_updated = false;
         $sanitized_sitemap_options = null;
-        if (isset($_POST['acecrawl_sitemap_options'])) {
-            // Cleaned field by field, for each setting's own type, by the sitemap options sanitiser.
-            $sanitized_sitemap_options = acecrawl_sitemap_sanitize_options(
-                is_array($_POST['acecrawl_sitemap_options']) ? wp_unslash($_POST['acecrawl_sitemap_options']) : []
-            );
+        if (isset($_POST['acecrawl_sitemap_options']) && is_array($_POST['acecrawl_sitemap_options'])) {
+            $submitted_sitemap_options = map_deep(wp_unslash($_POST['acecrawl_sitemap_options']), 'sanitize_text_field');
+            // Reduced to the known settings, each validated for its own type.
+            $sanitized_sitemap_options = acecrawl_sitemap_sanitize_options($submitted_sitemap_options);
 
             $sitemap_options_updated = update_option('acecrawl_sitemap_options', $sanitized_sitemap_options);
         }
@@ -594,7 +635,7 @@ class AceCrawlSettings {
     public function ajax_optimize_database_manual() {
         // Security check
         if (!current_user_can('manage_options') || !wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['nonce'] ?? '' ) ), 'acecrawl_optimize_db_manual')) {
-            wp_send_json_error('Insufficient permissions or invalid nonce');
+            wp_send_json_error('Insufficient permissions or invalid security token');
             return;
         }
         
@@ -634,7 +675,7 @@ class AceCrawlSettings {
      * AJAX handler for refreshing dashboard cache
      */
     public function ajax_refresh_dashboard_cache() {
-        // Check permissions and nonce
+        // Check permissions and security token
         if (!current_user_can('manage_options')) {
             wp_die('Unauthorized access');
         }
@@ -674,7 +715,7 @@ class AceCrawlSettings {
      * AJAX handler for clearing dashboard cache
      */
     public function ajax_clear_dashboard_cache() {
-        // Check permissions and nonce
+        // Check permissions and security token
         if (!current_user_can('manage_options')) {
             wp_die('Unauthorized access');
         }
@@ -717,7 +758,7 @@ class AceCrawlSettings {
         // Security check
         $nonce = isset($_POST['nonce']) ? sanitize_text_field(wp_unslash($_POST['nonce'])) : '';
         if (!current_user_can('manage_options') || !wp_verify_nonce($nonce, 'acecrawl_batch_migrate')) {
-            wp_send_json_error('Insufficient permissions or invalid nonce');
+            wp_send_json_error('Insufficient permissions or invalid security token');
             return;
         }
 
@@ -865,7 +906,7 @@ class AceCrawlSettings {
         // Security check
         $nonce = isset($_POST['nonce']) ? sanitize_text_field(wp_unslash($_POST['nonce'])) : '';
         if (!current_user_can('manage_options') || !wp_verify_nonce($nonce, 'acecrawl_migration_stats')) {
-            wp_send_json_error('Insufficient permissions or invalid nonce');
+            wp_send_json_error('Insufficient permissions or invalid security token');
             return;
         }
 
