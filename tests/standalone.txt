@@ -12,6 +12,7 @@ noindex-safety
 multisite-seo-cache
 multisite-sitemap-cache
 orphan-reachability
+pagespeed-url
 retention-dated-traffic
 retention-event-provider
 retention-evidence
