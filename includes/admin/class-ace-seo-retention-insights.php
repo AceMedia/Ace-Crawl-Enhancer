@@ -101,17 +101,28 @@ class AceCrawl_Retention_Insights {
             list( $tax, $slug ) = array_pad( explode( ':', $k, 2 ), 2, '' );
             $pairs[] = $wpdb->prepare( '(tt.taxonomy = %s AND tm.slug = %s)', $tax, $slug );
         }
-        $sql  = "SELECT tr.object_id AS id, GROUP_CONCAT(CONCAT(tt.taxonomy, ':', tm.slug) ORDER BY tt.taxonomy, tm.slug SEPARATOR ' + ') AS combo, COUNT(*) AS c
+        // One row per matching term, grouped here rather than with GROUP_CONCAT, so it runs the same on SQLite.
+        $sql  = "SELECT tr.object_id AS id, tt.taxonomy AS taxonomy, tm.slug AS slug
                  FROM {$wpdb->postmeta} t
                  JOIN {$wpdb->term_relationships} tr ON tr.object_id = t.post_id
                  JOIN {$wpdb->term_taxonomy} tt ON tt.term_taxonomy_id = tr.term_taxonomy_id
                  JOIN {$wpdb->terms} tm ON tm.term_id = tt.term_id
                  WHERE t.meta_key = %s AND (" . implode( ' OR ', $pairs ) . ')
-                 GROUP BY tr.object_id HAVING c > 1';
-        $rows   = $wpdb->get_results( $wpdb->prepare( $sql, AceCrawlRetentionReport::META_TIER ), ARRAY_A ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- fixed query template; values bound by prepare().
+                 ORDER BY tr.object_id, tt.taxonomy, tm.slug';
+        $found  = $wpdb->get_results( $wpdb->prepare( $sql, AceCrawlRetentionReport::META_TIER ), ARRAY_A ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- fixed query template; values bound by prepare().
+        $by_post = array();
+        foreach ( (array) $found as $r ) {
+            $by_post[ (int) $r['id'] ][] = $r['taxonomy'] . ':' . $r['slug'];
+        }
+        $rows   = array();
         $combos = array();
-        foreach ( (array) $rows as $r ) {
-            $combos[ $r['combo'] ] = ( $combos[ $r['combo'] ] ?? 0 ) + 1;
+        foreach ( $by_post as $id => $terms ) {
+            if ( count( $terms ) < 2 ) {
+                continue;
+            }
+            $combo  = implode( ' + ', $terms );
+            $rows[] = array( 'id' => $id, 'combo' => $combo );
+            $combos[ $combo ] = ( $combos[ $combo ] ?? 0 ) + 1;
         }
         arsort( $combos );
         return array( 'posts' => count( (array) $rows ), 'pairs' => array_slice( $combos, 0, 8, true ) );

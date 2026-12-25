@@ -5,6 +5,9 @@
 (function($) {
     'use strict';
 
+    // Text from a server response, made safe for HTML content and quoted attributes.
+    const acecrawlEsc = (value) => String(value === null || value === undefined ? '' : value).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;' }[c]));
+
     const AceSeo = {
         currentModal: null,
         selectedSuggestion: null,
@@ -678,9 +681,9 @@
                 data.recommendations.forEach(rec => {
                     const icon = rec.type === 'good' ? '✓' : rec.type === 'warning' ? '⚠' : '✗';
                     $results.append(`
-                        <div class="ace-seo-analysis-item ${rec.type}">
+                        <div class="ace-seo-analysis-item ${acecrawlEsc(rec.type)}">
                             <span class="ace-seo-analysis-icon">${icon}</span>
-                            <span>${rec.text}</span>
+                            <span>${acecrawlEsc(rec.text)}</span>
                         </div>
                     `);
                 });
@@ -718,9 +721,9 @@
                 data.recommendations.forEach(rec => {
                     const icon = rec.type === 'good' ? '✓' : rec.type === 'warning' ? '⚠' : '✗';
                     $results.append(`
-                        <div class="ace-seo-analysis-item ${rec.type}">
+                        <div class="ace-seo-analysis-item ${acecrawlEsc(rec.type)}">
                             <span class="ace-seo-analysis-icon">${icon}</span>
-                            <span>${rec.text}</span>
+                            <span>${acecrawlEsc(rec.text)}</span>
                         </div>
                     `);
                 });
@@ -827,7 +830,12 @@
             const imageToShow = image || featuredImage;
             if (imageToShow) {
                 const altText = image ? 'Facebook preview' : 'Facebook preview (featured image)';
-                $imageContainer.html(`<img src="${imageToShow}" alt="${altText}">`);
+                // Built as an element so the field value is never read as HTML; only web addresses and site paths load.
+                if (/^(https?:)?\/\//i.test(imageToShow) || /^\/[^\/]/.test(imageToShow)) {
+                    $imageContainer.empty().append($('<img>').attr({ src: imageToShow, alt: altText }));
+                } else {
+                    $imageContainer.html('<div class="ace-seo-placeholder-image">📷</div>');
+                }
             } else {
                 $imageContainer.html('<div class="ace-seo-placeholder-image">📷</div>');
             }
@@ -891,7 +899,12 @@
                 if (!twitterImage && featuredImage) {
                     altText = 'Twitter preview (featured image)';
                 }
-                $imageContainer.html(`<img src="${imageToShow}" alt="${altText}">`);
+                // Built as an element so the field value is never read as HTML; only web addresses and site paths load.
+                if (/^(https?:)?\/\//i.test(imageToShow) || /^\/[^\/]/.test(imageToShow)) {
+                    $imageContainer.empty().append($('<img>').attr({ src: imageToShow, alt: altText }));
+                } else {
+                    $imageContainer.html('<div class="ace-seo-placeholder-image">📷</div>');
+                }
             } else {
                 $imageContainer.html('<div class="ace-seo-placeholder-image">📷</div>');
             }
@@ -1128,9 +1141,9 @@
                     
                 $list.append(`
                     <div class="ace-recommendation-item">
-                        <h6>${opportunity.title}</h6>
-                        <p>${opportunity.description}</p>
-                        <span class="ace-savings">Potential savings: ${savings}</span>
+                        <h6>${acecrawlEsc(opportunity.title)}</h6>
+                        <p>${acecrawlEsc(opportunity.description)}</p>
+                        <span class="ace-savings">Potential savings: ${acecrawlEsc(savings)}</span>
                     </div>
                 `);
             });
@@ -1156,29 +1169,30 @@
                         return;
                     }
 
-                    let html = '';
+                    // Every stored value is placed as text, never as HTML.
+                    const cell = (text) => $('<span>').text(text);
+                    $timeline.empty();
                     history.forEach((entry) => {
-                        html += `
-                            <div class="ace-history-entry">
-                                <div class="ace-history-header">
-                                    <strong>${entry.strategy || 'mobile'} ${entry.source === 'field' ? 'field' : 'lab'} run</strong>
-                                    <span>${entry.timestamp || ''}</span>
-                                </div>
-                                <div class="ace-history-grid">
-                                    <span>LCP ${entry.field_lcp || entry.lab_lcp || '—'}</span>
-                                    <span>INP ${entry.field_inp || entry.lab_inp || '—'}</span>
-                                    <span>CLS ${entry.field_cls || entry.lab_cls || '—'}</span>
-                                    <span>Score ${entry.performance_score ?? '—'}%</span>
-                                </div>
-                                <div class="ace-history-meta">
-                                    <span>Field: ${entry.field_scope || 'none'}</span>
-                                    <span>Overall: ${entry.field_overall_category || 'n/a'}</span>
-                                </div>
-                            </div>
-                        `;
+                        const score = entry.performance_score === null || entry.performance_score === undefined ? '—' : entry.performance_score;
+                        $timeline.append(
+                            $('<div class="ace-history-entry">').append(
+                                $('<div class="ace-history-header">').append(
+                                    $('<strong>').text(`${entry.strategy === 'desktop' ? 'desktop' : 'mobile'} ${entry.source === 'field' ? 'field' : 'lab'} run`),
+                                    cell(entry.timestamp || '')
+                                ),
+                                $('<div class="ace-history-grid">').append(
+                                    cell(`LCP ${entry.field_lcp || entry.lab_lcp || '—'}`),
+                                    cell(`INP ${entry.field_inp || entry.lab_inp || '—'}`),
+                                    cell(`CLS ${entry.field_cls || entry.lab_cls || '—'}`),
+                                    cell(`Score ${score}%`)
+                                ),
+                                $('<div class="ace-history-meta">').append(
+                                    cell(`Field: ${entry.field_scope || 'none'}`),
+                                    cell(`Overall: ${entry.field_overall_category || 'n/a'}`)
+                                )
+                            )
+                        );
                     });
-
-                    $timeline.html(html);
                 },
                 error: () => {
                     $timeline.html('<p>Could not load performance history.</p>');
@@ -1875,22 +1889,22 @@
                 const isRecommended = index === 0;
                 
                 html += `
-                    <div class="ace-ai-suggestion-item ace-ai-image-item ${isRecommended ? 'recommended' : ''}" data-suggestion="${this.escapeHtml(imageData.concept)}" data-type="${targetField}">
+                    <div class="ace-ai-suggestion-item ace-ai-image-item ${isRecommended ? 'recommended' : ''}" data-suggestion="${this.escapeHtml(imageData.concept)}" data-type="${acecrawlEsc(targetField)}">
                         ${isRecommended ? '<div class="ace-ai-recommended-badge">✨ AI Recommended</div>' : ''}
                         
                         <div class="ace-ai-image-display">
                             ${imageData.generated_image ? 
                                 `<div class="ace-ai-generated-image">
-                                    <img src="${imageData.generated_image}" alt="${this.escapeHtml(imageData.concept)}" class="ace-generated-img" data-url="${imageData.generated_image}" data-field="${targetField}">
+                                    <img src="${acecrawlEsc(imageData.generated_image)}" alt="${this.escapeHtml(imageData.concept)}" class="ace-generated-img" data-url="${acecrawlEsc(imageData.generated_image)}" data-field="${acecrawlEsc(targetField)}">
                                     <div class="ace-ai-image-overlay">
-                                        <button type="button" class="ace-btn ace-btn-primary ace-use-image" data-url="${imageData.generated_image}" data-field="${targetField}">
+                                        <button type="button" class="ace-btn ace-btn-primary ace-use-image" data-url="${acecrawlEsc(imageData.generated_image)}" data-field="${acecrawlEsc(targetField)}">
                                             Use This Image
                                         </button>
                                     </div>
                                 </div>` :
                                 `<div class="ace-ai-image-placeholder">
                                     <span class="ace-ai-placeholder-icon">🖼️</span>
-                                    <span class="ace-ai-placeholder-text">${imageData.image_error || 'Image generation failed'}</span>
+                                    <span class="ace-ai-placeholder-text">${acecrawlEsc(imageData.image_error || 'Image generation failed')}</span>
                                 </div>`
                             }
                         </div>
@@ -2018,9 +2032,9 @@
                         if (response.success && response.data.image_url) {
                             $imageContainer.html(`
                                 <div class="ace-ai-generated-image">
-                                    <img src="${response.data.image_url}" alt="Regenerated image" class="ace-generated-img" data-url="${response.data.image_url}" data-field="${targetField}">
+                                    <img src="${acecrawlEsc(response.data.image_url)}" alt="Regenerated image" class="ace-generated-img" data-url="${acecrawlEsc(response.data.image_url)}" data-field="${acecrawlEsc(targetField)}">
                                     <div class="ace-ai-image-overlay">
-                                        <button type="button" class="ace-btn ace-btn-primary ace-use-image" data-url="${response.data.image_url}" data-field="${targetField}">
+                                        <button type="button" class="ace-btn ace-btn-primary ace-use-image" data-url="${acecrawlEsc(response.data.image_url)}" data-field="${acecrawlEsc(targetField)}">
                                             Use This Image
                                         </button>
                                     </div>
@@ -2030,7 +2044,7 @@
                             $imageContainer.html(`
                                 <div class="ace-ai-image-placeholder">
                                     <span class="ace-ai-placeholder-icon">❌</span>
-                                    <span class="ace-ai-placeholder-text">${response.data || 'Regeneration failed'}</span>
+                                    <span class="ace-ai-placeholder-text">${acecrawlEsc(response.data || 'Regeneration failed')}</span>
                                 </div>
                             `);
                         }
@@ -2229,11 +2243,10 @@
         },
 
         showNotification: function(message, type = 'success') {
-            const notification = $(`
-                <div class="ace-notification ace-notification-${type}">
-                    ${message}
-                </div>
-            `);
+            // The message is placed as text, never as HTML.
+            const notification = $('<div class="ace-notification">')
+                .addClass('ace-notification-' + String(type).replace(/[^a-z-]/gi, ''))
+                .text(typeof message === 'string' ? message : 'Something went wrong.');
             
             $('body').append(notification);
             
@@ -2339,22 +2352,22 @@
 
         createImageSuggestionHtml: function(imageData, targetField, isRecommended = false) {
             return `
-                <div class="ace-ai-suggestion-item ace-ai-image-item ${isRecommended ? 'recommended' : ''}" data-suggestion="${this.escapeHtml(imageData.concept)}" data-type="${targetField}">
+                <div class="ace-ai-suggestion-item ace-ai-image-item ${isRecommended ? 'recommended' : ''}" data-suggestion="${this.escapeHtml(imageData.concept)}" data-type="${acecrawlEsc(targetField)}">
                     ${isRecommended ? '<div class="ace-ai-recommended-badge">✨ AI Recommended</div>' : ''}
                     
                     <div class="ace-ai-image-display">
                         ${imageData.generated_image ? 
                             `<div class="ace-ai-generated-image">
-                                <img src="${imageData.generated_image}" alt="${this.escapeHtml(imageData.concept)}" class="ace-generated-img" data-url="${imageData.generated_image}" data-field="${targetField}">
+                                <img src="${acecrawlEsc(imageData.generated_image)}" alt="${this.escapeHtml(imageData.concept)}" class="ace-generated-img" data-url="${acecrawlEsc(imageData.generated_image)}" data-field="${acecrawlEsc(targetField)}">
                                 <div class="ace-ai-image-overlay">
-                                    <button type="button" class="ace-btn ace-btn-primary ace-use-image" data-url="${imageData.generated_image}" data-field="${targetField}">
+                                    <button type="button" class="ace-btn ace-btn-primary ace-use-image" data-url="${acecrawlEsc(imageData.generated_image)}" data-field="${acecrawlEsc(targetField)}">
                                         Use This Image
                                     </button>
                                 </div>
                             </div>` :
                             `<div class="ace-ai-image-placeholder">
                                 <span class="ace-ai-placeholder-icon">🖼️</span>
-                                <span class="ace-ai-placeholder-text">${imageData.image_error || 'Image generation failed'}</span>
+                                <span class="ace-ai-placeholder-text">${acecrawlEsc(imageData.image_error || 'Image generation failed')}</span>
                             </div>`
                         }
                     </div>
@@ -3209,9 +3222,13 @@
         },
 
         escapeHtml: function(text) {
-            const div = document.createElement('div');
-            div.textContent = text;
-            return div.innerHTML;
+            // Safe in text and inside quoted attributes alike.
+            return String(text == null ? '' : text)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#039;');
         },
 
         debounce: function(func, wait) {
@@ -3313,11 +3330,11 @@ Alternative - Lighthouse CLI:
                             <div class="notice notice-success">
                                 <p><strong>✅ Cache Refreshed Successfully!</strong></p>
                                 <ul>
-                                    <li>Focus Keywords: ${data.stats.focus_keywords}</li>
-                                    <li>Meta Descriptions: ${data.stats.meta_descriptions}</li>
-                                    <li>Total Posts: ${data.stats.total_posts}</li>
-                                    <li>Recent Posts Cached: ${data.recent_posts_count}</li>
-                                    <li>Refreshed: ${data.regenerated_at}</li>
+                                    <li>Focus Keywords: ${acecrawlEsc(data.stats.focus_keywords)}</li>
+                                    <li>Meta Descriptions: ${acecrawlEsc(data.stats.meta_descriptions)}</li>
+                                    <li>Total Posts: ${acecrawlEsc(data.stats.total_posts)}</li>
+                                    <li>Recent Posts Cached: ${acecrawlEsc(data.recent_posts_count)}</li>
+                                    <li>Refreshed: ${acecrawlEsc(data.regenerated_at)}</li>
                                 </ul>
                                 <p><em>Dashboard should load much faster now!</em></p>
                             </div>
@@ -3329,7 +3346,7 @@ Alternative - Lighthouse CLI:
                         }, 2000);
                         
                     } else {
-                        $result.html(`<div class="notice notice-error"><p><strong>❌ Error:</strong> ${response.data}</p></div>`);
+                        $result.html(`<div class="notice notice-error"><p><strong>❌ Error:</strong> ${acecrawlEsc(response.data)}</p></div>`);
                     }
                 },
                 error: function() {
@@ -3364,11 +3381,11 @@ Alternative - Lighthouse CLI:
                         $result.html(`
                             <div class="notice notice-success">
                                 <p><strong>✅ Cache Cleared Successfully!</strong></p>
-                                <p>${response.data.note}</p>
+                                <p>${acecrawlEsc(response.data.note)}</p>
                             </div>
                         `);
                     } else {
-                        $result.html(`<div class="notice notice-error"><p><strong>❌ Error:</strong> ${response.data}</p></div>`);
+                        $result.html(`<div class="notice notice-error"><p><strong>❌ Error:</strong> ${acecrawlEsc(response.data)}</p></div>`);
                     }
                 },
                 error: function() {

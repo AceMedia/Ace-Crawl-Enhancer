@@ -90,7 +90,7 @@ class AceCrawlOrphanReport {
      */
     public static function ajax_report() {
         if ( ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['nonce'] ?? '' ) ), 'acecrawl_dashboard_nonce' ) ) {
-            wp_send_json( array( 'status' => 'error', 'message' => __( 'Invalid nonce', 'ace-crawl-enhancer' ) ) );
+            wp_send_json( array( 'status' => 'error', 'message' => __( 'Invalid security token', 'ace-crawl-enhancer' ) ) );
         }
 
         if ( ! current_user_can( 'manage_options' ) ) {

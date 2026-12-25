@@ -22,6 +22,7 @@ savebar-settings
 schema-cache
 search-console
 seasonal-window
+shortcode-description
 shared-ai-cli
 shared-ai-election
 shared-ai-manifest
@@ -33,6 +34,7 @@ sheets-export
 sheets-schedule
 sheets-snapshot-api
 sitemap-metadata-atomic
+sitemap-store-release-path
 sql-constant
 stream-write-diagnostics
 timing-suggestions
@@ -40,3 +42,6 @@ title-ellipsis
 tracking-data
 tracking-google
 tracking
+template-markers
+pagespeed-cron
+view-hit-route

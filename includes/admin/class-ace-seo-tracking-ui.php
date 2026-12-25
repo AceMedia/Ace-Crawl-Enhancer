@@ -29,7 +29,7 @@ class AceCrawlTrackingUI {
         $links = array( '<a href="' . esc_url( admin_url( $paths[ $key ] ?? 'plugins.php' ) ) . '">' . ( isset( $paths[ $key ] ) ? ( 'jetpack' === $key ? 'Stats' : 'Settings' ) : 'Manage plugin' ) . '</a>' );
         if ( 'ga4' === $key ) {
             $settings = (array) get_option( 'googlesitekit_analytics-4_settings', array() );
-            if ( ! empty( $settings['propertyID'] ) ) { $links[] = '<a target="_blank" rel="noopener noreferrer" href="https://analytics.google.com/analytics/web/#/p' . esc_attr( $settings['propertyID'] ) . '/reports/intelligenthome">GA4 reports</a>'; }
+            if ( ! empty( $settings['propertyID'] ) ) { $links[] = '<a target="_blank" rel="noopener noreferrer" href="' . esc_url( 'https://analytics.google.com/analytics/web/#/p' . rawurlencode( (string) $settings['propertyID'] ) . '/reports/intelligenthome' ) . '">GA4 reports</a>'; }
         }
         if ( 'clarity' === $key ) { $links[] = '<a href="#clarity-data">Reporting connection</a>'; }
         if ( 'jetpack' === $key ) { $links[] = '<a href="' . esc_url( admin_url( 'admin.php?page=jetpack#/settings/traffic' ) ) . '">Settings</a>'; }

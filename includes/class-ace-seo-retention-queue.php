@@ -303,7 +303,7 @@ class AceCrawlRetentionQueue {
         if ( ! AceCrawlRetentionPrototype::enabled() || ! current_user_can( 'manage_options' ) ) { wp_die( 'Administrator permission required.', '', array( 'response' => 403 ) ); }
         check_admin_referer( 'acecrawl_retention_queue' );
         foreach ( array( 'operation', 'plan', 'scope', 'cap', 'enabled' ) as $k ) { if ( isset( $_POST[ $k ] ) && ! is_scalar( $_POST[ $k ] ) ) { wp_die( 'Invalid form.' ); } }
-        $op = sanitize_key( wp_unslash( $_POST['operation'] ?? '' ) ); $plan = absint( $_POST['plan'] ?? 0 );
+        $op = sanitize_key( wp_unslash( $_POST['operation'] ?? '' ) ); $plan = absint( wp_unslash( $_POST['plan'] ?? 0 ) );
         try {
             if ( 'configure' === $op ) { $r = self::configure( ! empty( $_POST['enabled'] ), preg_split( '/[\s,]+/', sanitize_text_field( wp_unslash( $_POST['scope'] ?? '' ) ) ), absint( wp_unslash( $_POST['cap'] ?? 3 ) ) ); }
             elseif ( 'pause' === $op ) { $c = self::control(); $r = self::configure( false, $c['scope'], $c['daily_cap'] ); }

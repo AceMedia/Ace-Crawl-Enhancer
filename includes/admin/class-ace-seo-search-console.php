@@ -842,6 +842,8 @@ class AceCrawlSearchConsole {
                 'args'                => array(
                     'feed' => array(
                         'required'          => true,
+                        'type'              => 'string',
+                        'validate_callback' => 'rest_validate_request_arg',
                         'sanitize_callback' => 'esc_url_raw',
                     ),
                 ),
@@ -868,6 +870,8 @@ class AceCrawlSearchConsole {
                 'args'                => array(
                     'url' => array(
                         'required'          => true,
+                        'type'              => 'string',
+                        'validate_callback' => 'rest_validate_request_arg',
                         'sanitize_callback' => 'esc_url_raw',
                     ),
                 ),
@@ -884,6 +888,8 @@ class AceCrawlSearchConsole {
                 'args'                => array(
                     'url'  => array(
                         'required'          => true,
+                        'type'              => 'string',
+                        'validate_callback' => 'rest_validate_request_arg',
                         'sanitize_callback' => 'esc_url_raw',
                     ),
                     'days' => array(
@@ -942,7 +948,7 @@ class AceCrawlSearchConsole {
             );
         }
 
-        $force = (bool) $request->get_param( 'refresh' );
+        $force = rest_sanitize_boolean( $request->get_param( 'refresh' ) );
         $rows  = self::list_sitemaps( $force );
         if ( is_wp_error( $rows ) ) {
             return $this->error_response( $rows, array( 'sitemaps' => array() ) );
@@ -958,7 +964,7 @@ class AceCrawlSearchConsole {
     }
 
     public function rest_submit_sitemap( $request ) {
-        $feed   = (string) $request->get_param( 'feed' );
+        $feed   = esc_url_raw( (string) $request->get_param( 'feed' ), array( 'http', 'https' ) );
         $result = self::submit_sitemap( $feed );
         if ( is_wp_error( $result ) ) {
             return $this->error_response( $result, array( 'feed' => $feed ) );
@@ -988,7 +994,7 @@ class AceCrawlSearchConsole {
     }
 
     public function rest_inspect( $request ) {
-        $result = self::inspect_url( (string) $request->get_param( 'url' ) );
+        $result = self::inspect_url( esc_url_raw( (string) $request->get_param( 'url' ), array( 'http', 'https' ) ) );
         if ( is_wp_error( $result ) ) {
             return $this->error_response( $result );
         }
@@ -997,7 +1003,7 @@ class AceCrawlSearchConsole {
     }
 
     public function rest_page_metrics( $request ) {
-        $result = self::page_metrics( (string) $request->get_param( 'url' ), (int) $request->get_param( 'days' ) );
+        $result = self::page_metrics( esc_url_raw( (string) $request->get_param( 'url' ), array( 'http', 'https' ) ), absint( $request->get_param( 'days' ) ) );
         if ( is_wp_error( $result ) ) {
             return $this->error_response( $result, array( 'top_queries' => array() ) );
         }
@@ -1006,7 +1012,7 @@ class AceCrawlSearchConsole {
     }
 
     public function rest_totals( $request ) {
-        $result = self::site_totals( (int) $request->get_param( 'days' ) );
+        $result = self::site_totals( absint( $request->get_param( 'days' ) ) );
         if ( is_wp_error( $result ) ) {
             return $this->error_response( $result );
         }

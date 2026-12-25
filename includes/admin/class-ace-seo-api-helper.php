@@ -39,7 +39,7 @@ class AceCrawlApiHelper {
             wp_die( 'Insufficient permissions' );
         }
         
-        $api_type = sanitize_text_field( wp_unslash( $_POST['api_type'] ?? '' ) );
+        $api_type = sanitize_key( wp_unslash( $_POST['api_type'] ?? '' ) );
         $api_key = sanitize_text_field( wp_unslash( $_POST['api_key'] ?? '' ) );
         
         switch ( $api_type ) {
@@ -133,7 +133,7 @@ class AceCrawlApiHelper {
         }
         
         $test_url = home_url();
-        $api_url = 'https://www.googleapis.com/pagespeedonline/v5/runPagespeed?url=' . urlencode( $test_url ) . '&key=' . $api_key;
+        $api_url = 'https://www.googleapis.com/pagespeedonline/v5/runPagespeed?url=' . urlencode( $test_url ) . '&key=' . rawurlencode( $api_key );
         
         $response = wp_remote_get( $api_url, array(
             'timeout' => 15,
@@ -364,7 +364,7 @@ class AceCrawlApiHelper {
                 
                 // Get detailed error information
                 if ( isset( $error_data['error']['message'] ) ) {
-                    $last_error = new WP_Error( 'api_error', 'OpenAI API error: ' . $error_data['error']['message'] );
+                    $last_error = new WP_Error( 'api_error', 'OpenAI API error: ' . sanitize_text_field( $error_data['error']['message'] ) );
                 } else {
                     $last_error = new WP_Error( 'api_error', 'OpenAI API returned HTTP ' . $response_code );
                 }
@@ -397,14 +397,14 @@ class AceCrawlApiHelper {
                         $friendly_message = 'Too many requests. Please wait a moment and try again.';
                         break;
                     default:
-                        $friendly_message = 'OpenAI API error: ' . $error_message;
+                        $friendly_message = 'OpenAI API error: ' . sanitize_text_field( $error_message );
                 }
                 
                 $last_error = new WP_Error( 'api_error', $friendly_message );
                 continue; // Try next model
             }
             
-            if ( isset( $data['choices'][0]['message']['content'] ) ) {
+            if ( isset( $data['choices'][0]['message']['content'] ) && is_string( $data['choices'][0]['message']['content'] ) ) {
                 return $data['choices'][0]['message']['content'];
             }
             
@@ -462,7 +462,7 @@ class AceCrawlApiHelper {
             $error_data = json_decode( $body, true );
             
             if ( isset( $error_data['error']['message'] ) ) {
-                return new WP_Error( 'api_error', 'DALL-E API error: ' . $error_data['error']['message'] );
+                return new WP_Error( 'api_error', 'DALL-E API error: ' . sanitize_text_field( $error_data['error']['message'] ) );
             } else {
                 return new WP_Error( 'api_error', 'DALL-E API returned HTTP ' . $response_code );
             }
@@ -471,8 +471,8 @@ class AceCrawlApiHelper {
         $body = wp_remote_retrieve_body( $response );
         $data = json_decode( $body, true );
         
-        if ( isset( $data['data'][0]['url'] ) ) {
-            return $data['data'][0]['url'];
+        if ( isset( $data['data'][0]['url'] ) && is_string( $data['data'][0]['url'] ) ) {
+            return esc_url_raw( $data['data'][0]['url'], array( 'http', 'https' ) );
         }
         
         return new WP_Error( 'api_error', 'Invalid DALL-E API response format' );
@@ -555,8 +555,70 @@ class AceCrawlApiHelper {
             return new WP_Error( 'pagespeed_invalid_response', 'PageSpeed Insights returned an unexpected Lighthouse report structure.' );
         }
 
-        set_transient( $cache_key, $decoded, 10 * MINUTE_IN_SECONDS );
-        return $decoded;
+        $report = self::reduce_pagespeed_report( $decoded );
+        set_transient( $cache_key, $report, 10 * MINUTE_IN_SECONDS );
+        return $report;
+    }
+
+    /**
+     * Keep only the parts of a PageSpeed response the plugin reads, each cleaned for its type.
+     * Fields Google did not send stay absent, so callers keep their own defaults.
+     */
+    private static function reduce_pagespeed_report( array $decoded ) {
+        $number = static function ( $value ) {
+            return is_numeric( $value ) ? $value + 0 : null;
+        };
+        $lighthouse = $decoded['lighthouseResult'];
+        $report = array( 'lighthouseResult' => array( 'categories' => array() ) );
+
+        foreach ( array( 'performance', 'accessibility', 'best-practices', 'seo' ) as $category ) {
+            if ( isset( $lighthouse['categories'][ $category ] ) && is_array( $lighthouse['categories'][ $category ] ) ) {
+                $report['lighthouseResult']['categories'][ $category ] = array( 'score' => $number( $lighthouse['categories'][ $category ]['score'] ?? null ) );
+            }
+        }
+
+        foreach ( is_array( $lighthouse['audits'] ?? null ) ? $lighthouse['audits'] : array() as $audit_key => $audit ) {
+            if ( ! is_array( $audit ) ) {
+                continue;
+            }
+            $clean = array();
+            foreach ( array( 'title', 'description', 'displayValue' ) as $field ) {
+                if ( isset( $audit[ $field ] ) ) {
+                    $clean[ $field ] = sanitize_text_field( $audit[ $field ] );
+                }
+            }
+            foreach ( array( 'numericValue', 'score' ) as $field ) {
+                if ( isset( $audit[ $field ] ) ) {
+                    $clean[ $field ] = $number( $audit[ $field ] );
+                }
+            }
+            foreach ( array( 'overallSavingsMs', 'overallSavingsBytes' ) as $field ) {
+                if ( isset( $audit['details'] ) && is_array( $audit['details'] ) && isset( $audit['details'][ $field ] ) ) {
+                    $clean['details'][ $field ] = $number( $audit['details'][ $field ] );
+                }
+            }
+            $report['lighthouseResult']['audits'][ sanitize_key( $audit_key ) ] = $clean;
+        }
+
+        foreach ( array( 'loadingExperience', 'originLoadingExperience' ) as $scope ) {
+            $experience = $decoded[ $scope ] ?? null;
+            if ( ! is_array( $experience ) ) {
+                continue;
+            }
+            if ( isset( $experience['overall_category'] ) ) {
+                $report[ $scope ]['overall_category'] = sanitize_text_field( $experience['overall_category'] );
+            }
+            foreach ( array( 'LARGEST_CONTENTFUL_PAINT_MS', 'INTERACTION_TO_NEXT_PAINT', 'CUMULATIVE_LAYOUT_SHIFT_SCORE' ) as $metric ) {
+                if ( isset( $experience['metrics'][ $metric ]['percentile'] ) ) {
+                    $report[ $scope ]['metrics'][ $metric ] = array(
+                        'percentile' => $number( $experience['metrics'][ $metric ]['percentile'] ),
+                        'category' => sanitize_text_field( $experience['metrics'][ $metric ]['category'] ?? '' ),
+                    );
+                }
+            }
+        }
+
+        return $report;
     }
     
     /**
@@ -768,9 +830,9 @@ class AceCrawlApiHelper {
         // Parse JSON response
         $data = json_decode( $response, true );
         
-        if ( json_last_error() !== JSON_ERROR_NONE || ! isset( $data['titles'] ) ) {
+        if ( json_last_error() !== JSON_ERROR_NONE || ! isset( $data['titles'] ) || ! is_array( $data['titles'] ) ) {
             // Fallback: try to extract titles from malformed response
-            $fallback_titles = self::extract_titles_fallback( $response );
+            $fallback_titles = map_deep( self::extract_titles_fallback( $response ), 'sanitize_text_field' );
             if ( ! empty( $fallback_titles ) ) {
                 return $fallback_titles;
             }
@@ -790,8 +852,8 @@ class AceCrawlApiHelper {
         foreach ( $data['titles'] as $title_data ) {
             if ( isset( $title_data['title'] ) && isset( $title_data['reason'] ) ) {
                 $valid_titles[] = array(
-                    'title' => $title_data['title'],
-                    'reason' => $title_data['reason']
+                    'title' => sanitize_text_field( $title_data['title'] ),
+                    'reason' => sanitize_text_field( $title_data['reason'] )
                 );
             }
         }
@@ -902,9 +964,9 @@ class AceCrawlApiHelper {
         // Parse JSON response
         $data = json_decode( $response, true );
         
-        if ( json_last_error() !== JSON_ERROR_NONE || ! isset( $data['descriptions'] ) ) {
+        if ( json_last_error() !== JSON_ERROR_NONE || ! isset( $data['descriptions'] ) || ! is_array( $data['descriptions'] ) ) {
             // Fallback: try to extract descriptions from malformed response
-            $fallback_descriptions = self::extract_descriptions_fallback( $response );
+            $fallback_descriptions = map_deep( self::extract_descriptions_fallback( $response ), 'sanitize_text_field' );
             if ( ! empty( $fallback_descriptions ) ) {
                 return $fallback_descriptions;
             }
@@ -923,8 +985,8 @@ class AceCrawlApiHelper {
         foreach ( $data['descriptions'] as $desc_data ) {
             if ( isset( $desc_data['description'] ) && isset( $desc_data['reason'] ) ) {
                 $valid_descriptions[] = array(
-                    'description' => $desc_data['description'],
-                    'reason' => $desc_data['reason']
+                    'description' => sanitize_text_field( $desc_data['description'] ),
+                    'reason' => sanitize_text_field( $desc_data['reason'] )
                 );
             }
         }
@@ -1299,9 +1361,9 @@ class AceCrawlApiHelper {
         // Parse JSON response
         $data = json_decode( $response, true );
         
-        if ( json_last_error() !== JSON_ERROR_NONE || ! isset( $data['keywords'] ) ) {
+        if ( json_last_error() !== JSON_ERROR_NONE || ! isset( $data['keywords'] ) || ! is_array( $data['keywords'] ) ) {
             // Fallback: try to extract keywords from malformed response
-            $fallback_keywords = self::extract_keywords_fallback( $response, $post_content );
+            $fallback_keywords = map_deep( self::extract_keywords_fallback( $response, $post_content ), 'sanitize_text_field' );
             if ( ! empty( $fallback_keywords ) ) {
                 return $fallback_keywords;
             }
@@ -1315,8 +1377,8 @@ class AceCrawlApiHelper {
         foreach ( $data['keywords'] as $keyword_data ) {
             if ( isset( $keyword_data['keyword'] ) && isset( $keyword_data['reason'] ) ) {
                 $valid_keywords[] = array(
-                    'keyword' => $keyword_data['keyword'],
-                    'reason' => $keyword_data['reason']
+                    'keyword' => sanitize_text_field( $keyword_data['keyword'] ),
+                    'reason' => sanitize_text_field( $keyword_data['reason'] )
                 );
             }
         }
@@ -1600,7 +1662,7 @@ class AceCrawlApiHelper {
         
         $data = json_decode( $response, true );
         
-        if ( json_last_error() !== JSON_ERROR_NONE || ! isset( $data['titles'] ) ) {
+        if ( json_last_error() !== JSON_ERROR_NONE || ! isset( $data['titles'] ) || ! is_array( $data['titles'] ) ) {
             return array(
                 array( 'title' => 'AI-Generated Title 1', 'reason' => 'Fallback title' ),
                 array( 'title' => 'AI-Generated Title 2', 'reason' => 'Fallback title' ),
@@ -1612,8 +1674,8 @@ class AceCrawlApiHelper {
         foreach ( $data['titles'] as $title_data ) {
             if ( isset( $title_data['title'] ) && isset( $title_data['reason'] ) ) {
                 $valid_titles[] = array(
-                    'title' => $title_data['title'],
-                    'reason' => $title_data['reason']
+                    'title' => sanitize_text_field( $title_data['title'] ),
+                    'reason' => sanitize_text_field( $title_data['reason'] )
                 );
             }
         }
@@ -1636,7 +1698,7 @@ class AceCrawlApiHelper {
         
         $data = json_decode( $response, true );
         
-        if ( json_last_error() !== JSON_ERROR_NONE || ! isset( $data['descriptions'] ) ) {
+        if ( json_last_error() !== JSON_ERROR_NONE || ! isset( $data['descriptions'] ) || ! is_array( $data['descriptions'] ) ) {
             return array(
                 array( 'description' => 'AI-Generated Description 1', 'reason' => 'Fallback description' ),
                 array( 'description' => 'AI-Generated Description 2', 'reason' => 'Fallback description' ),
@@ -1648,8 +1710,8 @@ class AceCrawlApiHelper {
         foreach ( $data['descriptions'] as $desc_data ) {
             if ( isset( $desc_data['description'] ) && isset( $desc_data['reason'] ) ) {
                 $valid_descriptions[] = array(
-                    'description' => $desc_data['description'],
-                    'reason' => $desc_data['reason']
+                    'description' => sanitize_text_field( $desc_data['description'] ),
+                    'reason' => sanitize_text_field( $desc_data['reason'] )
                 );
             }
         }
@@ -1822,7 +1884,7 @@ class AceCrawlApiHelper {
         
         $data = json_decode( $response, true );
         
-        if ( json_last_error() !== JSON_ERROR_NONE || ! isset( $data['image_suggestions'] ) ) {
+        if ( json_last_error() !== JSON_ERROR_NONE || ! isset( $data['image_suggestions'] ) || ! is_array( $data['image_suggestions'] ) ) {
             return array(
                 array( 
                     'concept' => 'Professional Header Image',

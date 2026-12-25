@@ -420,9 +420,9 @@ class AceCrawlFrontend {
                         $description = $yoast;
                     } elseif (!empty($post->post_excerpt)) {
                         // Fallback to excerpt/content snippet.
-                        $description = wp_trim_words(wp_strip_all_tags($post->post_excerpt), 25);
+                        $description = wp_trim_words(wp_strip_all_tags(AceCrawlEnhancer::strip_shortcode_tags($post->post_excerpt)), 25);
                     } else {
-                        $description = wp_trim_words(wp_strip_all_tags($post->post_content), 25);
+                        $description = wp_trim_words(wp_strip_all_tags(AceCrawlEnhancer::strip_shortcode_tags($post->post_content)), 25);
                     }
                 }
                 return apply_filters('acecrawl_singular_meta_description', $description, $post);
@@ -450,7 +450,7 @@ class AceCrawlFrontend {
                 // last resort: content snippet of the static page
                 $page = get_post($page_on_front);
                 if ($page) {
-                    return wp_trim_words(wp_strip_all_tags($page->post_content), 25);
+                    return wp_trim_words(wp_strip_all_tags(AceCrawlEnhancer::strip_shortcode_tags($page->post_content)), 25);
                 }
             } else {
                 if (!empty($settings_desc)) {
@@ -970,14 +970,8 @@ class AceCrawlFrontend {
 
         $url = home_url($request_path ?: '/');
 
-        if (!empty($_GET)) {
-            // Sanitize query parameters to prevent XSS
-            $query_args = array();
-            foreach ($_GET as $key => $value) {
-                $safe_key = sanitize_key($key);
-                $safe_value = is_array($value) ? array_map('sanitize_text_field', $value) : sanitize_text_field(wp_unslash($value));
-                $query_args[$safe_key] = $safe_value;
-            }
+        $query_args = AceCrawlInput::query();
+        if (!empty($query_args)) {
             $url = add_query_arg($query_args, $url);
         }
 
@@ -992,7 +986,7 @@ class AceCrawlFrontend {
                 return wp_trim_words($post->post_excerpt, 25);
             }
 
-            return wp_trim_words(wp_strip_all_tags($post->post_content), 25);
+            return wp_trim_words(wp_strip_all_tags(AceCrawlEnhancer::strip_shortcode_tags($post->post_content)), 25);
         }
 
         return $meta_desc;

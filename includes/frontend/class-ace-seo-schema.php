@@ -613,7 +613,7 @@ class AceCrawlSchema {
         // Add additional article schema properties
         
         // Add word count
-        $content = wp_strip_all_tags($post->post_content);
+        $content = wp_strip_all_tags(AceCrawlEnhancer::strip_shortcode_tags($post->post_content));
         $word_count = str_word_count($content);
         
         if ($word_count > 0) {
@@ -658,9 +658,9 @@ class AceCrawlSchema {
         
         if (empty($meta_desc)) {
             if (!empty($post->post_excerpt)) {
-                return wp_trim_words($post->post_excerpt, 25);
+                return wp_trim_words(AceCrawlEnhancer::strip_shortcode_tags($post->post_excerpt), 25);
             } else {
-                return wp_trim_words(wp_strip_all_tags($post->post_content), 25);
+                return wp_trim_words(wp_strip_all_tags(AceCrawlEnhancer::strip_shortcode_tags($post->post_content)), 25);
             }
         }
         
