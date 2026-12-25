@@ -72,6 +72,7 @@
       "tests/sitemap-disabled-cache-lease-native-test.php",
       "tests/sitemap-sql-failures-native-test.php",
       "tests/term-redirect-routing-native-test.php",
+      "tests/yoast-term-output-native-test.php",
       {
         "file": "tests/tracker-rollup-sql-failure-native-test.php",
         "args": [
