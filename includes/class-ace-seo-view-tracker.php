@@ -146,7 +146,10 @@ class AceCrawlViewTracker {
             return false;
         }
         $settings = AceCrawlRetentionReport::settings();
-        $ok       = in_array( $post->post_type, (array) $settings['post_types'], true )
+        // A password-protected post or a post type with no public page is never counted.
+        $ok       = '' === (string) $post->post_password
+            && is_post_type_viewable( $post->post_type )
+            && in_array( $post->post_type, (array) $settings['post_types'], true )
             && get_post_time( 'U', true, $post ) < strtotime( '-' . (int) $settings['older_than_years'] . ' years' );
 
         /**
@@ -167,6 +170,11 @@ class AceCrawlViewTracker {
             return;
         }
         $url = rest_url( ACECRAWL_REST_NAMESPACE . '/hit' );
+        // When the REST API lives on the site's own host, the beacon goes to whichever domain served
+        // the page, so a site reached on another of its domains still reports same-origin.
+        if ( self::bare_host( $url ) === self::bare_host( home_url() ) ) {
+            $url = wp_make_link_relative( $url );
+        }
         AceCrawlAssets::inline_script( 'acecrawl-hit', sprintf(
             '(function(){try{var d=new FormData();d.append("p","%d");d.append("r",document.referrer||"");if(navigator.sendBeacon){navigator.sendBeacon(%s,d);}}catch(e){}})();',
             absint( $id ),
@@ -177,13 +185,76 @@ class AceCrawlViewTracker {
     public static function register_routes() {
         register_rest_route( ACECRAWL_REST_NAMESPACE, '/hit', array(
             'methods'             => 'POST',
-            'permission_callback' => '__return_true',
+            // Visitors are signed out, so there is no user to check. The request must come from a page on this site.
+            'permission_callback' => array( __CLASS__, 'hit_allowed' ),
             'callback'            => array( __CLASS__, 'rest_hit' ),
             'args'                => array(
-                'p' => array( 'type' => 'integer', 'required' => true ),
-                'r' => array( 'type' => 'string', 'required' => false ),
+                // WordPress checks each value against its type first; the sanitisers run after that.
+                'p' => array(
+                    'type'              => 'integer',
+                    'required'          => true,
+                    'minimum'           => 1,
+                    'validate_callback' => 'rest_validate_request_arg',
+                    'sanitize_callback' => 'rest_sanitize_request_arg',
+                ),
+                'r' => array(
+                    'type'              => 'string',
+                    'required'          => false,
+                    'validate_callback' => 'rest_validate_request_arg',
+                    'sanitize_callback' => array( __CLASS__, 'clean_referrer' ),
+                ),
             ),
         ) );
+    }
+
+    /** A referrer as sent by the beacon: a web or Android app address of sensible length, or nothing. */
+    public static function clean_referrer( $ref ) {
+        $ref = is_string( $ref ) ? trim( $ref ) : '';
+        if ( '' === $ref || strlen( $ref ) > 2048 ) {
+            return '';
+        }
+        // Browsers report an Android app as android-app://package; anything else that is not a web address counts as direct.
+        return esc_url_raw( $ref, array( 'http', 'https', 'android-app' ) );
+    }
+
+    /** A host name without its www. prefix, or an empty string. */
+    private static function bare_host( $url ) {
+        $host = strtolower( (string) wp_parse_url( (string) $url, PHP_URL_HOST ) );
+        return (string) preg_replace( '/^www\./', '', $host );
+    }
+
+    /**
+     * Is this hit sent by a page on this site?
+     *
+     * Browsers mark the beacon with Sec-Fetch-Site, which page scripts cannot set, and with an
+     * Origin header. Under a no-referrer policy the origin is "null" and there is no Referer.
+     * A request from another site is refused.
+     */
+    public static function hit_allowed() {
+        $origin  = isset( $_SERVER['HTTP_ORIGIN'] ) ? sanitize_text_field( wp_unslash( $_SERVER['HTTP_ORIGIN'] ) ) : '';
+        $fetch   = isset( $_SERVER['HTTP_SEC_FETCH_SITE'] ) ? sanitize_key( wp_unslash( $_SERVER['HTTP_SEC_FETCH_SITE'] ) ) : '';
+        $referer = isset( $_SERVER['HTTP_REFERER'] ) ? esc_url_raw( wp_unslash( $_SERVER['HTTP_REFERER'] ) ) : '';
+
+        /**
+         * Filter the hosts whose pages may report a view (without the www. prefix).
+         *
+         * @param string[] $hosts
+         */
+        $hosts = (array) apply_filters( 'acecrawl_hit_hosts', array_filter( array( self::bare_host( home_url() ), self::bare_host( site_url() ) ) ) );
+
+        // The browser's own statement that the page and this route share an origin. It covers a
+        // site reached on another of its domains, which the host list below would not know.
+        if ( 'same-origin' === $fetch ) {
+            return true;
+        }
+        if ( '' !== $origin && 'null' !== strtolower( $origin ) ) {
+            return in_array( self::bare_host( esc_url_raw( $origin ) ), $hosts, true );
+        }
+        if ( 'same-site' === $fetch ) {
+            return true;
+        }
+
+        return in_array( self::bare_host( $referer ), $hosts, true );
     }
 
     public static function rest_hit( WP_REST_Request $request ) {
@@ -191,7 +262,7 @@ class AceCrawlViewTracker {
         $ua = isset( $_SERVER['HTTP_USER_AGENT'] ) ? sanitize_text_field( wp_unslash( $_SERVER['HTTP_USER_AGENT'] ) ) : '';
         // A bot running the beacon was already counted on the server when the page rendered.
         if ( $id && ! self::is_bot( $ua ) && self::trackable( $id ) ) {
-            $ref = (string) $request->get_param( 'r' );
+            $ref = self::clean_referrer( $request->get_param( 'r' ) );
             self::record( $id, false );
             self::record_referrer( $id, $ref );
             do_action( 'acecrawl_tracked_hit', $id, $ref, $ua );
@@ -223,7 +294,10 @@ class AceCrawlViewTracker {
      */
     public static function classify_referrer( $ref ) {
         $host = strtolower( preg_replace( '/^www\./', '', (string) wp_parse_url( trim( (string) $ref ), PHP_URL_HOST ) ) );
-        $host = substr( $host, 0, 191 );
+        // Only a well-formed host name is stored; anything else is filed as direct.
+        if ( strlen( $host ) > 191 || ! preg_match( '/^[a-z0-9]([a-z0-9._-]*[a-z0-9])?$/', $host ) ) {
+            $host = '';
+        }
         if ( '' === $host ) {
             $source = 'direct';
         } elseif ( strtolower( preg_replace( '/^www\./', '', (string) wp_parse_url( home_url(), PHP_URL_HOST ) ) ) === $host ) {

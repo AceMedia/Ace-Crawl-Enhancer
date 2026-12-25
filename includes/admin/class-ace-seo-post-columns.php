@@ -79,6 +79,21 @@ class AceCrawlPostColumns {
         return array( 'acecrawl_ret', 'acecrawl_trend', 'acecrawl_before', 'acecrawl_views_min', 'acecrawl_views_max', 'acecrawl_wh' );
     }
 
+    /**
+     * The list screen's own filters from the current request: known names only, each cleaned as text.
+     *
+     * @return array
+     */
+    private static function list_params() {
+        $params = array();
+        foreach ( array_merge( array( 'acecrawl_filter' ), self::retention_params() ) as $key ) {
+            if ( isset( $_GET[ $key ] ) && is_string( $_GET[ $key ] ) ) {
+                $params[ $key ] = sanitize_text_field( wp_unslash( $_GET[ $key ] ) );
+            }
+        }
+        return $params;
+    }
+
     public static function init() {
         // Bind on current_screen rather than now: this class is loaded from the
         // plugin's own init callback, which runs at the same priority that post
@@ -101,12 +116,19 @@ class AceCrawlPostColumns {
     public static function ajax_export() {
         check_ajax_referer( 'acecrawl_list_export' );
 
+        // The list screen's own query string. Cleaned as a URL first, which keeps its percent-encoding,
+        // then parsed and reduced to the arguments used below, each cleaned as text.
+        $query_string = isset( $_POST['q'] ) && is_string( $_POST['q'] ) ? esc_url_raw( '/?' . wp_unslash( $_POST['q'] ) ) : '';
+        $parsed       = array();
+        wp_parse_str( substr( $query_string, 2 ), $parsed );
         $params = array();
-        // The list screen's own query string: parsed, then every value cleaned before use.
-        wp_parse_str( isset( $_POST['q'] ) && is_string( $_POST['q'] ) ? wp_unslash( $_POST['q'] ) : '', $params );
-        $params = map_deep( $params, 'sanitize_text_field' );
-        $orderby = is_string( $params['orderby'] ?? null ) ? sanitize_key( $params['orderby'] ) : '';
-        $order = is_string( $params['order'] ?? null ) ? strtoupper( $params['order'] ) : '';
+        foreach ( array_merge( array( 'post_type', 'post_status', 'orderby', 'order', 'm', 'cat', 'category_name', 'tag', 's', 'author', 'acecrawl_filter' ), self::retention_params() ) as $key ) {
+            if ( isset( $parsed[ $key ] ) && is_string( $parsed[ $key ] ) ) {
+                $params[ $key ] = sanitize_text_field( $parsed[ $key ] );
+            }
+        }
+        $orderby   = sanitize_key( $params['orderby'] ?? '' );
+        $order     = strtoupper( $params['order'] ?? '' );
         $post_type = sanitize_key( $params['post_type'] ?? 'post' );
         $type_obj  = get_post_type_object( $post_type );
 
@@ -114,7 +136,7 @@ class AceCrawlPostColumns {
             wp_send_json_error( __( 'Not allowed.', 'ace-crawl-enhancer' ), 403 );
         }
 
-        $batch  = max( 1, absint( $_POST['batch'] ?? 1 ) );
+        $batch  = max( 1, absint( wp_unslash( $_POST['batch'] ?? 1 ) ) );
         $status = sanitize_key( $params['post_status'] ?? '' );
         $args   = array(
             'post_type'           => $post_type,
@@ -131,7 +153,7 @@ class AceCrawlPostColumns {
         // The list screen's own filters, passed straight through: WP_Query reads them the same way.
         foreach ( array( 'm', 'cat', 'category_name', 'tag', 's', 'author' ) as $var ) {
             if ( isset( $params[ $var ] ) && '' !== $params[ $var ] ) {
-                $args[ $var ] = sanitize_text_field( $params[ $var ] );
+                $args[ $var ] = $params[ $var ];
             }
         }
         if ( ! current_user_can( $type_obj->cap->edit_others_posts ) ) {
@@ -352,8 +374,9 @@ class AceCrawlPostColumns {
             return $hidden;
         }
         $active = false;
+        $params = self::list_params();
         foreach ( self::retention_params() as $param ) {
-            if ( isset( $_GET[ $param ] ) && '' !== $_GET[ $param ] ) {
+            if ( isset( $params[ $param ] ) && '' !== $params[ $param ] ) {
                 $active = true;
             }
         }
@@ -908,8 +931,9 @@ class AceCrawlPostColumns {
             return;
         }
 
-        self::apply_filter( $query );
-        self::apply_retention_filters( $query, $_GET );
+        $params = self::list_params();
+        self::apply_filter( $query, $params );
+        self::apply_retention_filters( $query, $params );
         self::apply_sort( $query, $screen->post_type );
         self::apply_retention_sort( $query );
     }
@@ -944,7 +968,7 @@ class AceCrawlPostColumns {
      * Retention tier, published before and view thresholds.
      *
      * @param WP_Query $query
-     * @param array    $params Request arguments (the list's $_GET, or an export's copy of it).
+     * @param array    $params Cleaned request arguments, see list_params().
      * @return void
      */
     public static function apply_retention_filters( $query, array $params ) {
@@ -952,7 +976,7 @@ class AceCrawlPostColumns {
             return;
         }
         $clauses = array();
-        $tier    = isset( $params['acecrawl_ret'] ) ? sanitize_key( wp_unslash( $params['acecrawl_ret'] ) ) : '';
+        $tier    = isset( $params['acecrawl_ret'] ) ? sanitize_key( $params['acecrawl_ret'] ) : '';
         if ( 'scored' === $tier ) {
             $clauses[] = array( 'key' => AceCrawlRetentionReport::META_TIER, 'compare' => 'EXISTS' );
         } elseif ( in_array( $tier, AceCrawlRetentionReport::TIERS, true ) ) {
@@ -961,12 +985,12 @@ class AceCrawlPostColumns {
             $clauses[] = array( 'key' => AceCrawlRetentionReport::META_RANK, 'value' => $tier );
         }
 
-        $trend = isset( $params['acecrawl_trend'] ) ? sanitize_key( wp_unslash( $params['acecrawl_trend'] ) ) : '';
+        $trend = isset( $params['acecrawl_trend'] ) ? sanitize_key( $params['acecrawl_trend'] ) : '';
         if ( in_array( $trend, AceCrawlRetentionReport::TRENDS, true ) ) {
             $clauses[] = array( 'key' => AceCrawlRetentionReport::META_TREND, 'value' => $trend );
         }
 
-        $wh = isset( $params['acecrawl_wh'] ) ? sanitize_key( wp_unslash( $params['acecrawl_wh'] ) ) : '';
+        $wh = isset( $params['acecrawl_wh'] ) ? sanitize_key( $params['acecrawl_wh'] ) : '';
         if ( in_array( $wh, array( 'yes', 'no', 'unknown' ), true ) ) {
             $clauses[] = array( 'key' => ACECRAWL_META_PREFIX . 'whitehat', 'value' => $wh );
         }
@@ -983,7 +1007,7 @@ class AceCrawlPostColumns {
         }
         self::add_meta_clauses( $query, $clauses );
 
-        $before = isset( $params['acecrawl_before'] ) ? sanitize_text_field( wp_unslash( $params['acecrawl_before'] ) ) : '';
+        $before = isset( $params['acecrawl_before'] ) ? sanitize_text_field( $params['acecrawl_before'] ) : '';
         if ( preg_match( '/^\d{4}-\d{2}-\d{2}$/', $before ) ) {
             $date_query   = (array) $query->get( 'date_query' );
             $date_query[] = array( 'before' => $before, 'inclusive' => false, 'column' => 'post_date' );
@@ -1009,11 +1033,11 @@ class AceCrawlPostColumns {
 
     /**
      * @param WP_Query $query
+     * @param array    $params Cleaned request arguments, see list_params().
      * @return void
      */
-    private static function apply_filter( $query, $params = null ) {
-        $params = null === $params ? $_GET : $params;
-        $filter = isset( $params['acecrawl_filter'] ) ? sanitize_key( wp_unslash( $params['acecrawl_filter'] ) ) : '';
+    private static function apply_filter( $query, array $params ) {
+        $filter = isset( $params['acecrawl_filter'] ) ? sanitize_key( $params['acecrawl_filter'] ) : '';
 
         if ( '' === $filter ) {
             return;

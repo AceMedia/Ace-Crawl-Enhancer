@@ -8,7 +8,7 @@ final class AceCrawlAssets {
         wp_enqueue_script( $handle, ACECRAWL_URL . $path, $dependencies, ACECRAWL_VERSION, true );
     }
 
-    /** Keep request-specific nonces and configuration in WordPress' script registry. */
+    /** Keep request-specific security tokens and configuration in WordPress' script registry. */
     public static function inline_script( $handle, $code, $dependencies = array( 'jquery' ) ) {
         if ( wp_script_is( $handle, 'enqueued' ) ) {
             return;

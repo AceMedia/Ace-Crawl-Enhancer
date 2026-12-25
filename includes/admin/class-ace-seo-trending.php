@@ -155,7 +155,7 @@ class AceCrawlTrending {
         echo '<a href="' . esc_url(wp_nonce_url(admin_url('admin-post.php?action=acecrawl_digest_run&trending=1'), 'acecrawl_digest_run')) . '">Rebuild with the digest</a>.</p>';
         echo '<form method="post" action="' . esc_url(admin_url('admin-post.php')) . '" style="margin:0 0 1em">';
         wp_nonce_field('acecrawl_trending_topics');
-        echo '<input type="hidden" name="action" value="acecrawl_trending_topics"><p><label>Articles to watch, one English Wikipedia title per line' . (has_filter('acecrawl_trending_topics') ? ' (a plugin adds more)' : '') . '<br><textarea name="topics" rows="6" cols="60" style="max-width:100%">' . esc_html((string) get_option(self::OPT_TOPICS, '')) . '</textarea></label></p><button class="button">Save topics</button></form>';
+        echo '<input type="hidden" name="action" value="acecrawl_trending_topics"><p><label>Articles to watch, one English Wikipedia title per line' . (has_filter('acecrawl_trending_topics') ? ' (a plugin adds more)' : '') . '<br><textarea name="topics" rows="6" cols="60" style="max-width:100%">' . esc_textarea((string) get_option(self::OPT_TOPICS, '')) . '</textarea></label></p><button class="button">Save topics</button></form>';
         if (!self::topics()) { echo '<p>No topics yet: add some above.</p>'; return; }
         if (empty($d['rows'])) {
             echo '<p>Nothing yet' . (!empty($d['dropped']) ? ' (dropped: ' . esc_html(implode(', ', $d['dropped'])) . ')' : '') . '.</p>';
@@ -176,7 +176,8 @@ class AceCrawlTrending {
     public static function admin_topics() {
         if (!current_user_can('manage_options')) wp_die('No.');
         check_admin_referer('acecrawl_trending_topics');
-        update_option(self::OPT_TOPICS, sanitize_textarea_field(wp_unslash((string) ($_POST['topics'] ?? ''))), false);
+        $topics = isset($_POST['topics']) && is_string($_POST['topics']) ? sanitize_textarea_field(wp_unslash($_POST['topics'])) : '';
+        update_option(self::OPT_TOPICS, $topics, false);
         wp_safe_redirect(admin_url('admin.php?page=acecrawl-digest'));
         exit;
     }

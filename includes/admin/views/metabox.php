@@ -311,7 +311,7 @@ function acecrawl_safe_placeholder($content, $max_chars = 155) {
                             value="<?php echo esc_attr($og_image); ?>"
                             class="ace-seo-input"
                             placeholder="<?php echo $featured_image_url ? 'Using featured image as default' : 'Enter image URL'; ?>"
-                            data-featured-image="<?php echo esc_attr($featured_image_url); ?>"
+                            data-featured-image="<?php echo esc_url($featured_image_url); ?>"
                         >
                         <div class="ace-seo-image-buttons">
                             <button type="button" class="ace-seo-button ace-seo-image-button" data-target="yoast_wpseo_opengraph-image">
@@ -411,7 +411,7 @@ function acecrawl_safe_placeholder($content, $max_chars = 155) {
                                     echo 'Enter image URL';
                                 }
                             ?>"
-                            data-featured-image="<?php echo esc_attr($featured_image_url); ?>"
+                            data-featured-image="<?php echo esc_url($featured_image_url); ?>"
                         >
                         <div class="ace-seo-image-buttons">
                             <button type="button" class="ace-seo-button ace-seo-image-button" data-target="yoast_wpseo_twitter-image">
@@ -688,7 +688,7 @@ function acecrawl_safe_placeholder($content, $max_chars = 155) {
 <input type="hidden" id="yoast_wpseo_linkdex" name="yoast_wpseo_linkdex" value="<?php echo esc_attr(AceCrawlEnhancer::get_meta_value($post_id, 'linkdex')); ?>">
 <input type="hidden" id="yoast_wpseo_content_score" name="yoast_wpseo_content_score" value="<?php echo esc_attr(AceCrawlEnhancer::get_meta_value($post_id, 'content_score')); ?>">
 
-<!-- AI Nonce for AJAX requests -->
+<!-- Security token for AI requests -->
 <input type="hidden" id="acecrawl_ai_nonce" value="<?php echo esc_attr( wp_create_nonce('acecrawl_ai_nonce') ); ?>">
 
 <?php 

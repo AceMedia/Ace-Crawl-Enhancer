@@ -410,7 +410,7 @@ function acecrawl_sitemap_resolve_root_slug_to_tag_archive( $query_vars ) {
     // bailing on those 404'd every campaign link to a root-level tag.
     global $wp;
     $public_vars  = ( $wp instanceof WP && is_array( $wp->public_query_vars ) ) ? $wp->public_query_vars : array();
-    $steering_get = array_diff( array_intersect( array_keys( $_GET ), $public_vars ), array( 'paged' ) );
+    $steering_get = array_diff( array_intersect( $public_vars, AceCrawlInput::query_names() ), array( 'paged' ) );
     if ( ! empty( $steering_get ) ) {
         return $query_vars;
     }
@@ -853,6 +853,7 @@ function acecrawl_sitemap_register_settings() {
 add_action( 'admin_init', 'acecrawl_sitemap_register_settings' );
 
 function acecrawl_sitemap_sanitize_options( $input ) {
+    $input     = is_array( $input ) ? $input : array();
     $defaults  = acecrawl_sitemap_default_options();
     $checkboxes = array(
         'enable_custom_routes',
@@ -904,9 +905,12 @@ function acecrawl_sitemap_sanitize_options( $input ) {
     }
 
     foreach ( $integers as $key ) {
-        $value = isset( $input[ $key ] ) ? absint( $input[ $key ] ) : 0;
+        $value = isset( $input[ $key ] ) && is_scalar( $input[ $key ] ) ? absint( $input[ $key ] ) : 0;
         $output[ $key ] = $value;
     }
+    // The sitemap protocol allows 50,000 URLs a file; 0 keeps the default. The cache lasts from a minute to a year.
+    $output['post_max_urls']     = min( 50000, $output['post_max_urls'] );
+    $output['sitemap_cache_ttl'] = max( 60, min( YEAR_IN_SECONDS, $output['sitemap_cache_ttl'] ) );
 
     if ( ! acecrawl_sitemap_has_redis_cache_plugin() ) {
         $output['enable_sitemap_cache'] = 0;
@@ -921,7 +925,7 @@ function acecrawl_sitemap_sanitize_options( $input ) {
     if ( isset( $input['sitemap_taxonomy_min_posts'] ) && is_array( $input['sitemap_taxonomy_min_posts'] ) ) {
         foreach ( $input['sitemap_taxonomy_min_posts'] as $taxonomy => $min ) {
             $taxonomy = sanitize_key( $taxonomy );
-            $min      = absint( $min );
+            $min      = is_scalar( $min ) ? absint( $min ) : 0;
             if ( '' !== $taxonomy && $min > 1 ) {
                 $output['sitemap_taxonomy_min_posts'][ $taxonomy ] = min( $min, 100000 );
             }
@@ -1664,6 +1668,19 @@ function acecrawl_sitemap_lock_acquire( $key, $ttl ) {
         return $token;
     }
 
+    if ( acecrawl_sitemap_db_is_sqlite() ) {
+        // SQLite has no SUBSTRING_INDEX(): read the lease, check its expiry here, and take it over only if it is still the value read.
+        $held = $wpdb->get_var( $wpdb->prepare( "SELECT option_value FROM {$wpdb->options} WHERE option_name = %s", $name ) );
+        if ( ! is_string( $held ) || (int) substr( (string) strrchr( $held, ':' ), 1 ) > time() ) {
+            return false;
+        }
+        $rows = $wpdb->query( $wpdb->prepare(
+            "UPDATE {$wpdb->options} SET option_value = %s WHERE option_name = %s AND option_value = %s",
+            $token . ':' . ( time() + $ttl ), $name, $held
+        ) );
+        return 1 === $rows ? $token : false;
+    }
+
     $rows = $wpdb->query( $wpdb->prepare(
         "UPDATE {$wpdb->options} SET option_value = CONCAT(%s, ':', UNIX_TIMESTAMP() + %d) WHERE option_name = %s AND CAST(SUBSTRING_INDEX(option_value, ':', -1) AS UNSIGNED) <= UNIX_TIMESTAMP()",
         $token, $ttl, $name
@@ -1679,6 +1696,13 @@ function acecrawl_sitemap_lock_release( $key, $token ) {
         return false;
     }
 
+    if ( acecrawl_sitemap_db_is_sqlite() ) {
+        return 1 === $wpdb->query( $wpdb->prepare(
+            "DELETE FROM {$wpdb->options} WHERE option_name = %s AND option_value LIKE %s",
+            'acecrawl_sitemap_lease_' . md5( (string) $key ), $wpdb->esc_like( $token . ':' ) . '%'
+        ) );
+    }
+
     return 1 === $wpdb->query( $wpdb->prepare(
         "DELETE FROM {$wpdb->options} WHERE option_name = %s AND SUBSTRING_INDEX(option_value, ':', 1) = %s",
         'acecrawl_sitemap_lease_' . md5( (string) $key ), $token
@@ -1688,6 +1712,19 @@ function acecrawl_sitemap_lock_release( $key, $token ) {
 /** Remove expired debounce leases during WordPress's daily transient cleanup. */
 function acecrawl_sitemap_lock_gc() {
     global $wpdb;
+
+    if ( $wpdb && acecrawl_sitemap_db_is_sqlite() ) {
+        $leases = $wpdb->get_results( $wpdb->prepare(
+            "SELECT option_name, option_value FROM {$wpdb->options} WHERE option_name LIKE %s LIMIT 1000",
+            $wpdb->esc_like( 'acecrawl_sitemap_lease_' ) . '%'
+        ) );
+        foreach ( (array) $leases as $lease ) {
+            if ( (int) substr( (string) strrchr( (string) $lease->option_value, ':' ), 1 ) <= time() ) {
+                $wpdb->delete( $wpdb->options, array( 'option_name' => $lease->option_name, 'option_value' => $lease->option_value ) );
+            }
+        }
+        return;
+    }
 
     if ( $wpdb ) {
         $wpdb->query( $wpdb->prepare(
@@ -2579,7 +2616,6 @@ function acecrawl_sitemap_render_html_header( $title, $count, $context ) {
     $theme_css  = acecrawl_sitemap_get_human_theme_global_styles();
     $overrides  = acecrawl_sitemap_get_human_theme_override_css();
     $theme_links = acecrawl_sitemap_get_human_theme_stylesheet_links();
-    $lang       = function_exists( 'get_language_attributes' ) ? get_language_attributes( 'html' ) : 'lang="en"';
     $learn_more = sprintf(
         '<a href="%s">%s</a>',
         esc_url( __( 'https://www.sitemaps.org/', 'ace-crawl-enhancer' ) ),
@@ -2597,7 +2633,9 @@ function acecrawl_sitemap_render_html_header( $title, $count, $context ) {
         $header_html = '<div id="sitemap__header"><h1>' . $title_text . '</h1><p>' . $description . '</p><p>' . $learn_more . '</p></div>';
     }
 
-    echo '<!doctype html><html ' . wp_kses_post( $lang ) . '><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">';
+    echo '<!doctype html><html ';
+    language_attributes( 'html' );
+    echo '><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">';
     echo '<title>' . esc_html( $title ) . '</title>';
     $style_handles = array();
     foreach ( $theme_links as $index => $theme_link ) {
@@ -2797,7 +2835,7 @@ function acecrawl_sitemap_redirect_legacy_urls() {
         return;
     }
 
-    $stylesheet = get_query_var( 'sitemap-stylesheet' );
+    $stylesheet = sanitize_key( get_query_var( 'sitemap-stylesheet' ) );
     if ( $stylesheet ) {
         if ( false === strpos( $request_uri, 'sitemap-stylesheet=' ) ) {
             $target = home_url( '/?sitemap-stylesheet=' . $stylesheet );
@@ -2808,14 +2846,14 @@ function acecrawl_sitemap_redirect_legacy_urls() {
         return;
     }
 
-    $sitemap = get_query_var( 'sitemap' );
+    $sitemap = sanitize_key( get_query_var( 'sitemap' ) );
     if ( 'index' === $sitemap ) {
         wp_safe_redirect( home_url( '/sitemap.xml' ), 301 );
         exit;
     }
 
     if ( $sitemap ) {
-        $subtype = get_query_var( 'sitemap-subtype' );
+        $subtype = sanitize_key( get_query_var( 'sitemap-subtype' ) );
         $page    = absint( get_query_var( 'paged' ) );
         if ( $page < 1 ) {
             $page = 1;
@@ -3411,6 +3449,12 @@ function acecrawl_sitemap_page_for_id( array $map, $id ) {
     return $lo + 1;
 }
 
+/** True when the site runs on the SQLite database layer (WordPress Playground, for one). */
+function acecrawl_sitemap_db_is_sqlite() {
+    global $wpdb;
+    return ( defined( 'DB_ENGINE' ) && 'sqlite' === DB_ENGINE ) || ( class_exists( 'WP_SQLite_DB', false ) && $wpdb instanceof WP_SQLite_DB );
+}
+
 /** Visible posts per page in one grouped query (index = page - 1). */
 function acecrawl_sitemap_page_counts( $post_type, array $map ) {
     global $wpdb;
@@ -3424,11 +3468,20 @@ function acecrawl_sitemap_page_counts( $post_type, array $map ) {
     if ( ! $bounds ) {
         $bounds = array( PHP_INT_MAX ); // No boundaries: every ID falls in page 0.
     }
-    $placeholders = implode( ', ', array_fill( 0, count( $bounds ), '%d' ) );
+    if ( acecrawl_sitemap_db_is_sqlite() ) {
+        // SQLite has no INTERVAL(); the same zero-based page as a portable CASE.
+        $page_sql = 'CASE';
+        foreach ( array_keys( $bounds ) as $i ) {
+            $page_sql .= ' WHEN p.ID < %d THEN ' . (int) $i;
+        }
+        $page_sql .= ' ELSE ' . count( $bounds ) . ' END';
+    } else {
+        $page_sql = 'INTERVAL(p.ID, ' . implode( ', ', array_fill( 0, count( $bounds ), '%d' ) ) . ')';
+    }
     // Page bounds are %d placeholders and the noindex predicate is fixed SQL with prepared values.
     // phpcs:ignore PluginCheck.Security.DirectDB.UnescapedDBParameter -- Both interpolated fragments are trusted.
     $rows         = $wpdb->get_results( $wpdb->prepare(
-        "SELECT INTERVAL(p.ID, {$placeholders}) AS k, COUNT(*) AS c, MAX(p.post_modified_gmt) AS m
+        "SELECT {$page_sql} AS k, COUNT(*) AS c, MAX(p.post_modified_gmt) AS m
         FROM {$wpdb->posts} p
         WHERE p.post_type = %s
             AND p.post_status = 'publish'

@@ -1023,7 +1023,7 @@ class AceCrawlRetentionReport {
                 <td><?php echo esc_html( number_format_i18n( $c['retained'] ) . ' (' . round( 100 * $c['retained'] / max( 1, $c['posts'] ) ) . '%)' ); ?></td>
                 <td><?php echo esc_html( number_format_i18n( $c['views'] ) ); ?></td>
                 <td><?php echo esc_html( number_format_i18n( $c['views_30'] ) ); ?></td>
-                <td><?php echo null === $m ? '–' : esc_html( number_format_i18n( $m, 2 ) ) . ( null !== $pm && abs( $m - $pm ) >= 0.05 ? ( $m > $pm ? ' <span style="color:#1a7f37">▲</span>' : ' <span style="color:#b32d2e">▼</span>' ) : '' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></td>
+                <td><?php echo null === $m ? '–' : esc_html( number_format_i18n( $m, 2 ) ) . wp_kses_post( null !== $pm && abs( $m - $pm ) >= 0.05 ? ( $m > $pm ? ' <span style="color:#1a7f37">▲</span>' : ' <span style="color:#b32d2e">▼</span>' ) : '' ); ?></td>
                 <td><?php echo esc_html( number_format_i18n( $c['rising'] ) ); ?></td>
                 <td><?php echo esc_html( number_format_i18n( $c['falling'] ) ); ?></td>
                 <td><?php echo esc_html( number_format_i18n( $c['gone'] ) ); ?></td>
@@ -1669,10 +1669,10 @@ class AceCrawlRetentionReport {
         }
         $overrides = array();
         if ( isset( $_POST['older_than_years'] ) ) {
-            $overrides['older_than_years'] = max( 1, min( 20, (int) $_POST['older_than_years'] ) );
+            $overrides['older_than_years'] = max( 1, min( 20, absint( wp_unslash( $_POST['older_than_years'] ) ) ) );
         }
         if ( isset( $_POST['days'] ) ) {
-            $overrides['days'] = max( 7, min( 480, (int) $_POST['days'] ) );
+            $overrides['days'] = max( 7, min( 480, absint( wp_unslash( $_POST['days'] ) ) ) );
         }
         self::start( $overrides );
         wp_safe_redirect( admin_url( 'admin.php?page=acecrawl-retention' ) );
@@ -1693,30 +1693,52 @@ class AceCrawlRetentionReport {
      * One save for the whole Retention tab. Each section's own saver still runs (and its own action still
      * works), so nothing about how settings are stored changes; only the number of Save buttons does.
      */
-    /** Every field the retention settings forms send, with the type each is sanitised as. */
+    /** Every single-value field the retention settings forms send, with the type each is sanitised as. */
     private static function settings_fields() {
         return array(
             // Report.
             'auto_build' => 'bool', 'report_days' => 'int', 'report_years' => 'int', 'retained_views' => 'int', 'thin_words' => 'int',
-            'timing_policy' => 'key', 'timing_rules' => 'textarea', 'timing_suggested' => 'textarea', 'timing_accept' => 'textarea',
-            'timing_ignore' => 'textarea', 'timing_suggestions_present' => 'bool', 'track_views' => 'bool',
+            'timing_policy' => 'key', 'timing_rules' => 'textarea', 'track_views' => 'bool',
             // Old content notice and lifetimes.
             'settings_section' => 'key', 'notice_enabled' => 'bool', 'notice_years' => 'int', 'notice_text' => 'text',
-            'lifetimes' => 'text', 'lifetime_rules' => 'textarea',
+            'lifetime_rules' => 'textarea',
             // Retained article front end.
             'retained_notice' => 'bool', 'retained_notice_text' => 'text', 'light_enabled' => 'bool', 'light_cache_hours' => 'int',
             'light_continue' => 'key', 'light_drop' => 'text',
             // Google Sheets connection and schedule.
-            'sheet' => 'text', 'key' => 'json', 'forget_key' => 'bool', 'frequency' => 'key', 'post_types' => 'key',
+            'sheet' => 'text', 'key' => 'json', 'forget_key' => 'bool', 'frequency' => 'key',
             'after_build' => 'bool', 'include_unpublished' => 'bool',
+            // Sent by the shared save bar, which expects a JSON answer.
+            'acecrawl_json' => 'bool',
         );
+    }
+
+    /**
+     * The retention settings as posted. The two list fields are read here, keys and values cleaned;
+     * a list sent for any single-value field comes back empty. Every caller checks the capability and the
+     * security token first.
+     */
+    private static function settings_input() {
+        $in = AceCrawlInput::post( self::settings_fields() );
+        // phpcs:disable WordPress.Security.NonceVerification.Missing -- every caller has verified the security token.
+        if ( isset( $_POST['lifetimes'] ) && is_array( $_POST['lifetimes'] ) ) {
+            $in['lifetimes'] = array();
+            foreach ( array_filter( map_deep( wp_unslash( $_POST['lifetimes'] ), 'absint' ), 'is_int' ) as $type => $days ) {
+                $in['lifetimes'][ sanitize_key( $type ) ] = $days;
+            }
+        }
+        if ( isset( $_POST['post_types'] ) && is_array( $_POST['post_types'] ) ) {
+            $in['post_types'] = array_values( array_filter( array_filter( map_deep( wp_unslash( $_POST['post_types'] ), 'sanitize_key' ), 'is_string' ) ) );
+        }
+        // phpcs:enable WordPress.Security.NonceVerification.Missing
+        return $in;
     }
 
     public static function handle_settings_save() {
         if ( ! current_user_can( 'manage_options' ) || ! check_admin_referer( 'acecrawl_retention_settings_save' ) ) {
             wp_die( 'Not allowed.' );
         }
-        $in = AceCrawlInput::post( self::settings_fields() );
+        $in = self::settings_input();
         AceCrawlRetentionActions::save_report_settings( $in );
         $in['settings_section'] = 'notice-lifetimes';
         AceCrawlRetentionActions::save_options( $in );
@@ -1748,7 +1770,7 @@ class AceCrawlRetentionReport {
         if ( ! current_user_can( 'manage_options' ) || ! check_admin_referer( 'acecrawl_retention_report_settings' ) ) {
             wp_die( 'Not allowed.' );
         }
-        AceCrawlRetentionActions::save_report_settings( AceCrawlInput::post( self::settings_fields() ) );
+        AceCrawlRetentionActions::save_report_settings( self::settings_input() );
         self::sync_weekly_schedule();
         if ( class_exists( 'AceCrawlViewTracker' ) ) {
             AceCrawlViewTracker::maybe_install();
@@ -1762,7 +1784,7 @@ class AceCrawlRetentionReport {
         if ( ! current_user_can( 'manage_options' ) || ! check_admin_referer( 'acecrawl_retention_front' ) ) {
             wp_die( 'Not allowed.' );
         }
-        AceCrawlRetentionActions::save_front_settings( AceCrawlInput::post( self::settings_fields() ) );
+        AceCrawlRetentionActions::save_front_settings( self::settings_input() );
         set_transient( 'acecrawl_retention_msg_' . get_current_user_id(), 'Front-end settings for retained posts saved. Cached pages pick them up as they expire or are purged.', 60 );
         wp_safe_redirect( admin_url( 'admin.php?page=acecrawl-settings#retention/retention-readers' ) );
         exit;
@@ -1801,14 +1823,17 @@ class AceCrawlRetentionReport {
         $action = sanitize_key( wp_unslash( $_POST['retention_action'] ?? '' ) );
         $bucket = sanitize_key( wp_unslash( $_POST['bucket'] ?? '' ) );
         $scope  = sanitize_key( wp_unslash( $_POST['scope'] ?? 'ticked' ) );
+        if ( ! in_array( $bucket, self::BUCKETS, true ) ) {
+            $bucket = '';
+        }
         $args   = array(
             'date' => sanitize_text_field( wp_unslash( $_POST['action_date'] ?? '' ) ),
-            'url'  => esc_url_raw( wp_unslash( $_POST['action_url'] ?? '' ) ),
+            'url'  => isset( $_POST['action_url'] ) && is_string( $_POST['action_url'] ) ? sanitize_option( 'acecrawl_url', wp_unslash( $_POST['action_url'] ) ) : '',
         );
-        if ( 'bucket' === $scope && in_array( $bucket, self::BUCKETS, true ) ) {
+        if ( 'bucket' === $scope && '' !== $bucket ) {
             $ids = wp_list_pluck( self::rows( $bucket, 0 ), 'id' );
         } else {
-            $ids = array_map( 'absint', (array) ( $_POST['post_ids'] ?? array() ) );
+            $ids = isset( $_POST['post_ids'] ) && is_array( $_POST['post_ids'] ) ? array_filter( array_filter( map_deep( wp_unslash( $_POST['post_ids'] ), 'absint' ), 'is_int' ) ) : array();
         }
         $result = AceCrawlRetentionActions::apply( $ids, $action, $args, 'admin' );
         $msg    = '' !== $result['error'] ? $result['error'] : sprintf( '%s: applied to %s post(s), %s skipped.', AceCrawlRetentionActions::ACTIONS[ $action ] ?? $action, number_format_i18n( $result['applied'] ), number_format_i18n( $result['skipped'] ) );
@@ -1821,7 +1846,7 @@ class AceCrawlRetentionReport {
         if ( ! current_user_can( 'manage_options' ) || ! check_admin_referer( 'acecrawl_retention_options' ) ) {
             wp_die( 'Not allowed.' );
         }
-        AceCrawlRetentionActions::save_options( AceCrawlInput::post( self::settings_fields() ) );
+        AceCrawlRetentionActions::save_options( self::settings_input() );
         set_transient( 'acecrawl_retention_msg_' . get_current_user_id(), 'Notice and search expiry rules saved. Cached pages pick them up as they expire or are purged.', 60 );
         wp_safe_redirect( admin_url( 'admin.php?page=acecrawl-settings#retention/retention-notice' ) );
         exit;
@@ -1832,9 +1857,9 @@ class AceCrawlRetentionReport {
         if ( ! current_user_can( 'manage_options' ) || ! check_admin_referer( 'acecrawl_retention_redirect' ) ) {
             wp_die( 'Not allowed.' );
         }
-        $from = isset( $_POST['from'] ) ? AceCrawlInput::clean( wp_unslash( $_POST['from'] ), 'target' ) : '';
+        $from = isset( $_POST['from'] ) && is_string( $_POST['from'] ) ? AceCrawlInput::pick_target( sanitize_text_field( wp_unslash( $_POST['from'] ) ), sanitize_option( 'acecrawl_url', wp_unslash( $_POST['from'] ) ) ) : '';
         $id   = ctype_digit( $from ) ? (int) $from : (int) url_to_postid( $from );
-        $to   = isset( $_POST['to'] ) ? AceCrawlInput::clean( wp_unslash( $_POST['to'] ), 'target' ) : '';
+        $to   = isset( $_POST['to'] ) && is_string( $_POST['to'] ) ? AceCrawlInput::pick_target( sanitize_text_field( wp_unslash( $_POST['to'] ) ), sanitize_option( 'acecrawl_url', wp_unslash( $_POST['to'] ) ) ) : '';
         if ( ! $id ) {
             $msg = 'That source is not a post on this site (give a post ID or its URL).';
         } elseif ( 'gone' === strtolower( $to ) ) {
@@ -1854,10 +1879,13 @@ class AceCrawlRetentionReport {
             wp_die( 'Not allowed.' );
         }
         $bucket = isset( $_GET['bucket'] ) ? sanitize_key( wp_unslash( $_GET['bucket'] ) ) : '';
+        if ( ! in_array( $bucket, self::BUCKETS, true ) ) {
+            $bucket = '';
+        }
         nocache_headers();
         header( 'Content-Type: text/csv; charset=utf-8' );
         header( 'Content-Disposition: attachment; filename="retention-report' . ( $bucket ? '-' . $bucket : '' ) . '-' . gmdate( 'Ymd' ) . '.csv"' );
-        echo self::csv( $bucket ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- CSV
+        echo self::csv( $bucket ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- a text/csv download, not HTML; csv() quotes every cell with fputcsv() and neutralises spreadsheet formulas.
         exit;
     }
 

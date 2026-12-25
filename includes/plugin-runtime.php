@@ -745,24 +745,43 @@ class AceCrawlEnhancer {
             }
         }
         
+        if ('redirect_to' === $field_key) {
+            // A URL or path keeps its percent-encoding; "gone" and a post ID stay plain text.
+            return is_scalar($value) ? AceCrawlInput::pick_target(sanitize_text_field((string) $value), esc_url_raw(trim((string) $value), array('http', 'https'))) : '';
+        }
+
         if (!$field_def) {
-            return sanitize_text_field($value);
+            return AceCrawlInput::restore_markers(sanitize_text_field(AceCrawlInput::keep_markers($value)));
+        }
+
+        // Every field is a single value, except that a multiselect may arrive as a list.
+        if (!is_scalar($value) && !('multiselect' === $field_def['type'] && is_array($value))) {
+            return '';
         }
         
         switch ($field_def['type']) {
             case 'textarea':
-                return sanitize_textarea_field($value);
+                // Titles and descriptions may hold markers such as %%category%%; see AceCrawlInput::keep_markers().
+                return AceCrawlInput::restore_markers(sanitize_textarea_field(AceCrawlInput::keep_markers($value)));
             case 'url':
-                return esc_url_raw($value);
+            case 'image':
+                // An image field holds an address. sanitize_text_field() deletes percent-encoded
+                // characters, which turns an address like wp-content%2Fuploads%2Fa.jpg into a 404.
+                return esc_url_raw($value, array('http', 'https'));
+            case 'select':
+                // Only a listed choice; anything else goes back to the default. Empty stays empty.
+                $value = sanitize_text_field($value);
+                return '' === $value || isset($field_def['options'][$value]) ? $value : $field_def['default_value'];
             case 'email':
                 return sanitize_email($value);
             case 'multiselect':
-                if (is_array($value)) {
-                    return implode(',', array_map('sanitize_text_field', $value));
-                }
-                return sanitize_text_field($value);
+                // Only the listed choices, whether sent as a list or as comma-separated text.
+                $chosen = is_array($value) ? array_filter($value, 'is_scalar') : explode(',', (string) $value);
+                $chosen = array_map('sanitize_key', array_map('strval', $chosen));
+                $known  = isset($field_def['options']) && is_array($field_def['options']) ? array_map('strval', array_keys($field_def['options'])) : array();
+                return implode(',', array_values(array_intersect($known, $chosen)));
             default:
-                return sanitize_text_field($value);
+                return AceCrawlInput::restore_markers(sanitize_text_field(AceCrawlInput::keep_markers($value)));
         }
     }
     
@@ -1353,18 +1372,24 @@ class AceCrawlEnhancer {
 
         // Return {has_data: false} so JS success handler calls showNoDataMessage()
         // without triggering a red network error in DevTools.
-        if (empty($report) || !isset($report['mobile'])) {
-            return rest_ensure_response(['has_data' => false]);
+        // A report saved by an older version may hold a failed test instead of scores.
+        if (is_array($report)) {
+            // The mobile result when that test succeeded, otherwise the desktop one.
+            foreach (array('mobile', 'desktop') as $strategy) {
+                if (is_array($report[$strategy] ?? null) && isset($report[$strategy]['performance_score'])) {
+                    return rest_ensure_response($report[$strategy]);
+                }
+            }
         }
 
-        return rest_ensure_response($report['mobile']);
+        return rest_ensure_response(['has_data' => false]);
     }
     
     /**
      * REST: Analyze content
      */
     public function rest_analyze_content($request) {
-        $post_id = $request['id'];
+        $post_id = absint($request['id']);
         $post = get_post($post_id);
         
         if (!$post) {
@@ -1397,7 +1422,7 @@ class AceCrawlEnhancer {
      * REST: Get preview
      */
     public function rest_get_preview($request) {
-        $post_id = $request['id'];
+        $post_id = absint($request['id']);
         $post = get_post($post_id);
         
         if (!$post) {
@@ -1479,7 +1504,7 @@ class AceCrawlEnhancer {
         
         // Include PageSpeed performance data if available
         $performance_data = get_post_meta($post->ID, ACECRAWL_META_PREFIX . 'pagespeed_report', true);
-        if (!empty($performance_data) && isset($performance_data['mobile']['performance_score'])) {
+        if (is_array($performance_data) && is_array($performance_data['mobile'] ?? null) && isset($performance_data['mobile']['performance_score'])) {
             $performance_score = $performance_data['mobile']['performance_score'];
             
             // Add performance score to SEO calculation (0-20 points based on performance)
@@ -1574,8 +1599,8 @@ class AceCrawlEnhancer {
         
         // PageSpeed performance recommendations
         $performance_data = get_post_meta($post->ID, ACECRAWL_META_PREFIX . 'pagespeed_report', true);
-        if (!empty($performance_data)) {
-            $mobile_score = $performance_data['mobile']['performance_score'] ?? 0;
+        if (is_array($performance_data) && is_array($performance_data['mobile'] ?? null) && isset($performance_data['mobile']['performance_score'])) {
+            $mobile_score = $performance_data['mobile']['performance_score'];
             
             if ($mobile_score < 30) {
                 $recommendations[] = [
@@ -1891,11 +1916,86 @@ class AceCrawlEnhancer {
     }
     
     /**
+     * Remove shortcode tags from text bound for a description, keeping the words
+     * they wrap. Page builders (Avada, Divi, WPBakery) wrap whole pages in
+     * enclosing shortcodes, so strip_shortcodes() would drop the text with them.
+     * Registered tags go by name; unregistered ones left by an inactive builder
+     * go when the name has an underscore or hyphen, or the tag has attributes or
+     * a closing slash, so ordinary bracketed words such as [sic] stay.
+     */
+    public static function strip_shortcode_tags($text) {
+        $text = (string) $text;
+        if (false !== stripos($text, 'http')) {
+            // An address alone on its line is an embed, not a sentence.
+            $text = (string) preg_replace('/^[ \t]*https?:\/\/\S+[ \t]*$/mi', '', $text);
+        }
+        if (false === strpos($text, '[')) {
+            return $text;
+        }
+        // A page-builder element whose whole body is an address (an image or video source).
+        $text = (string) preg_replace('/\]\s*https?:\/\/[^\s\[\]<>"]+\s*(?=\[\/)/i', '] ', $text);
+        $registered = isset($GLOBALS['shortcode_tags']) && is_array($GLOBALS['shortcode_tags']) ? array_keys($GLOBALS['shortcode_tags']) : [];
+        $text = preg_replace_callback('/\[(\/?)([a-zA-Z][\w-]*)((?:\s[^\[\]]*)?)\]/', function ($m) use ($registered) {
+            $named = in_array($m[2], $registered, true) || preg_match('/[_-]/', $m[2]);
+            return ($named || '/' === $m[1] || '' !== trim($m[3])) ? ' ' : $m[0];
+        }, $text);
+        return trim(preg_replace('/[ \t]{2,}/', ' ', $text));
+    }
+
+    /**
+     * The first image in a post's content, for share cards when there is no
+     * social or featured image. An attachment ID is preferred so the size and
+     * alt text are right; a bare URL is used when no attachment matches.
+     *
+     * @return array{url:string,width:int,height:int,alt:string}|string Empty string when none.
+     */
+    public static function first_content_image($content) {
+        $content = (string) $content;
+        $id  = 0;
+        $url = '';
+        $alt = '';
+        if (preg_match('/<img\b[^>]*>/i', $content, $img, PREG_OFFSET_CAPTURE)) {
+            $tag = $img[0][0];
+            if (preg_match('/\bwp-image-(\d+)\b/', $tag, $m) || preg_match('/\bdata-id=["\']?(\d+)/', $tag, $m)) {
+                $id = (int) $m[1];
+            }
+            if (preg_match('/\bsrc=["\']([^"\']+)["\']/i', $tag, $m)) {
+                $url = html_entity_decode($m[1], ENT_QUOTES);
+            }
+            if (preg_match('/\balt=["\']([^"\']*)["\']/i', $tag, $m)) {
+                $alt = html_entity_decode($m[1], ENT_QUOTES);
+            }
+        }
+        // Page builder image shortcodes, e.g. Avada's [fusion_imageframe image_id="12|full"],
+        // when they come before any <img>.
+        if (preg_match('/\[[a-zA-Z][\w-]*\s[^\]]*\bimage_id=["\']?(\d+)/', $content, $m, PREG_OFFSET_CAPTURE)
+            && (!$id && '' === $url || (isset($img) && $m[0][1] < $img[0][1]))) {
+            $id  = (int) $m[1][0];
+            $url = '';
+            $alt = '';
+        }
+        if (!$id && '' !== $url && function_exists('attachment_url_to_postid')) {
+            $id = (int) attachment_url_to_postid(preg_replace('/-\d+x\d+(?=\.\w+$)/', '', $url));
+        }
+        if ($id) {
+            $src = wp_get_attachment_image_src($id, 'large');
+            if ($src) {
+                $att_alt = (string) get_post_meta($id, '_wp_attachment_image_alt', true);
+                return ['url' => (string) $src[0], 'width' => (int) $src[1], 'height' => (int) $src[2], 'alt' => '' !== $att_alt ? $att_alt : $alt];
+            }
+        }
+        if ('' === $url || !preg_match('#^(https?:)?//#i', $url)) {
+            return '';
+        }
+        return ['url' => $url, 'width' => 0, 'height' => 0, 'alt' => $alt];
+    }
+
+    /**
      * Get post excerpt for templates
      */
     private function get_post_excerpt($post) {
         if (!empty($post->post_excerpt)) {
-            return wp_trim_words($post->post_excerpt, 25);
+            return wp_trim_words(self::strip_shortcode_tags($post->post_excerpt), 25);
         } else {
             // Extract only from paragraph blocks to avoid JavaScript/custom block code
             $clean_content = $this->extract_paragraph_content($post->post_content);
@@ -1907,6 +2007,7 @@ class AceCrawlEnhancer {
      * Extract content only from paragraph blocks (Gutenberg)
      */
     private function extract_paragraph_content($content) {
+        $content = self::strip_shortcode_tags($content);
         // Handle Gutenberg paragraph blocks
         if (has_blocks($content)) {
             $blocks = parse_blocks($content);
@@ -2781,12 +2882,12 @@ class AceCrawlEnhancer {
             return $canonical;
         }
 
-        foreach ($_GET as $key => $value) { // phpcs:ignore WordPress.Security.NonceVerification -- read only, to name the page being shown
+        foreach (AceCrawlInput::query(true) as $key => $value) {
             // \z, not $: a trailing newline is not part of a query loop's argument name.
             if (!is_string($key) || !preg_match('/\Aquery-(\d+)-page\z/', $key, $loop)) {
                 continue;
             }
-            $page = absint(is_array($value) ? 0 : $value);
+            $page = is_scalar($value) ? absint($value) : 0;
             if ($page > 1) {
                 $canonical = add_query_arg(rawurlencode('query-' . $loop[1] . '-page'), $page, $canonical);
             }
@@ -3087,7 +3188,7 @@ class AceCrawlEnhancer {
                 echo '<meta property="og:description" content="' . esc_attr($og_desc) . '" data-ace-seo="1">' . "\n";
             }
             
-            // OG Image: per-post meta -> featured image -> the site's Default Social Image
+            // OG Image: per-post meta -> featured image -> first image in the content -> the site's Default Social Image
             // (Settings -> Social). Without the last step a post published with no featured
             // image shares with NO card image at all.
             $og_image = self::get_meta_value($post->ID, 'opengraph-image');
@@ -3098,6 +3199,9 @@ class AceCrawlEnhancer {
                     $og_image = $og_src[0];
                     $og_dims  = [(int) $og_src[1], (int) $og_src[2]];
                 }
+            }
+            if (empty($og_image)) {
+                $og_image = self::first_content_image($post->post_content);
             }
             if (empty($og_image)) {
                 $ace_options = get_option('acecrawl_options', []);
@@ -3271,6 +3375,9 @@ class AceCrawlEnhancer {
             $twitter_image = self::get_meta_value($post->ID, 'twitter-image');
             if (empty($twitter_image) && has_post_thumbnail($post->ID)) {
                 $twitter_image = get_the_post_thumbnail_url($post->ID, 'large');
+            }
+            if (empty($twitter_image)) {
+                $twitter_image = self::first_content_image($post->post_content);
             }
             if (empty($twitter_image)) {
                 $ace_options = get_option('acecrawl_options', []);
@@ -3480,8 +3587,11 @@ class AceCrawlEnhancer {
     public function display_migration_notices() {
         // Check for Yoast SEO data on taxonomy pages
         if ( isset( $_GET['tag_ID'] ) && isset( $_GET['taxonomy'] ) ) {
-            $term_id = intval( $_GET['tag_ID'] );
+            $term_id = is_scalar( $_GET['tag_ID'] ) ? absint( wp_unslash( $_GET['tag_ID'] ) ) : 0;
             $taxonomy = sanitize_key( wp_unslash( $_GET['taxonomy'] ) );
+            if ( ! $term_id || ! taxonomy_exists( $taxonomy ) || ! current_user_can( 'edit_term', $term_id ) ) {
+                return;
+            }
             
             $yoast_tax_meta = get_option( 'wpseo_taxonomy_meta', [] );
             if ( isset( $yoast_tax_meta[$taxonomy][$term_id] ) ) {

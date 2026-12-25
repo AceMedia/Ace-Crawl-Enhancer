@@ -103,10 +103,10 @@ class AceCrawlSheets {
             unset( $o['key'] );
         } elseif ( '' !== $raw ) {
             $key = json_decode( $raw, true );
-            if ( is_array( $key ) && ! empty( $key['client_email'] ) && ! empty( $key['private_key'] ) ) {
+            if ( is_array( $key ) && ! empty( $key['client_email'] ) && is_string( $key['client_email'] ) && ! empty( $key['private_key'] ) && is_string( $key['private_key'] ) ) {
                 $o['key'] = wp_json_encode( array(
-                    'client_email' => sanitize_email( (string) $key['client_email'] ),
-                    'private_key'  => (string) $key['private_key'],
+                    'client_email' => sanitize_email( $key['client_email'] ),
+                    'private_key'  => AceCrawlInput::json_string( $key['private_key'] ), // Line breaks must survive or signing fails.
                     'token_uri'    => self::token_uri( $key['token_uri'] ?? '' ),
                 ) );
             } else {

@@ -52,7 +52,7 @@ final class AceCrawlAiConnectionSavebar {
 		}
 		$mode     = isset( $_POST['connection_mode'] ) && is_string( $_POST['connection_mode'] ) ? sanitize_key( wp_unslash( $_POST['connection_mode'] ) ) : '';
 		$key      = isset( $_POST['api_key'] ) && is_string( $_POST['api_key'] ) ? sanitize_text_field( wp_unslash( $_POST['api_key'] ) ) : '';
-		$features = isset( $_POST['features'] ) && is_array( $_POST['features'] ) ? array_values( array_filter( map_deep( wp_unslash( $_POST['features'] ), 'sanitize_key' ), 'is_string' ) ) : array();
+		$features = isset( $_POST['features'] ) && is_array( $_POST['features'] ) ? array_values( array_intersect( array( 'text', 'images', 'audio' ), array_filter( map_deep( wp_unslash( $_POST['features'] ), 'sanitize_key' ), 'is_string' ) ) ) : array();
 		$service  = $network ? new \AceMedia\SharedAI\V1\Service( true ) : acemedia_ai_connection_service();
 		if ( ! $service ) {
 			wp_send_json_error( array( 'message' => 'The AI connection is not available.' ) );

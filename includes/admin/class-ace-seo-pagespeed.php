@@ -57,8 +57,9 @@ class AceCrawlPageSpeed {
         if ( ! isset( $_POST['url'] ) || ! is_string( $_POST['url'] ) || ( isset( $_POST['strategy'] ) && ! is_string( $_POST['strategy'] ) ) || ( isset( $_POST['post_id'] ) && ! is_scalar( $_POST['post_id'] ) ) ) {
             wp_send_json_error( array( 'message' => 'Invalid performance request.' ), 400 );
         }
-        $url = esc_url_raw( wp_unslash( $_POST['url'] ) );
-        $strategy = sanitize_text_field( wp_unslash( $_POST['strategy'] ?? 'mobile' ) );
+        $url = esc_url_raw( wp_unslash( $_POST['url'] ), array( 'http', 'https' ) );
+        $strategy = sanitize_key( wp_unslash( $_POST['strategy'] ?? 'mobile' ) );
+        $strategy = in_array( $strategy, array( 'mobile', 'desktop' ), true ) ? $strategy : 'mobile';
         $post_id = absint( wp_unslash( $_POST['post_id'] ?? 0 ) );
         if ( $post_id && ! current_user_can( 'edit_post', $post_id ) ) {
             wp_send_json_error( array( 'message' => 'You cannot edit this post.' ), 403 );
@@ -91,7 +92,7 @@ class AceCrawlPageSpeed {
     public function get_pagespeed_report() {
         check_ajax_referer( 'acecrawl_performance_test', 'nonce' );
         
-        $post_id = absint( wp_unslash( $_POST['post_id'] ?? 0 ) );
+        $post_id = isset( $_POST['post_id'] ) && is_scalar( $_POST['post_id'] ) ? absint( wp_unslash( $_POST['post_id'] ) ) : 0;
         
         if ( ! $post_id ) {
             wp_send_json_error( array( 'message' => 'Post ID is required' ) );
@@ -113,8 +114,17 @@ class AceCrawlPageSpeed {
             'timestamp' => current_time( 'mysql' ),
         );
         
-        // Store report for future reference
-        update_post_meta( $post_id, ACECRAWL_META_PREFIX . 'pagespeed_report', $report );
+        // Store the report when at least one test succeeded. A failed test is an error carrying
+        // the raw API response, so only the fact that it failed is kept.
+        if ( is_array( $mobile_results ) || is_array( $desktop_results ) ) {
+            $stored = $report;
+            foreach ( array( 'mobile', 'desktop' ) as $strategy ) {
+                if ( ! is_array( $stored[ $strategy ] ) ) {
+                    $stored[ $strategy ] = array( 'failed' => true );
+                }
+            }
+            update_post_meta( $post_id, ACECRAWL_META_PREFIX . 'pagespeed_report', $stored );
+        }
         
         wp_send_json_success( $report );
     }
@@ -129,39 +139,61 @@ class AceCrawlPageSpeed {
             wp_die( 'Insufficient permissions' );
         }
         
-        $urls_to_monitor = array(
-            home_url(),
-            get_permalink( get_option( 'page_on_front' ) ),
-        );
-        
-        // Add recent popular posts
-        $popular_posts = get_posts( array(
+        wp_send_json_success( $this->collect_site_performance() );
+    }
+
+    /**
+     * Test the monitored URLs and store the results.
+     *
+     * Shared by the admin request and the daily scheduled check, so it does no
+     * permission checks and sends no response. A failed test is left out, and
+     * the stored results are kept as they were when every test fails.
+     *
+     * @return array Results of the tests that succeeded.
+     */
+    private function collect_site_performance() {
+        $urls_to_monitor = array( home_url( '/' ) );
+
+        $front_page = absint( get_option( 'page_on_front' ) );
+        if ( $front_page ) {
+            $urls_to_monitor[] = get_permalink( $front_page );
+        }
+
+        // Add posts marked as high priority.
+        $priority_posts = get_posts( array(
             'numberposts' => 5,
             'meta_key' => ACECRAWL_META_PREFIX . 'pagespeed_priority',
             'meta_value' => 'high',
             'post_status' => 'publish',
+            'fields' => 'ids',
         ) );
-        
-        foreach ( $popular_posts as $post ) {
-            $urls_to_monitor[] = get_permalink( $post->ID );
+
+        foreach ( $priority_posts as $priority_post_id ) {
+            $urls_to_monitor[] = get_permalink( $priority_post_id );
         }
-        
+
+        $urls_to_monitor = array_unique( array_filter( $urls_to_monitor, 'is_string' ) );
         $monitoring_results = array();
-        
+
         foreach ( $urls_to_monitor as $url ) {
             $mobile_result = $this->run_pagespeed_test( $url, 'mobile' );
+            if ( ! is_array( $mobile_result ) ) {
+                // A failed test is an error, not a score of zero.
+                continue;
+            }
             $monitoring_results[] = array(
                 'url' => $url,
-                'mobile_score' => $mobile_result['performance_score'] ?? 0,
+                'mobile_score' => (int) ( $mobile_result['performance_score'] ?? 0 ),
                 'core_web_vitals' => $mobile_result['core_web_vitals'] ?? array(),
                 'timestamp' => current_time( 'mysql' ),
             );
         }
-        
-        // Store monitoring data
-        update_option( 'acecrawl_performance_monitoring', $monitoring_results, false );
-        
-        wp_send_json_success( $monitoring_results );
+
+        if ( $monitoring_results ) {
+            update_option( 'acecrawl_performance_monitoring', $monitoring_results, false );
+        }
+
+        return $monitoring_results;
     }
     
     /**
@@ -384,7 +416,7 @@ class AceCrawlPageSpeed {
         
         $performance_data = get_post_meta( $post->ID, ACECRAWL_META_PREFIX . 'pagespeed_report', true );
         
-        if ( empty( $performance_data ) ) {
+        if ( ! is_array( $performance_data ) || ! is_array( $performance_data['mobile'] ?? null ) || ! isset( $performance_data['mobile']['performance_score'] ) ) {
             return $analysis;
         }
         
@@ -451,12 +483,13 @@ class AceCrawlPageSpeed {
         
         $performance_data = get_post_meta( $post_id, ACECRAWL_META_PREFIX . 'pagespeed_report', true );
         
-        if ( empty( $performance_data ) ) {
+        // A report saved by an older version may hold a failed test instead of scores.
+        if ( ! is_array( $performance_data ) || ! is_array( $performance_data['mobile'] ?? null ) || ! isset( $performance_data['mobile']['performance_score'] ) ) {
             echo '<span style="color: #999;">—</span>';
             return;
         }
         
-        $mobile_score = $performance_data['mobile']['performance_score'] ?? 0;
+        $mobile_score = (int) ( $performance_data['mobile']['performance_score'] ?? 0 );
         $color = $mobile_score >= 70 ? 'green' : ( $mobile_score >= 50 ? 'orange' : 'red' );
         $icon = $mobile_score >= 70 ? '⚡' : ( $mobile_score >= 50 ? '⚠️' : '🐌' );
         
@@ -498,10 +531,11 @@ class AceCrawlPageSpeed {
      * REST: Get performance data
      */
     public function rest_get_performance_data( $request ) {
-        $post_id = $request['id'];
+        $post_id = absint( $request['id'] );
         $performance_data = get_post_meta( $post_id, ACECRAWL_META_PREFIX . 'pagespeed_report', true );
         
-        if ( empty( $performance_data ) ) {
+        // A report saved by an older version may hold a failed test instead of scores.
+        if ( ! is_array( $performance_data ) || ( ! is_array( $performance_data['mobile'] ?? null ) && ! is_array( $performance_data['desktop'] ?? null ) ) ) {
             return rest_ensure_response( array( 'has_data' => false ) );
         }
 
@@ -516,8 +550,9 @@ class AceCrawlPageSpeed {
         if ( ! is_array( $params ) || ! isset( $params['url'] ) || ! is_string( $params['url'] ) || ( isset( $params['strategy'] ) && ! is_string( $params['strategy'] ) ) || ( isset( $params['post_id'] ) && ! is_scalar( $params['post_id'] ) ) ) {
             return new WP_Error( 'invalid_request', 'Invalid performance request.', array( 'status' => 400 ) );
         }
-        $url = esc_url_raw( $params['url'] ?? '' );
-        $strategy = sanitize_text_field( $params['strategy'] ?? 'mobile' );
+        $url = esc_url_raw( $params['url'], array( 'http', 'https' ) );
+        $strategy = sanitize_key( $params['strategy'] ?? 'mobile' );
+        $strategy = in_array( $strategy, array( 'mobile', 'desktop' ), true ) ? $strategy : 'mobile';
         $post_id = absint( $params['post_id'] ?? 0 );
         if ( $post_id && ! current_user_can( 'edit_post', $post_id ) ) {
             return new WP_Error( 'cannot_edit_post', 'You cannot edit this post.', array( 'status' => 403 ) );
@@ -565,16 +600,14 @@ class AceCrawlPageSpeed {
             return;
         }
         
-        $this->monitor_site_performance();
-        
-        // Check for performance alerts
-        $this->check_performance_alerts();
+        // Alert only on results from this run, never on stored ones from an earlier day.
+        $this->check_performance_alerts( $this->collect_site_performance() );
     }
     
     /**
      * Check for performance alerts
      */
-    private function check_performance_alerts() {
+    private function check_performance_alerts( $monitoring_data ) {
         $options = get_option( 'acecrawl_options', array() );
         $performance_settings = $options['performance'] ?? array();
         
@@ -582,10 +615,8 @@ class AceCrawlPageSpeed {
             return;
         }
         
-        $monitoring_data = get_option( 'acecrawl_performance_monitoring', array() );
-        
-        foreach ( $monitoring_data as $data ) {
-            if ( $data['mobile_score'] < 50 ) {
+        foreach ( (array) $monitoring_data as $data ) {
+            if ( is_array( $data ) && isset( $data['url'], $data['mobile_score'] ) && $data['mobile_score'] < 50 ) {
                 $this->send_performance_alert( $data );
             }
         }
@@ -615,8 +646,14 @@ class AceCrawlPageSpeed {
      * Schedule performance monitoring
      */
     private function maybe_schedule_monitoring() {
-        if ( $this->is_performance_monitoring_enabled() && ! wp_next_scheduled( 'acecrawl_daily_performance_check' ) ) {
-            wp_schedule_event( time(), 'daily', 'acecrawl_daily_performance_check' );
+        $scheduled = wp_next_scheduled( 'acecrawl_daily_performance_check' );
+
+        if ( $this->is_performance_monitoring_enabled() ) {
+            if ( ! $scheduled ) {
+                wp_schedule_event( time(), 'daily', 'acecrawl_daily_performance_check' );
+            }
+        } elseif ( $scheduled ) {
+            wp_clear_scheduled_hook( 'acecrawl_daily_performance_check' );
         }
     }
     
@@ -840,5 +877,4 @@ class AceCrawlPageSpeed {
     }
 }
 
-// Initialize the PageSpeed integration
-new AceCrawlPageSpeed();
+// The runtime's Google services loader creates the one instance.
